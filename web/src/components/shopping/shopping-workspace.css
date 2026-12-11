@@ -103,7 +103,7 @@
   margin-top:18px;
 }
 
-.shopping-list-column,.shopping-secondary-sections,.shopping-completed {
+.shopping-list-column,.shopping-secondary-sections {
   grid-column:2;
   min-width:0;
 }
@@ -231,22 +231,6 @@
   grid-column:3;
 }
 
-.shopping-completed {
-  border-top:1px solid hsl(var(--border));
-  margin-top:24px;
-  margin-bottom:24px;
-  scroll-margin-top:20px;
-}
-
-.shopping-completed>summary {
-  min-height:52px;
-  padding:16px 0;
-  font-size:14px;
-  font-weight:600;
-  color:hsl(var(--primary));
-  cursor:pointer;
-}
-
 .shopping-mobile-sections {
   display:none;
 }
@@ -372,7 +356,7 @@
     font-size:10px;
   }
 
-  .shopping-workspace [data-testid^=shopping-category-],.shopping-completed,.shopping-secondary-sections>[id] {
+  .shopping-workspace [data-testid^=shopping-category-],.shopping-secondary-sections>[id] {
     scroll-margin-top:calc(var(--shopping-add-height) + 64px);
   }
 

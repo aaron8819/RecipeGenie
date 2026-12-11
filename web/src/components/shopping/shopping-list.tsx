@@ -91,7 +91,6 @@ import {
   deriveVisibleShoppingItems,
   groupItemsByCategory,
   mergeAlreadyHaveItems,
-  prioritizeUncheckedItems,
   sortItemsWithinGroups,
 } from "./shopping-list.selectors"
 import {
@@ -715,8 +714,8 @@ function ShoppingListContent() {
     unit: "",
   })
   const [manualEditError, setManualEditError] = useState<string | null>(null)
-  const [hideCompletedItems] = useState(true)
-  const { pendingCheckIntents, handleCheckOff } = useShoppingCheckIntents()
+  const [hiddenCompletedIds, setHiddenCompletedIds] = useState<ReadonlySet<string>>(new Set())
+  const { pendingCheckIntents, handleCheckOff, checkRemaining } = useShoppingCheckIntents()
   const [pendingPantryItems, setPendingPantryItems] = useState<Set<string>>(new Set())
   const quickAddLock = useRef(false)
   const [addFeedback, setAddFeedback] = useState<AddFeedback | null>(null)
@@ -731,8 +730,6 @@ function ShoppingListContent() {
   const [selectedSection, setSelectedSection] = useState("")
   const stickyRef = useRef<HTMLDivElement>(null)
   const workspaceRef = useRef<HTMLDivElement>(null)
-  const completedRef = useRef<HTMLDetailsElement>(null)
-  const checkAnchor = useRef<{ rowId: string; nextId: string; top: number; restoring: boolean } | null>(null)
   const [pantryCollapsed, setPantryCollapsed] = useState(true) // Default: collapsed
   const [excludedCollapsed, setExcludedCollapsed] = useState(true) // Default: collapsed
 
@@ -846,32 +843,25 @@ function ShoppingListContent() {
     }
   }, [shoppingQuery.clearConfirmation, selections.length, shoppingList?.source_recipes, handleClearListWithUndo])
 
-  // Handle bulk check-off (check all items in a category)
-  const handleBulkCheckOff = useCallback((items: ShoppingItem[]) => {
-    if (items.length === 0) return
-
-    // Perform the bulk check-off immediately (with optimistic update)
-    bulkCheckOff.mutate(items, { onSuccess: result => {
-      if (!result.undo) return;
-      const undo = result.undo;
-      undoToast.show({ message: `Checked ${result.count} items`, onUndo: () => {
-        // mutate routes rejection through the hook's existing error toast.
-        restoreChecks.mutate({ observedRevision: undo.revision,
-          inspectedCoverage: Object.assign({}, ...undo.rows.map(item => item.inspectedCoverage)),
-          mutation: { type: 'setCheckedMany', rowRefs: undo.rows.map(item => requireShoppingRowRef(item)), checked: false },
-        });
-      } });
-    } })
-
-    // Show confirmation toast
-    const message = items.length === 1
-      ? `Checked "${items[0].item}"`
-      : `Checked ${items.length} items`
-    undoToast.show({
-      message,
-      duration: 3000,
-    })
-  }, [bulkCheckOff, undoToast, restoreChecks])
+  async function handleBulkCheckOff(items: ShoppingItem[]) {
+    try {
+      const result = await checkRemaining(items, targets => bulkCheckOff.mutateAsync(targets))
+      if (!result?.count) return
+      const undo = result.undo
+      undoToast.show({
+        message: `Checked ${result.count} ${result.count === 1 ? "item" : "items"}`,
+        onUndo: undo ? () => {
+          restoreChecks.mutate({ observedRevision: undo.revision,
+            inspectedCoverage: Object.assign({}, ...undo.rows.map(item => item.inspectedCoverage)),
+            mutation: { type: 'setCheckedMany', rowRefs: undo.rows.map(item => requireShoppingRowRef(item)), checked: false },
+          });
+        } : undefined,
+      })
+    } catch {
+      // The existing shopping mutation reports the server error. The intent
+      // layer drops only this batch's pending checkmarks on failure.
+    }
+  }
 
   // Handle adding item to pantry with per-item pending tracking
   const handleAddToPantry = useCallback((item: ShoppingItem) => {
@@ -1063,15 +1053,15 @@ function ShoppingListContent() {
     })
   }, [])
 
-  const toggleCategory = useCallback((categoryKey: string, uncheckedCount: number) => {
-    const expanded = isCategoryExpanded(effectiveCategoryIntents.get(categoryKey), uncheckedCount)
+  const toggleCategory = useCallback((categoryKey: string, visibleItemCount: number) => {
+    const expanded = isCategoryExpanded(effectiveCategoryIntents.get(categoryKey), visibleItemCount)
     setCategoryExpanded(categoryKey, !expanded)
   }, [effectiveCategoryIntents, setCategoryExpanded])
 
   const shoppingProgress = useMemo(() => {
     return deriveCheckedPartition(filteredItems)
   }, [filteredItems])
-  const allItemsChecked = shoppingProgress.allChecked
+  const allItemsChecked = shoppingProgress.allChecked && pendingCheckIntents.size === 0
 
   const activeCategoryJumpTargets = useMemo(() => {
     return categoryViewModels
@@ -1083,19 +1073,25 @@ function ShoppingListContent() {
       }))
   }, [categoryViewModels])
 
-  const displayedCategoryViewModels = useMemo(() => {
-    if (isManageMode) return categoryViewModels
+  const isCompletedRowHidden = (item: ShoppingItem) =>
+    item.checked && !!item.rowId && hiddenCompletedIds.has(item.rowId) && !pendingCheckIntents.has(item.rowId)
+  const hiddenCompletedCount = filteredItems.filter(isCompletedRowHidden).length
+  const settledCompletedCount = filteredItems.filter(item =>
+    item.checked && item.rowId && !pendingCheckIntents.has(item.rowId)
+  ).length
 
-    const isInteractiveCategory = (category: (typeof categoryViewModels)[number]) =>
-      category.uncheckedCount > 0 || category.items.some((item) =>
-        item.checked && !!item.rowId && pendingCheckIntents.has(item.rowId)
-      )
-    const activeCategories = categoryViewModels.filter(isInteractiveCategory)
-    const completedCategories = categoryViewModels.filter((category) =>
-      !isInteractiveCategory(category)
-    )
-    return hideCompletedItems ? activeCategories : [...activeCategories, ...completedCategories]
-  }, [categoryViewModels, hideCompletedItems, isManageMode, pendingCheckIntents])
+  function toggleCompletedVisibility() {
+    // Take a snapshot on explicit cleanup. Later checkmarks do not move rows.
+    setHiddenCompletedIds(hiddenCompletedCount ? new Set() : new Set(
+      filteredItems.flatMap(item =>
+        item.checked && item.rowId && !pendingCheckIntents.has(item.rowId) ? [item.rowId] : []
+      ),
+    ))
+  }
+
+  const completedVisibilityLabel = hiddenCompletedCount
+    ? `Show ${hiddenCompletedCount} done`
+    : `Hide ${settledCompletedCount} done`
 
   useLayoutEffect(() => {
     const sticky = stickyRef.current;
@@ -1111,29 +1107,6 @@ function ShoppingListContent() {
   const allItemIds = useMemo(() => {
     return deriveSortableItemIds(filteredItems)
   }, [filteredItems])
-
-  const handlePresentedCheck = (item: ShoppingItem) => {
-    const rows = Array.from(workspaceRef.current?.querySelectorAll<HTMLElement>('[data-shopping-row-id]') ?? []);
-    const index = rows.findIndex(row => row.dataset.shoppingRowId === item.rowId);
-    const neighbor = item.checked ? rows[index] : rows[index + 1] ?? rows[index - 1];
-    if (item.rowId && neighbor?.dataset.shoppingRowId) checkAnchor.current = {
-      rowId: item.rowId, nextId: neighbor.dataset.shoppingRowId,
-      top: neighbor.getBoundingClientRect().top, restoring: !!item.checked,
-    };
-    handleCheckOff(item);
-  };
-  useLayoutEffect(() => {
-    const anchor = checkAnchor.current;
-    if (!anchor || pendingCheckIntents.has(anchor.rowId)) return;
-    const rows = Array.from(workspaceRef.current?.querySelectorAll<HTMLElement>('[data-shopping-row-id]') ?? []);
-    const target = rows.find(row => row.dataset.shoppingRowId === (anchor.restoring ? anchor.rowId : anchor.nextId));
-    checkAnchor.current = null;
-    if (target) {
-      target.querySelector<HTMLButtonElement>('[data-checkbox]')?.focus({ preventScroll: true });
-      if (anchor.restoring) target.scrollIntoView({ block: 'nearest' });
-      else window.scrollBy(0, target.getBoundingClientRect().top - anchor.top);
-    }
-  }, [filteredItems, pendingCheckIntents]);
 
   const recipesById = useMemo(() => new Map((allRecipes ?? []).map((recipe) => [recipe.id, recipe])), [allRecipes])
   const recipeColorMap = useMemo(() => new Map(selections.map((entry) =>
@@ -1336,21 +1309,12 @@ function ShoppingListContent() {
 
   const shoppingListContent = (
     <>
-      {displayedCategoryViewModels.map((categoryData, categoryIndex) => {
-        const pendingCheckedCount = categoryData.items.filter((item) =>
-          item.checked && !!item.rowId && pendingCheckIntents.has(item.rowId)
-        ).length
-        const interactiveUncheckedCount =
-          categoryData.uncheckedCount + pendingCheckedCount
-        const items = isManageMode
-          ? categoryData.items
-          : prioritizeUncheckedItems(
-              hideCompletedItems
-                ? categoryData.items.filter((item) =>
-                    !item.checked || (!!item.rowId && pendingCheckIntents.has(item.rowId))
-                  )
-                : categoryData.items
-            )
+      {categoryViewModels.map((categoryData, categoryIndex) => {
+        const items = isManageMode ? categoryData.items : categoryData.items.filter(item => !isCompletedRowHidden(item))
+        if (items.length === 0) return null
+        const checkableItems = items.filter(item =>
+          !item.checked && !item.coveragePending && !!item.rowId && !pendingCheckIntents.has(item.rowId)
+        )
         const isDragTarget =
           isManageMode &&
           activeItem &&
@@ -1359,7 +1323,7 @@ function ShoppingListContent() {
 
         const isCollapsed = !isCategoryExpanded(
           effectiveCategoryIntents.get(categoryData.key),
-          interactiveUncheckedCount
+          items.length
         )
 
         return (
@@ -1376,12 +1340,12 @@ function ShoppingListContent() {
           >
             <ShoppingCategorySection
               categoryData={categoryData}
-              itemCount={items.length}
+              remainingToCheck={checkableItems.length}
               isCollapsed={isCollapsed}
               isDragTarget={!!isDragTarget}
-              isBulkCheckOffPending={documentUnavailable || bulkCheckOff.isPending || items.every(item => item.coveragePending)}
-              onToggleCategory={() => toggleCategory(categoryData.key, interactiveUncheckedCount)}
-              onBulkCheckOff={() => handleBulkCheckOff(items)}
+              isBulkCheckOffDisabled={documentUnavailable}
+              onToggleCategory={() => toggleCategory(categoryData.key, items.length)}
+              onBulkCheckOff={() => void handleBulkCheckOff(checkableItems)}
               compact={!isManageMode}
             >
               <ul className="divide-y divide-stone-100" style={{ contain: "layout style paint" }}>
@@ -1426,7 +1390,7 @@ function ShoppingListContent() {
                   const sharedProps = {
                     item,
                     isDesktop,
-                    onCheckOff: () => handlePresentedCheck(item),
+                    onCheckOff: () => handleCheckOff(item),
                     onRemove: () => handleRemoveItem(item),
                     onAddToPantry: () => handleAddToPantry(item),
                     foundationState,
@@ -1533,7 +1497,7 @@ function ShoppingListContent() {
         <select id="shopping-section-select" value={selectedSection} onChange={event => handleJumpToCategory(event.target.value)}>
           {activeCategoryJumpTargets.map(category => <option key={category.key} value={category.key}>{category.name} · {category.remainingCount}</option>)}
         </select>
-        <Button variant="ghost" onClick={() => { if (completedRef.current) { completedRef.current.open = true; completedRef.current.scrollIntoView(); } }}>Done {shoppingProgress.checkedCount}</Button>
+        <Button variant="ghost" className="w-28 shrink-0 tabular-nums" onClick={toggleCompletedVisibility} disabled={!settledCompletedCount}>{completedVisibilityLabel}</Button>
       </div>}
 
       {/* Shopping List */}
@@ -1605,7 +1569,7 @@ function ShoppingListContent() {
               <nav aria-label="Shopping sections">{activeCategoryJumpTargets.map(category =>
                 <button type="button" key={category.key} aria-current={selectedSection === category.key ? 'location' : undefined} onClick={() => handleJumpToCategory(category.key)}><span>{category.name}</span><span>{category.remainingCount}</span></button>)}</nav>
               <div className="shopping-rail-secondary">
-                <button onClick={() => { if (completedRef.current) { completedRef.current.open = true; completedRef.current.scrollIntoView(); } }}>Completed <span>{shoppingProgress.checkedCount}</span></button>
+                <button onClick={toggleCompletedVisibility} disabled={!settledCompletedCount}>{completedVisibilityLabel}</button>
                 <button onClick={() => { setPantryCollapsed(false); document.getElementById('shopping-pantry')?.scrollIntoView(); }}>In Pantry <span>{mergedAlreadyHave.length}</span></button>
                 <button onClick={() => { setExcludedCollapsed(false); document.getElementById('shopping-excluded')?.scrollIntoView(); }}>Excluded <span>{projectedShoppingList.excluded.length}</span></button>
               </div>
@@ -1638,16 +1602,6 @@ function ShoppingListContent() {
               </div>
             )}
             </div>
-
-            {!isManageMode && <details ref={completedRef} className="shopping-completed">
-              <summary>Completed · {shoppingProgress.checkedCount}</summary>
-              <ul>{filteredItems.filter(item => item.checked && (!item.rowId || !pendingCheckIntents.has(item.rowId))).map(item => <StaticShoppingItem
-                key={item.rowId} item={item} isDesktop={isDesktop} foundationState={foundationState}
-                readOnly={documentUnavailable} isCheckingOff={false} isRemoving={false} isAddingToPantry={pendingPantryItems.has(item.rowId || '')}
-                recipeColorMap={recipeColorMap} onViewRecipe={handleRecipeTagClick}
-                onCheckOff={() => handlePresentedCheck(item)} onRemove={() => handleRemoveItem(item)} onAddToPantry={() => handleAddToPantry(item)}
-              />)}</ul>
-            </details>}
 
           <div className={cn(
             "shopping-secondary-sections space-y-3"

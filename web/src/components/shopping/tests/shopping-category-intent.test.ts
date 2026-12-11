@@ -92,20 +92,20 @@ describe("shopping category expansion intent", () => {
     }]).has("produce")).toBe(false)
   })
 
-  it("clears stale collapse intent when an existing completed row becomes unchecked", () => {
+  it("keeps a collapsed category in place when an existing row is unchecked", () => {
     const checked = item("row-1", "produce", true)
     const collapsed = new Map([["produce", "collapsed"]]) as CategoryIntentByKey
 
     expect(reconcile(collapsed, [checked], [{ ...checked, checked: false }]).has("produce"))
-      .toBe(false)
+      .toBe(true)
   })
 
-  it("clears prior expansion intent when the final unchecked row is completed", () => {
+  it("keeps a category expanded when the last row is checked", () => {
     const active = item("row-1", "produce")
     const expanded = new Map([["produce", "expanded"]]) as CategoryIntentByKey
 
     expect(reconcile(expanded, [active], [{ ...active, checked: true }]).has("produce"))
-      .toBe(false)
+      .toBe(true)
   })
 
   it("keeps a manually reopened completed category expanded for the mounted session", () => {
