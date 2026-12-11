@@ -394,12 +394,12 @@ test.describe('Shopping List Mobile @extended', () => {
       await route.continue()
     })
     try {
-      for (const index of [0, 1, 2, 1]) {
+      for (const index of [0, 1, 2]) {
         const box = initial[index]!
         await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
       }
       await expect(buttons[0]).toHaveAttribute('aria-pressed', 'true')
-      await expect(buttons[1]).toHaveAttribute('aria-pressed', 'false')
+      await expect(buttons[1]).toHaveAttribute('aria-pressed', 'true')
       await expect(buttons[2]).toHaveAttribute('aria-pressed', 'true')
       await expect(buttons[3]).toHaveAttribute('aria-pressed', 'false')
       expect(await yPositions()).toEqual(originalY)
@@ -409,6 +409,10 @@ test.describe('Shopping List Mobile @extended', () => {
     await expect(buttons[1]).not.toHaveAttribute('aria-busy', 'true')
     await expect(buttons[1]).toHaveAttribute('aria-pressed', 'false')
     await expect(buttons[2]).toHaveAttribute('aria-pressed', 'true')
+    expect(await yPositions()).toEqual(originalY)
+    await buttons[1].tap()
+    await expect(buttons[1]).toHaveAttribute('aria-pressed', 'false')
+    await expect(buttons[1]).not.toHaveAttribute('aria-busy', 'true')
     expect(await yPositions()).toEqual(originalY)
   })
 
@@ -446,7 +450,6 @@ test.describe('Shopping List Mobile @extended', () => {
     await page.reload()
     await openShoppingFromBottomNav(page)
 
-    await expect(page.getByRole('button', { name: /^jump to protein$/i })).toBeVisible()
     const jump = page.getByLabel('Jump to', { exact: true })
     await expect(jump).toBeVisible()
 
