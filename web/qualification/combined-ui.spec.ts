@@ -8,6 +8,7 @@ import { expect, test, type BrowserContext, type Locator, type Page } from '@pla
 import { z } from 'zod';
 import type { Database } from '../src/types/database';
 import type { ShoppingCommand } from '../src/lib/shopping-command';
+import { projectShoppingDocument } from '../src/lib/shopping-document';
 import { readShoppingCompatibility } from '../src/lib/shopping-compatibility';
 import { parseQuantityV1 } from '../src/lib/recipe-quantity';
 import {
@@ -47,6 +48,7 @@ const requiredChecks = [
   'shopping-response-loss-dedup', 'detail-saved-selection', 'planner-dashboard-focus',
   'planner-return-week-read-retry', 'planner-move-cook-remove-swap',
   'history-exact-undo-retry', 'shopping-stale-source', 'recipe-sort-and-import-metadata',
+  'shopping-stable-checkoffs',
 ];
 
 function requireResult(error: unknown, data: unknown, operation: string): void {
@@ -248,7 +250,7 @@ for (const viewport of [
 
       stage = 'browser acceptance';
       const context = await browser.newContext({
-        viewport, baseURL: 'http://127.0.0.1:3107', timezoneId: 'UTC',
+        viewport, hasTouch: viewport.width < 768, baseURL: 'http://127.0.0.1:3107', timezoneId: 'UTC',
       });
       contexts.push(context);
       // Browser-only transport accommodation for local HTTP production in WebKit.
@@ -859,6 +861,123 @@ for (const viewport of [
       expect((await readImported()).category).toBe('beef');
       expect((await readImported()).tags).toEqual(['Quick']);
       checks.push('recipe-sort-and-import-metadata');
+
+      await test.step('shopping checkoffs preserve touch targets through a delayed save', async () => {
+        stage = 'shopping checkoffs: open owned list and add fixture rows';
+        await page.goto('/shopping');
+        const names = ['qualification plum', 'qualification pear', 'qualification peach', 'qualification radish'];
+        const addForm = page.getByRole('form', { name: 'Add shopping item', exact: true });
+        await addForm.getByRole('textbox', { name: 'Item name', exact: true }).fill(names.join(', '));
+        await addForm.getByRole('button', { name: 'Add item', exact: true }).click();
+        const manualIds = new Map<string, string>();
+        await expect.poll(async () => {
+          const state = await readShopping();
+          for (const item of state.document.manualItems) {
+            if (names.includes(item.displayName)) manualIds.set(item.displayName, item.id);
+          }
+          return manualIds.size;
+        }).toBe(names.length);
+        const projectedBefore = projectShoppingDocument((await readShopping()).document, []).items;
+        const watched = names.map(name => {
+          const id = manualIds.get(name);
+          const row = projectedBefore.find(item => item.manualId === id || item.requirements?.some(part => part.manualId === id));
+          if (!row) throw new Error('Shopping fixture row was not projected');
+          return row.rowRef;
+        });
+        const buttons = watched.map(ref => page.getByTestId(`shopping-row-${ref}`).locator('[data-checkbox]'));
+        for (const button of buttons) await expect(button).toBeVisible();
+        await page.evaluate(() => globalThis.document.fonts.ready.then(() => undefined));
+        // Center the four adjacent rows above mobile bottom navigation.
+        await buttons[1].evaluate(button => button.scrollIntoView({ block: 'center' }));
+        const positions = () => page.locator('[data-shopping-row-id] [data-checkbox]').evaluateAll(
+          nodes => Object.fromEntries(nodes.map(node => [
+            node.closest<HTMLElement>('[data-shopping-row-id]')!.dataset.shoppingRowId,
+            node.getBoundingClientRect().top,
+          ]))
+        );
+        const baseline = await positions();
+        const unchanged = async () => {
+          const actual = await positions();
+          for (const key of watched) expect(actual[key]).toBeCloseTo(baseline[key], 0);
+        };
+        const before = await readShopping();
+        let release!: () => void;
+        const pending = new Promise<void>(resolve => { release = resolve; });
+        await page.route('**/api/shopping', async route => {
+          await pending;
+          await route.continue();
+        });
+        try {
+          stage = 'shopping checkoffs: rapid positional taps while saving is held';
+          const boxes = await Promise.all(buttons.map(button => button.boundingBox()));
+          for (const index of [0, 1, 2]) {
+            const box = boxes[index];
+            if (!box) throw new Error('Shopping checkoff target unavailable');
+            const x = box.x + box.width / 2;
+            const y = box.y + box.height / 2;
+            if (viewport.width < 768) await page.touchscreen.tap(x, y);
+            else await page.mouse.click(x, y);
+          }
+          await expect(buttons[0]).toHaveAttribute('aria-pressed', 'true');
+          await expect(buttons[1]).toHaveAttribute('aria-pressed', 'true');
+          await expect(buttons[2]).toHaveAttribute('aria-pressed', 'true');
+          await expect(buttons[3]).toHaveAttribute('aria-pressed', 'false');
+          await unchanged();
+        } finally {
+          release();
+        }
+        stage = 'shopping checkoffs: confirm persisted check state and stable position';
+        for (const button of buttons) await expect(button).not.toHaveAttribute('aria-busy', 'true');
+        await expect.poll(async () => (await readShopping()).contentRevision).toBe(before.contentRevision + 3);
+        const after = await readShopping();
+        const projected = projectShoppingDocument(after.document, []).items;
+        expect(watched.map(id => projected.find(row => row.rowRef === id)?.checked))
+          .toEqual([true, true, true, false]);
+        await unchanged();
+        await page.unroute('**/api/shopping');
+
+        stage = 'shopping checkoffs: undo a saved check without moving its row';
+        if (viewport.width < 768) await buttons[1].tap();
+        else await buttons[1].click();
+        await expect(buttons[1]).toHaveAttribute('aria-pressed', 'false');
+        await expect(buttons[1]).not.toHaveAttribute('aria-busy', 'true');
+        await expect.poll(async () => {
+          const saved = await readShopping();
+          return projectShoppingDocument(saved.document, []).items.find(row => row.rowRef === watched[1])?.checked;
+        }).toBe(false);
+        await unchanged();
+
+        if (viewport.width < 768) {
+          stage = 'shopping checkoffs: mobile jump dropdown and scroll';
+          const jump = page.getByLabel('Jump to', { exact: true });
+          const categories = await jump.locator('option').evaluateAll(nodes =>
+            nodes.map(node => (node as HTMLOptionElement).value)
+          );
+          expect(categories.length).toBeGreaterThan(1);
+          for (const key of categories.slice(-2).reverse()) {
+            // A native select fires change only when a different option is chosen.
+            if (await jump.inputValue() === key) await jump.selectOption(categories.find(value => value !== key)!);
+            await jump.selectOption(key);
+            await expect(page.getByTestId(`shopping-category-${key}`)).toBeInViewport();
+          }
+        }
+        stage = 'shopping checkoffs: an explicitly hidden row stays visible after a new check';
+        await page.getByRole('button', { name: /^Hide \d+ done$/ }).click();
+        await expect(buttons[0]).toHaveCount(0);
+        await page.getByRole('button', { name: 'List actions' }).click();
+        await page.getByRole('menuitem', { name: 'Organize items', exact: true }).click();
+        await expect(buttons[0]).toHaveAttribute('aria-pressed', 'true');
+        await buttons[0].click();
+        await expect(buttons[0]).toHaveAttribute('aria-pressed', 'false');
+        await expect(buttons[0]).not.toHaveAttribute('aria-busy', 'true');
+        await page.getByRole('button', { name: 'Done', exact: true }).click();
+        await expect(buttons[0]).toHaveAttribute('aria-pressed', 'false');
+        await buttons[0].click();
+        await expect(buttons[0]).not.toHaveAttribute('aria-busy', 'true');
+        await expect(buttons[0]).toHaveAttribute('aria-pressed', 'true');
+        await expect(buttons[2]).toHaveCount(0);
+      });
+      checks.push('shopping-stable-checkoffs');
       expect(checks).toEqual(requiredChecks);
       expect(externalRequests).toBe(0);
       witnessStatus = await snapshot(witness) === witnessBefore ? 'unchanged' : 'changed';

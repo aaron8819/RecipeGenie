@@ -72,6 +72,7 @@ let dndOnDragEnd: ((event: {
 }) => Promise<void>) | null = null
 const bulkMutationEvents: string[] = []
 const bulkMutationResolvers: ResolveFn[] = []
+const bulkMutationRejectors: ResolveFn[] = []
 const moveExcludedResolvers: ResolveFn[] = []
 const originalConsoleError = console.error
 const routerPush = vi.fn()
@@ -193,11 +194,6 @@ function expectCategoryExpanded(categoryKey: string, expanded: boolean) {
 }
 
 function toggleCategory(categoryKey: string) {
-  if (!screen.queryByTestId(`shopping-category-${categoryKey}`)) {
-    const completed = screen.getByText(/^Completed ·/).closest('details')!;
-    completed.open = !completed.open;
-    return;
-  }
   const section = screen.getByTestId(`shopping-category-${categoryKey}`)
   const label = section.querySelector('[role="button"][aria-expanded="true"]')
     ? /^Collapse .* category$/
@@ -426,34 +422,22 @@ vi.mock("@/hooks/use-shopping", () => ({
     mutateAsync: checkOffMutateAsync,
     isPending: false,
   }),
-  useBulkCheckOff: () => {
-    const [isPending, setIsPending] = useState(false)
-
-    return {
-      isPending,
-      mutate: (items: ShoppingItem[], options?: { onSuccess?: (result: object) => void }) => {
-        const newlyChecked = items.filter(item => !item.checked)
-        bulkMutationEvents.push("mutate")
-        setIsPending(true)
-        updateShoppingList((prev) => ({
+  useBulkCheckOff: () => ({
+    mutateAsync: (items: ShoppingItem[]) => new Promise((resolve, reject) => {
+      bulkMutationEvents.push("mutate")
+      bulkMutationResolvers.push(() => {
+        bulkMutationEvents.push("resolve")
+        updateShoppingList(prev => ({
           ...prev,
-          items: prev.items.map((listItem) =>
-            items.some((target) => target.rowId === listItem.rowId)
-              ? { ...listItem, checked: true }
-              : listItem
-          ),
+          items: prev.items.map(row => items.some(target => target.rowId === row.rowId)
+            ? { ...row, checked: true }
+            : row),
         }))
-        bulkMutationEvents.push("optimistic")
-        bulkMutationResolvers.push(() => {
-          bulkMutationEvents.push("resolve")
-          setIsPending(false)
-          options?.onSuccess?.({ count: newlyChecked.length, undo: {
-            revision: 2, rows: newlyChecked,
-          } })
-        })
-      },
-    }
-  },
+        resolve({ count: items.length, undo: { revision: 2, rows: items } })
+      })
+      bulkMutationRejectors.push(() => reject(new Error("Bulk save failed")))
+    }),
+  }),
   useMoveToShoppingList: () => ({
     mutate: moveToListMutate,
     isPending: false,
@@ -650,6 +634,7 @@ vi.mock("@/hooks/use-shopping", () => ({
   })
   bulkMutationEvents.length = 0
   bulkMutationResolvers.length = 0
+  bulkMutationRejectors.length = 0
   pendingCheckMutations.length = 0
   moveExcludedResolvers.length = 0
   dndOnDragEnd = null
@@ -819,7 +804,7 @@ describe("ShoppingListView orchestration", () => {
     for (const key of ["produce", "deli", "bakery", "protein", "dairy"]) {
       expectCategoryExpanded(key, true)
     }
-    expectCategoryExpanded("pantry", false)
+    expectCategoryExpanded("pantry", true)
     desktop.unmount()
 
     setMobileViewport()
@@ -827,7 +812,7 @@ describe("ShoppingListView orchestration", () => {
     for (const key of ["produce", "deli", "bakery", "protein", "dairy"]) {
       expectCategoryExpanded(key, true)
     }
-    expectCategoryExpanded("pantry", false)
+    expectCategoryExpanded("pantry", true)
   })
 
   it("preserves manual intent across rerenders, category reordering, and unrelated changes", () => {
@@ -880,18 +865,19 @@ describe("ShoppingListView orchestration", () => {
     expect(screen.getByText("carrots")).toBeInTheDocument()
   })
 
-  it("reopens on uncheck, collapses on final completion, then honors a manual reopen", () => {
-    currentShoppingList = makeList({ items: [makeItem('apples', { checked: true })] })
+  it("keeps the last completed row visible and tappable in its category", async () => {
+    currentShoppingList = makeList({ items: [makeItem('apples')] })
     renderShoppingList()
-    expect(screen.queryByTestId('shopping-category-produce')).not.toBeInTheDocument()
-    expect(screen.getByText('Completed · 1')).toBeInTheDocument()
-    act(() => updateShoppingList(list => ({ ...list, items: list.items.map(item => ({ ...item, checked: false })) })))
+    const checkbox = getItemCheckbox('apples')
+    checkbox.focus()
+    fireEvent.click(checkbox)
+    expect(getItemCheckbox('apples')).toBe(checkbox)
+    await resolveNextCheckMutation()
+    expect(getItemCheckbox('apples')).toBe(checkbox)
+    expect(checkbox).toHaveFocus()
+    expect(checkbox).toHaveAttribute('aria-pressed', 'true')
     expectCategoryExpanded('produce', true)
-    act(() => updateShoppingList(list => ({ ...list, items: list.items.map(item => ({ ...item, checked: true })) })))
-    expect(screen.queryByTestId('shopping-category-produce')).not.toBeInTheDocument()
-    const completed = screen.getByText('Completed · 1').closest('details')!
-    completed.open = true
-    expect(within(completed).getByRole('button', { name: 'Check off apples' })).toBeInTheDocument()
+    expect(within(screen.getByTestId('shopping-category-produce')).getByText('Done')).toBeVisible()
   })
 
   it("deletes intent when a category empties and recomputes defaults after undo or repopulation", () => {
@@ -1054,44 +1040,55 @@ describe("ShoppingListView orchestration", () => {
     expect(screen.getByRole('button', { name: 'Remove all items from Stew' })).toBeInTheDocument()
   })
 
-  it("keeps completed categories below active ones in shopping mode", () => {
-    currentShoppingList = makeList({ items: [makeItem('apples'), makeItem('milk', { rowId: 'milk', checked: true, categoryKey: 'dairy' })] })
+  it("keeps checked rows in aisle order without duplicates", () => {
+    currentShoppingList = makeList({ items: [
+      makeItem('apples', { checked: true }),
+      makeItem('bananas'),
+      makeItem('carrots'),
+    ] })
     renderShoppingList()
-    expect(screen.getByTestId('shopping-category-produce')).toBeInTheDocument()
-    expect(screen.queryByTestId('shopping-category-dairy')).not.toBeInTheDocument()
-    const completed = screen.getByText('Completed · 1').closest('details')!
-    expect(within(completed).getByText('milk')).toBeInTheDocument()
-  })
-
-  it("keeps checked rows at the bottom of a category in shopping mode without entering manage mode", () => {
-    currentShoppingList = makeList({
-      items: [
-        makeItem("apples", { rowId: "row-apples", checked: true, categoryKey: "produce", categoryOrder: 1 }),
-        makeItem("bananas", { rowId: "row-bananas", checked: false, categoryKey: "produce", categoryOrder: 1 }),
-        makeItem("carrots", { rowId: "row-carrots", checked: false, categoryKey: "produce", categoryOrder: 1 }),
-      ],
-    })
-
-    renderShoppingList()
-
-    const rows = screen.getAllByTestId("shopping-item-row")
-    expect(rows.map((row) => row.textContent)).toEqual([
-      expect.stringContaining("bananas"),
-      expect.stringContaining("carrots"),
-      expect.stringContaining("apples"),
+    expect(screen.getAllByTestId('shopping-item-row').map(row => row.textContent)).toEqual([
+      expect.stringContaining('apples'), expect.stringContaining('bananas'), expect.stringContaining('carrots'),
     ])
   })
 
-  it("hides completed rows and fully completed sections behind a single shopping-mode toggle", () => {
-    currentShoppingList = makeList({ items: [makeItem('apples'), makeItem('bananas', { rowId: 'bananas', checked: true }), makeItem('milk', { rowId: 'milk', checked: true, categoryKey: 'dairy' })] })
+  it("hides settled checks only on request and keeps later checkoffs visible", async () => {
+    currentShoppingList = makeList({ items: [
+      makeItem('apples'), makeItem('bananas', { checked: true }),
+      makeItem('milk', { checked: true, categoryKey: 'dairy' }),
+    ] })
     renderShoppingList()
-    expect(screen.getByTestId('shopping-progress-summary')).toHaveTextContent('1 items to buy · 2 completed')
+    fireEvent.click(screen.getAllByRole('button', { name: 'Hide 2 done' })[0])
     expect(screen.queryByTestId('shopping-category-dairy')).not.toBeInTheDocument()
-    const completed = screen.getByText('Completed · 2').closest('details')!
-    expect(completed).not.toHaveAttribute('open')
-    expect(within(completed).getByText('bananas')).toBeInTheDocument()
-    completed.open = true
-    expect(within(completed).getByRole('button', { name: 'Check off milk' })).toBeInTheDocument()
+    expect(screen.queryByText('bananas')).not.toBeInTheDocument()
+    fireEvent.click(getItemCheckbox('apples'))
+    await resolveNextCheckMutation()
+    expect(getItemCheckbox('apples')).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getAllByRole('button', { name: 'Show 2 done' })[0])
+    expect(getItemCheckbox('bananas')).toBeInTheDocument()
+    expect(getItemCheckbox('milk')).toBeInTheDocument()
+  })
+
+  it("keeps a previously hidden row visible after an Organize uncheck and a new check", async () => {
+    currentShoppingList = makeList({ items: [
+      makeItem('apples', { checked: true }), makeItem('bananas', { checked: true }),
+    ] })
+    renderShoppingList()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Hide 2 done' })[0])
+    expect(screen.queryByText('apples')).not.toBeInTheDocument()
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Organize' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Enter Manage Mode' }))
+    fireEvent.click(getItemCheckbox('apples'))
+    await resolveNextCheckMutation()
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+
+    const checkbox = getItemCheckbox('apples')
+    expect(checkbox).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(checkbox)
+    await resolveNextCheckMutation()
+    expect(getItemCheckbox('apples')).toBe(checkbox)
+    expect(checkbox).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByText('bananas')).not.toBeInTheDocument()
   })
 
   it("uses progress jump chips to reopen and scroll to an active category", () => {
@@ -1150,7 +1147,6 @@ describe("ShoppingListView orchestration", () => {
       items: [makeItem("apples", { checked: true })],
     })
     renderShoppingList()
-    toggleCategory("produce")
 
     fireEvent.click(getItemCheckbox("apples"))
 
@@ -1180,7 +1176,6 @@ describe("ShoppingListView orchestration", () => {
     await resolveNextCheckMutation()
     await resolveNextCheckMutation()
     await resolveNextCheckMutation()
-    toggleCategory("produce")
 
     for (const itemName of ["apples", "bananas", "carrots"]) {
       expect(getItemCheckbox(itemName)).toHaveAttribute("aria-pressed", "true")
@@ -1282,31 +1277,41 @@ describe("ShoppingListView orchestration", () => {
     expect(checkOffMutateAsync).toHaveBeenCalledTimes(2)
   })
 
-  it("applies bulk check-off optimistically and keeps the checked state stable after settlement", async () => {
-    currentShoppingList = makeList({
-      items: [makeItem("apples"), makeItem("bananas")],
-    })
-
+  it("shows one-row bulk checks immediately without confirmation until saved", async () => {
+    currentShoppingList = makeList({ items: [
+      makeItem('apples'), makeItem('bananas', { checked: true }),
+      makeItem('carrots', { coveragePending: true }),
+    ] })
     renderShoppingList()
+    const checkbox = getItemCheckbox('apples')
+    fireEvent.click(screen.getByRole('button', { name: 'Check remaining items in Fresh Produce (1)' }))
+    expect(bulkMutationEvents).toEqual(['mutate'])
+    expect(checkbox).toHaveAttribute('aria-pressed', 'true')
+    expect(getItemCheckbox('carrots')).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.queryByText('Checked 1 item')).not.toBeInTheDocument()
 
-    act(() => {
-      fireEvent.click(screen.getByRole("button", { name: "Check all items in Fresh Produce" }))
-    })
+    await act(async () => { resolveNextBulkMutation() })
+    expect(bulkMutationEvents).toEqual(['mutate', 'resolve'])
+    expect(getItemCheckbox('apples')).toBe(checkbox)
+    expect(checkbox).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('Checked 1 item')).toBeInTheDocument()
+  })
 
-    expect(bulkMutationEvents).toEqual(["mutate", "optimistic"])
-    expect(screen.getByText("All items checked!")).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Complete Shopping" })).toBeInTheDocument()
-    expect(screen.getByTestId("shopping-progress-summary")).toHaveTextContent("0 items to buy")
-    expect(screen.getByText("Completed · 2")).toBeInTheDocument()
-    expect(screen.getByText("Completed · 2").closest("details")).not.toHaveAttribute("open")
-
-    resolveNextBulkMutation()
-
-    expect(bulkMutationEvents).toEqual(["mutate", "optimistic", "resolve"])
-    expect(screen.getByText("All items checked!")).toBeInTheDocument()
-    expect(screen.getByTestId("shopping-progress-summary")).toHaveTextContent("0 items to buy")
-    expect(screen.getByText("Completed · 2")).toBeInTheDocument()
-    expect(screen.getByText("Completed · 2").closest("details")).not.toHaveAttribute("open")
+  it('rolls back a failed batch without reverting a newer individual check', async () => {
+    currentShoppingList = makeList({ items: [
+      makeItem('apples'), makeItem('bananas'), makeItem('milk', { categoryKey: 'dairy' }),
+    ] })
+    renderShoppingList()
+    fireEvent.click(screen.getByRole('button', { name: 'Check remaining items in Fresh Produce (2)' }))
+    fireEvent.click(getItemCheckbox('milk'))
+    expect(getItemCheckbox('apples')).toHaveAttribute('aria-pressed', 'true')
+    expect(getItemCheckbox('bananas')).toHaveAttribute('aria-pressed', 'true')
+    await act(async () => { bulkMutationRejectors.shift()?.() })
+    expect(getItemCheckbox('apples')).toHaveAttribute('aria-pressed', 'false')
+    expect(getItemCheckbox('bananas')).toHaveAttribute('aria-pressed', 'false')
+    expect(getItemCheckbox('milk')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByText('Checked 2 items')).not.toBeInTheDocument()
+    await resolveNextCheckMutation()
   })
 
   it('bulk Undo restores only newly checked rows using the captured revision and coverage', async () => {
@@ -1316,8 +1321,8 @@ describe("ShoppingListView orchestration", () => {
       makeItem('bananas', { checked: true }),
     ] })
     renderShoppingList()
-    fireEvent.click(screen.getByRole('button', { name: 'Check all items in Fresh Produce' }))
-    resolveNextBulkMutation()
+    fireEvent.click(screen.getByRole('button', { name: 'Check remaining items in Fresh Produce (2)' }))
+    await act(async () => { resolveNextBulkMutation() })
     await act(async () => { await vi.advanceTimersByTimeAsync(250) })
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
     await act(async () => { await vi.advanceTimersByTimeAsync(250) })
@@ -1334,8 +1339,8 @@ describe("ShoppingListView orchestration", () => {
     restoreChecksMutation.mockRejectedValue(new Error(message))
     currentShoppingList = makeList({ items: [makeItem('apples'), makeItem('bananas')] })
     renderShoppingList()
-    fireEvent.click(screen.getByRole('button', { name: 'Check all items in Fresh Produce' }))
-    resolveNextBulkMutation()
+    fireEvent.click(screen.getByRole('button', { name: 'Check remaining items in Fresh Produce (2)' }))
+    await act(async () => { resolveNextBulkMutation() })
     await act(async () => { await vi.advanceTimersByTimeAsync(250) })
     const retained = structuredClone(currentShoppingList)
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))

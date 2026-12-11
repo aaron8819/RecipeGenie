@@ -49,10 +49,10 @@ describe("ShoppingCategorySection", () => {
           uncheckedCount: 2,
           totalCount: 3,
         }}
-        itemCount={3}
+        remainingToCheck={2}
         isCollapsed={false}
         isDragTarget={true}
-        isBulkCheckOffPending={false}
+        isBulkCheckOffDisabled={false}
         onToggleCategory={onToggleCategory}
         onBulkCheckOff={onBulkCheckOff}
       >
@@ -63,12 +63,11 @@ describe("ShoppingCategorySection", () => {
     expect(screen.getByText("Produce")).toBeInTheDocument()
     expect(screen.getByText("Custom")).toBeInTheDocument()
     expect(screen.getByText("2 left")).toBeInTheDocument()
-    expect(screen.getByText("1 done")).toBeInTheDocument()
     expect(screen.getByText("Spinach row")).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Check all items in Produce" }).className).toContain("min-w-[44px]")
+    expect(screen.getByRole("button", { name: "Check remaining items in Produce (2)" }).className).toContain("min-w-[44px]")
     expect(screen.getByRole("button", { name: /^Collapse .* category$/ }).className).toContain("h-9")
 
-    fireEvent.click(screen.getByRole("button", { name: "Check all items in Produce" }))
+    fireEvent.click(screen.getByRole("button", { name: "Check remaining items in Produce (2)" }))
     expect(onBulkCheckOff).toHaveBeenCalledTimes(1)
 
     fireEvent.click(screen.getByRole("button", { name: /^Collapse .* category$/ }))
@@ -86,10 +85,10 @@ describe("ShoppingCategorySection", () => {
           uncheckedCount: 1,
           totalCount: 1,
         }}
-        itemCount={1}
+        remainingToCheck={1}
         isCollapsed={true}
         isDragTarget={false}
-        isBulkCheckOffPending={false}
+        isBulkCheckOffDisabled={false}
         onToggleCategory={() => {}}
         onBulkCheckOff={() => {}}
       >
@@ -97,6 +96,7 @@ describe("ShoppingCategorySection", () => {
       </ShoppingCategorySection>
     )
 
+    expect(screen.getByRole("button", { name: "Check remaining items in Misc (1)" })).toBeEnabled()
     expect(screen.queryByText("Hidden child")).not.toBeInTheDocument()
     expect(screen.getByRole("button", { name: /^Expand .* category$/ })).toBeInTheDocument()
   })

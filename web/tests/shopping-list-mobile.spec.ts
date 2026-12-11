@@ -284,15 +284,15 @@ test.describe('Shopping List Mobile @extended', () => {
 
     await expect(page.getByTestId('shopping-progress-summary')).toBeVisible()
     await expect(page.getByText(/left$/i).first()).toBeVisible()
-    await expect(page.getByText(/^Browse by section$/i)).toBeVisible()
-    await expect(page.getByRole('button', { name: /^jump to pantry$/i })).toBeVisible()
+    const jump = page.getByLabel('Jump to', { exact: true })
+    await expect(jump).toBeVisible()
 
     await page.getByRole('button', { name: /^hide \d+ done$/i }).click()
 
     await expect(rowById(page, produceDoneRowId)).toHaveCount(0)
     await expect(rowById(page, dairyDoneRowId)).toHaveCount(0)
 
-    await page.getByRole('button', { name: /^jump to pantry$/i }).click()
+    await jump.selectOption('pantry')
 
     await expect(rowById(page, pantryRowId)).toBeVisible()
     await expect(rowById(page, produceRowId)).toBeVisible()
@@ -352,9 +352,11 @@ test.describe('Shopping List Mobile @extended', () => {
     ).toBeVisible()
 
     await categorySection('bakery')
-      .getByRole('button', { name: 'Check all items in Bakery', exact: true })
+      .getByRole('button', { name: 'Check remaining items in Bakery (2)', exact: true })
       .click()
-    await expect(categoryHeader('bakery')).toHaveAttribute('aria-expanded', 'false')
+    await expect(categoryHeader('bakery')).toHaveAttribute('aria-expanded', 'true')
+    await expect(categorySection('bakery').getByText('Done', { exact: true })).toBeVisible()
+    await expect(categorySection('bakery').locator('[data-checkbox][aria-busy=true]')).toHaveCount(0)
 
     await page.setViewportSize(VIEWPORTS.desktop)
     await page.reload()
@@ -363,7 +365,55 @@ test.describe('Shopping List Mobile @extended', () => {
     for (const key of ['produce', 'deli', 'protein', 'pantry']) {
       await expect(categoryHeader(key)).toHaveAttribute('aria-expanded', 'true')
     }
-    await expect(categoryHeader('bakery')).toHaveAttribute('aria-expanded', 'false')
+    await expect(categoryHeader('bakery')).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  test('keeps touch targets still through rapid checkoffs and slow saves', async ({ page }) => {
+    expect(E2E_CONFIG.target, 'Shopping test writes require a non-production target').not.toBe('production')
+    const names = ['apples', 'bananas', 'carrots', 'dates']
+    const ids = names.map(name => `row-mobile-stable-${name}`)
+    cleanupState = await seedShoppingState({
+      items: names.map((item, index) => buildShoppingItem({
+        rowId: ids[index], item, categoryKey: 'produce', categoryOrder: 1,
+      })),
+    })
+    await page.reload()
+    await ensureShoppingView(page)
+    const buttons = ids.map(id => rowById(page, id).locator('[data-checkbox]'))
+    await page.evaluate(() => document.fonts.ready)
+    await buttons[2].scrollIntoViewIfNeeded()
+    const initial = await Promise.all(buttons.map(button => button.boundingBox()))
+    expect(initial.every(Boolean)).toBe(true)
+    const yPositions = async () => Promise.all(buttons.map(async button => (await button.boundingBox())?.y))
+    const originalY = initial.map(box => box?.y)
+
+    let releaseWrites!: () => void
+    const held = new Promise<void>(resolve => { releaseWrites = resolve })
+    await page.route('**/api/shopping', async route => {
+      await held
+      await route.continue()
+    })
+    try {
+      for (const index of [0, 1, 2]) {
+        const box = initial[index]!
+        await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
+      }
+      await expect(buttons[0]).toHaveAttribute('aria-pressed', 'true')
+      await expect(buttons[1]).toHaveAttribute('aria-pressed', 'true')
+      await expect(buttons[2]).toHaveAttribute('aria-pressed', 'true')
+      await expect(buttons[3]).toHaveAttribute('aria-pressed', 'false')
+      expect(await yPositions()).toEqual(originalY)
+    } finally {
+      releaseWrites()
+    }
+    await expect(buttons[1]).not.toHaveAttribute('aria-busy', 'true')
+    await expect(buttons[1]).toHaveAttribute('aria-pressed', 'true')
+    await expect(buttons[2]).toHaveAttribute('aria-pressed', 'true')
+    expect(await yPositions()).toEqual(originalY)
+    await buttons[1].tap()
+    await expect(buttons[1]).toHaveAttribute('aria-pressed', 'false')
+    await expect(buttons[1]).not.toHaveAttribute('aria-busy', 'true')
+    expect(await yPositions()).toEqual(originalY)
   })
 
   test('keeps document scrolling usable after section jumps and route switches', async ({ page }) => {
@@ -400,17 +450,17 @@ test.describe('Shopping List Mobile @extended', () => {
     await page.reload()
     await openShoppingFromBottomNav(page)
 
-    await expect(page.getByRole('button', { name: /^jump to protein$/i })).toBeVisible()
-    await expect(page.getByRole('button', { name: /^jump to pantry$/i })).toBeVisible()
+    const jump = page.getByLabel('Jump to', { exact: true })
+    await expect(jump).toBeVisible()
 
     const documentBefore = await readDocumentScrollState(page)
     expect(documentBefore).not.toBeNull()
     expect(documentBefore?.after).not.toBe(documentBefore?.before)
 
-    await page.getByRole('button', { name: /^jump to protein$/i }).click()
+    await jump.selectOption('protein')
     await expect(rowById(page, proteinRowId)).toBeVisible()
 
-    await page.getByRole('button', { name: /^jump to pantry$/i }).click()
+    await jump.selectOption('pantry')
     await expect(rowById(page, pantryRowId)).toBeVisible()
 
     const documentAfterJumps = await readDocumentScrollState(page)

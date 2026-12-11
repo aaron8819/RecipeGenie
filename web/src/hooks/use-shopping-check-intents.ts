@@ -14,12 +14,36 @@ export function useShoppingCheckIntents() {
   const current = useRef(pendingCheckIntents);
   const version = useRef(0);
 
-  function settle(rowRef: string, intentVersion: number) {
-    if (current.current.get(rowRef)?.version !== intentVersion) return;
-    const next = new Map(current.current);
-    next.delete(rowRef);
+  function publish(next: typeof pendingCheckIntents) {
     current.current = next;
     setPending(next);
+  }
+
+  function start(rowRefs: string[], checked: boolean) {
+    const intentVersion = ++version.current;
+    const next = new Map(current.current);
+    for (const rowRef of rowRefs) next.set(rowRef, { checked, version: intentVersion });
+    publish(next);
+
+    return () => {
+      const updated = new Map(current.current);
+      for (const rowRef of rowRefs) {
+        if (updated.get(rowRef)?.version === intentVersion) updated.delete(rowRef);
+      }
+      if (updated.size !== current.current.size) publish(updated);
+    };
+  }
+
+  async function checkRemaining<T>(items: ShoppingItem[], save: (targets: ShoppingItem[]) => Promise<T>) {
+    const targets = items.filter(item => !item.checked && !item.coveragePending &&
+      item.rowId && !current.current.has(item.rowId));
+    if (targets.length === 0) return;
+    const settle = start(targets.map(item => requireShoppingRowRef(item)), true);
+    try {
+      return await save(targets);
+    } finally {
+      settle();
+    }
   }
 
   function handleCheckOff(item: ShoppingItem) {
@@ -29,20 +53,13 @@ export function useShoppingCheckIntents() {
       item.checked ??
       false
     );
-    const intentVersion = ++version.current;
-    const next = new Map(current.current);
-    next.set(rowRef, { checked, version: intentVersion });
-    current.current = next;
-    setPending(next);
+    const settle = start([rowRef], checked);
     void mutation.mutateAsync({
       rowRef, checked,
       inspectedCoverage: item.inspectedCoverage,
       inspectedRevision: item.inspectedRevision,
-    }).then(
-      () => settle(rowRef, intentVersion),
-      () => settle(rowRef, intentVersion),
-    );
+    }).then(settle, settle);
   }
 
-  return { pendingCheckIntents, handleCheckOff };
+  return { pendingCheckIntents, handleCheckOff, checkRemaining };
 }

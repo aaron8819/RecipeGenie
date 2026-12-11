@@ -124,8 +124,11 @@ establish hosted health. Foundation acceptance requires independent review.
 ## Shopping presentation
 
 Initialized Shopping uses a flat purchase list with a desktop section rail and
-mobile sticky add/jump controls. Settled checked rows live in Completed; pending
-checks remain actionable. Shopping uses the same desktop sidebar, mobile header,
+mobile sticky add/jump controls. Single and category checkoffs show checkmarks
+without moving rows or collapsing an aisle. Check remaining acts only on eligible
+unchecked rows, including when just one remains. The explicit Hide done action
+hides a snapshot of settled checks; later checkoffs stay in place. Shopping uses
+the same desktop sidebar, mobile header,
 and bottom navigation as Dashboard, Recipes, Planner, and Pantry. The section
 rail and sticky add/jump controls belong to Shopping content inside that shell.
 

@@ -15,7 +15,6 @@ import type {
 } from "react"
 import {
   Check,
-  CheckCheck,
   ChevronDown,
   ChevronUp,
   GripVertical,
@@ -683,28 +682,26 @@ export function ShoppingProgressSummary({
 
 export function ShoppingCategorySection({
   categoryData,
-  itemCount,
+  remainingToCheck,
   isCollapsed,
   isDragTarget,
-  isBulkCheckOffPending,
+  isBulkCheckOffDisabled,
   onToggleCategory,
   onBulkCheckOff,
   compact = false,
   children,
 }: {
   categoryData: CategoryData
-  itemCount: number
+  remainingToCheck: number
   isCollapsed: boolean
   isDragTarget: boolean
-  isBulkCheckOffPending: boolean
+  isBulkCheckOffDisabled: boolean
   onToggleCategory: () => void
   onBulkCheckOff: () => void
   compact?: boolean
   children: ReactNode
 }) {
-  const CategoryIcon = categoryData.key === "produce" ? Leaf : Package
   const remainingCount = categoryData.uncheckedCount
-  const completedCount = categoryData.checkedCount
 
   const handleHeaderKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     if (event.key !== "Enter" && event.key !== " ") return
@@ -737,49 +734,37 @@ export function ShoppingCategorySection({
           "px-0 py-0"
         )}
       >
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1.5 pr-2">
-          <span className="hidden">
-            <CategoryIcon className={cn(compact ? "h-4 w-4" : "h-5 w-5")} />
-          </span>
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 pr-1 sm:gap-2 sm:pr-2">
           <h2 className={cn(
-            "min-w-0 font-semibold text-foreground",
-            categoryData.key === "__unknown_category__" ? "whitespace-normal break-words" : "truncate",
+            "min-w-0 truncate font-semibold text-foreground",
             "text-[15px] md:text-[17px]"
           )}>
-            <button type="button" role="button" aria-expanded={!isCollapsed} onClick={onToggleCategory} onKeyDown={handleHeaderKeyDown} className="min-h-11 text-left">{categoryData.name}</button>
+            <button type="button" role="button" aria-expanded={!isCollapsed} onClick={onToggleCategory} onKeyDown={handleHeaderKeyDown} title={categoryData.name} className="block min-h-11 w-full truncate text-left">{categoryData.name}</button>
           </h2>
           {categoryData.isCustom ? (
-            <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary">
+            <span className="hidden shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary sm:inline">
               Custom
             </span>
           ) : null}
-          <span className="rounded-full bg-accent-green/20 px-2.5 py-1 text-[11px] font-semibold text-primary">
-            {remainingCount} left
+          <span className="w-12 shrink-0 whitespace-nowrap rounded-full bg-accent-green/20 py-1 text-center text-[11px] font-semibold tabular-nums text-primary">
+            {remainingCount ? `${remainingCount} left` : "Done"}
           </span>
-          {completedCount > 0 ? (
-            <span className="rounded-full bg-stone-100 px-2.5 py-1 text-[10px] font-medium text-stone-500">
-              {completedCount} done
-            </span>
-          ) : null}
         </div>
         <div className="flex shrink-0 items-center gap-1 self-center">
-          {itemCount > 1 ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={handleBulkClick}
-              disabled={isBulkCheckOffPending}
-              className={cn(
-                "flex min-h-[44px] min-w-[44px] touch-manipulation items-center justify-center rounded-full px-2 text-xs text-primary hover:bg-primary/10",
-                compact ? "h-10 md:h-8" : "h-10 md:h-9"
-              )}
-              title={`Check all items in ${categoryData.name}`}
-              aria-label={`Check all items in ${categoryData.name}`}
-            >
-              <CheckCheck className="mr-1 h-4 w-4 shrink-0" />
-              <span>Check all</span>
-            </Button>
-          ) : null}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={handleBulkClick}
+            disabled={isBulkCheckOffDisabled || remainingToCheck === 0}
+            className={cn(
+              "flex min-h-[44px] min-w-[44px] touch-manipulation items-center justify-center w-[7.5rem] whitespace-nowrap rounded-full px-1.5 text-xs tabular-nums text-primary hover:bg-primary/10",
+              compact ? "h-10 md:h-8" : "h-10 md:h-9"
+            )}
+            title={`Check remaining items in ${categoryData.name} (${remainingToCheck})`}
+            aria-label={`Check remaining items in ${categoryData.name} (${remainingToCheck})`}
+          >
+            Check remaining ({remainingToCheck})
+          </Button>
           <button
             type="button"
             onClick={handleCollapseClick}

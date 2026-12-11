@@ -49,13 +49,10 @@ export function reconcileCategoryIntents(
       continue
     }
 
-    const hasNewlyUncheckedRow = [...current.uncheckedRowIds].some(
-      (rowId) => !previous.uncheckedRowIds.has(rowId)
+    const hasNewUncheckedRow = [...current.uncheckedRowIds].some(
+      (rowId) => !previous.uncheckedRowIds.has(rowId) && !previous.checkedRowIds.has(rowId)
     )
-    const justCompleted =
-      previous.uncheckedRowIds.size > 0 && current.uncheckedRowIds.size === 0
-
-    if (hasNewlyUncheckedRow || justCompleted) next.delete(categoryKey)
+    if (hasNewUncheckedRow) next.delete(categoryKey)
   }
 
   return next
@@ -63,9 +60,9 @@ export function reconcileCategoryIntents(
 
 export function isCategoryExpanded(
   intent: CategoryIntent | undefined,
-  uncheckedCount: number
+  visibleItemCount: number
 ): boolean {
-  return intent ? intent === "expanded" : uncheckedCount > 0
+  return intent ? intent === "expanded" : visibleItemCount > 0
 }
 
 export function categoryIntentMapsEqual(
