@@ -1073,6 +1073,18 @@ function ShoppingListContent() {
       }))
   }, [categoryViewModels])
 
+  useLayoutEffect(() => {
+    setHiddenCompletedIds(previous => {
+      if (previous.size === 0) return previous
+      // A settled uncheck retires the old hide decision, including changes
+      // made in Organize or another session. A failed optimistic uncheck does not.
+      const retained = new Set(projectedShoppingList.items.flatMap(item =>
+        item.checked && item.rowId && previous.has(item.rowId) ? [item.rowId] : []
+      ))
+      return retained.size === previous.size ? previous : retained
+    })
+  }, [projectedShoppingList.items])
+
   const isCompletedRowHidden = (item: ShoppingItem) =>
     item.checked && !!item.rowId && hiddenCompletedIds.has(item.rowId) && !pendingCheckIntents.has(item.rowId)
   const hiddenCompletedCount = filteredItems.filter(isCompletedRowHidden).length

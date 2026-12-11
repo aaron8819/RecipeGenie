@@ -1069,6 +1069,28 @@ describe("ShoppingListView orchestration", () => {
     expect(getItemCheckbox('milk')).toBeInTheDocument()
   })
 
+  it("keeps a previously hidden row visible after an Organize uncheck and a new check", async () => {
+    currentShoppingList = makeList({ items: [
+      makeItem('apples', { checked: true }), makeItem('bananas', { checked: true }),
+    ] })
+    renderShoppingList()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Hide 2 done' })[0])
+    expect(screen.queryByText('apples')).not.toBeInTheDocument()
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Organize' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Enter Manage Mode' }))
+    fireEvent.click(getItemCheckbox('apples'))
+    await resolveNextCheckMutation()
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+
+    const checkbox = getItemCheckbox('apples')
+    expect(checkbox).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(checkbox)
+    await resolveNextCheckMutation()
+    expect(getItemCheckbox('apples')).toBe(checkbox)
+    expect(checkbox).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByText('bananas')).not.toBeInTheDocument()
+  })
+
   it("uses progress jump chips to reopen and scroll to an active category", () => {
     setMobileViewport()
     vi.stubGlobal("requestAnimationFrame", vi.fn((callback: FrameRequestCallback) => {

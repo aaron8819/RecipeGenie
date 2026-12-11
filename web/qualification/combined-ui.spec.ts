@@ -961,6 +961,21 @@ for (const viewport of [
             await expect(page.getByTestId(`shopping-category-${key}`)).toBeInViewport();
           }
         }
+        stage = 'shopping checkoffs: an explicitly hidden row stays visible after a new check';
+        await page.getByRole('button', { name: /^Hide \d+ done$/ }).click();
+        await expect(buttons[0]).toHaveCount(0);
+        await page.getByRole('button', { name: 'List actions' }).click();
+        await page.getByRole('menuitem', { name: 'Organize items', exact: true }).click();
+        await expect(buttons[0]).toHaveAttribute('aria-pressed', 'true');
+        await buttons[0].click();
+        await expect(buttons[0]).toHaveAttribute('aria-pressed', 'false');
+        await expect(buttons[0]).not.toHaveAttribute('aria-busy', 'true');
+        await page.getByRole('button', { name: 'Done', exact: true }).click();
+        await expect(buttons[0]).toHaveAttribute('aria-pressed', 'false');
+        await buttons[0].click();
+        await expect(buttons[0]).not.toHaveAttribute('aria-busy', 'true');
+        await expect(buttons[0]).toHaveAttribute('aria-pressed', 'true');
+        await expect(buttons[2]).toHaveCount(0);
       });
       checks.push('shopping-stable-checkoffs');
       expect(checks).toEqual(requiredChecks);

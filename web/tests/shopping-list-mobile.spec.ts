@@ -407,7 +407,7 @@ test.describe('Shopping List Mobile @extended', () => {
       releaseWrites()
     }
     await expect(buttons[1]).not.toHaveAttribute('aria-busy', 'true')
-    await expect(buttons[1]).toHaveAttribute('aria-pressed', 'false')
+    await expect(buttons[1]).toHaveAttribute('aria-pressed', 'true')
     await expect(buttons[2]).toHaveAttribute('aria-pressed', 'true')
     expect(await yPositions()).toEqual(originalY)
     await buttons[1].tap()
