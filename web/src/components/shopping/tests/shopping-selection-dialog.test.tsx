@@ -165,11 +165,15 @@ describe('Shopping selection dialog', () => {
         onOpenChange={onOpenChange}
       />,
     );
+    fireEvent.click(screen.getByRole('button', { name: 'By recipe' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Soup' }));
     expect(screen.getByText('1 new · 1 already in Shopping')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Hide all ingredients' }));
     expect(screen.queryByLabelText('Soup: milk, ingredient 1')).toBeNull();
     expect(screen.getByLabelText('Selected yield for Soup')).toHaveValue(8);
     fireEvent.click(screen.getByRole('button', { name: /Ingredients for Pasta/ }));
+    expect(screen.getByLabelText('Pasta: olive oil, ingredient 2')).not.toBeChecked();
+    fireEvent.click(screen.getByLabelText('Pasta: olive oil, ingredient 2'));
     fireEvent.click(screen.getByLabelText('Pasta: olive oil, ingredient 2'));
     fireEvent.click(screen.getByRole('checkbox', { name: 'Soup' }));
     expect(screen.getByText('Keep saved selection')).toBeVisible();
@@ -244,6 +248,23 @@ describe('Shopping selection dialog', () => {
     await waitFor(() =>
       expect(onSubmit).toHaveBeenCalledWith([expect.objectContaining({ ingredientOrdinals: [1] })]),
     );
+  });
+
+  it('totals plan ingredients by aisle and lets staples be added explicitly without losing source ordinals', async () => {
+    const second = { ...recipe, id: '00000000-0000-4000-8000-000000000002', name: 'Pasta' };
+    pantryItems = [{ id: 'oil', user_id: 'owner', item: 'olive oil', created_at: '' }];
+    render(<ShoppingSelectionDialog open weekLabel="March 1–7" recipes={[recipe, second]}
+      onSubmit={onSubmit} onOpenChange={onOpenChange} />);
+    expect(screen.getByRole('checkbox', { name: /milk/i })).toBeChecked();
+    expect(screen.getByText(/^2 cups?$/)).toBeVisible();
+    expect(screen.getByRole('checkbox', { name: /olive oil/i })).not.toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Check all in In pantry' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /milk/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Add to shopping list/ }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith([
+      expect.objectContaining({ recipeId: recipe.id, ingredientOrdinals: [1] }),
+      expect.objectContaining({ recipeId: second.id, ingredientOrdinals: [1] }),
+    ]));
   });
 
   it('keeps selections and shows a failed save for retry', async () => {

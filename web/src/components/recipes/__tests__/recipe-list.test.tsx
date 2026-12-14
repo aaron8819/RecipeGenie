@@ -572,6 +572,17 @@ describe("RecipeList", () => {
     expect(routerReplace).toHaveBeenLastCalledWith("/recipes?q=chicken&category=Dinner&tags=Quick&favorite=true", { scroll: false })
   })
 
+  it("offers quick filters without opening the mobile filter panel", () => {
+    isDesktopViewport = false
+    baseRecipes = [recipeFixture({ total_time_minutes: 30 }), recipeFixture({ id: "b", name: "Slow soup", total_time_minutes: 45 })]
+    render(<RecipeList routeState={{ ...DEFAULT_ROUTE_STATE, quick: true }} />)
+    expect(screen.getByRole("button", { name: "30 min or less" })).toHaveAttribute("aria-pressed", "true")
+    expect(screen.queryByText("Slow soup")).not.toBeInTheDocument()
+    expect(screen.getByText("Chicken Soup")).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "Never cooked" }))
+    expect(routerReplace).toHaveBeenLastCalledWith("/recipes?quick=true&uncooked=true", { scroll: false })
+  })
+
   it("keeps filters and collection utilities reachable on mobile", () => {
     isDesktopViewport = false
     render(<RecipeList routeState={DEFAULT_ROUTE_STATE} />)

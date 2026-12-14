@@ -61,7 +61,7 @@ describe('integrated source identity', () => {
 });
 
 it('hosted workflow replaces each unique local gate and keeps owned cleanup fail-closed', () => {
-  const workflow = readFileSync(new URL('../../../.github/workflows/ci.yml', import.meta.url), 'utf8');
+  const workflow = readFileSync(new URL('../../../.github/workflows/ci.yml', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
   expect(workflow).toContain('ref: ${{ github.event.pull_request.head.sha || github.sha }}');
   expect(workflow).toContain('run: node web/scripts/workflow/candidate-source.mjs');
   for (const name of ['quality-guards', 'migration-smoke-and-drift', 'production-build', 'recovery-tooling']) {

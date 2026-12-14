@@ -372,6 +372,7 @@ function DayColumn({
       ref={setNodeRef}
       className={cn(
         "planner-day-panel transition-colors",
+        isToday && "planner-day-current",
         isOver && "bg-primary/5 ring-2 ring-primary/30"
       )}
       as="section"
@@ -507,7 +508,7 @@ function MobileDayColumn({
   return (
     <PlannerDaySection
       as="section"
-      className="planner-day-panel"
+      className={cn("planner-day-panel", isToday && "planner-day-current")}
       header={<>
         <h2 className={isToday ? "text-primary dark:text-emerald-400" : undefined}>{dayNameLong} <span className="planner-day-date">{day.date.toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span></h2>
         <PlannerDayAddButton onClick={() => onAddMeal(dayIndex)} ariaLabel={"Add meal to " + dayNameLong} />
@@ -621,11 +622,11 @@ function StitchRecipeCard({
     <article className={cn("planner-meal-card", isMade && "planner-meal-cooked", isToday && "planner-meal-today")}>
       <div className="planner-meal-photo">
         {recipeImageUrl ? (
-          <Image src={recipeImageUrl} alt="" fill sizes="84px" unoptimized={unoptimizedImage} draggable={false} className="object-cover" />
+          <Image src={recipeImageUrl} alt="" fill sizes="(min-width: 1024px) 220px, 96px" unoptimized={unoptimizedImage} draggable={false} className="object-cover" />
         ) : <UtensilsCrossed className="h-5 w-5 text-primary/50" aria-hidden />}
       </div>
       <div className="planner-meal-copy">
-        <h3><button type="button" onClick={onView} className="planner-meal-title">{recipe.name}</button></h3>
+        <h3><button type="button" onClick={onView} className="planner-meal-title font-display">{recipe.name}</button></h3>
         <p className="planner-meal-meta">
           {recipe.total_time_minutes ? recipe.total_time_minutes + " min · " : ""}{recipe.servings} servings
         </p>
@@ -1248,7 +1249,7 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
   if (planReadFailed || planPending || planLoading) {
     return (
       <div className="planner-layout space-y-4 pb-6" ref={plannerFocusFallback} tabIndex={-1} aria-label="Meal planner">
-        <div><h1 className="font-display text-3xl font-bold">Planner</h1><p className="planner-subtitle">Plan your meals, stay organized, and make mealtime easier.</p></div>
+        <h1 className="font-display text-4xl font-medium tracking-tight sm:text-5xl">Planner</h1>
         {planReadFailed ? (
           <div className="rounded-2xl border border-destructive/20 bg-destructive/5 px-4 py-3">
             <p role="alert" className="text-sm text-destructive">
@@ -1268,7 +1269,7 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
   const plannerContent = (
     <div className="planner-layout space-y-4 pb-6" ref={plannerFocusFallback} tabIndex={-1} aria-label="Meal planner">
       <div className="flex items-center justify-between gap-3">
-        <div><h1 className="font-display text-3xl font-bold">Planner</h1><p className="planner-subtitle">Plan your meals, stay organized, and make mealtime easier.</p></div>
+        <h1 className="font-display text-4xl font-medium tracking-tight sm:text-5xl">Planner</h1>
         {!isDesktop && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -1301,7 +1302,7 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
       <div className="planner-week-toolbar">
         <Button variant="outline" className="h-11 w-11 p-0" onClick={handlePrevWeek} aria-label="Previous week"><ChevronLeft className="h-4 w-4" /></Button>
         <Popover open={isDesktop ? isDatePickerOpenDesktop : isDatePickerOpenMobile} onOpenChange={isDesktop ? setIsDatePickerOpenDesktop : setIsDatePickerOpenMobile}>
-          <PopoverTrigger asChild><button type="button" className="planner-week-date" aria-label="Open calendar to pick a week">{formatWeekLabel(currentWeekDate)}</button></PopoverTrigger>
+          <PopoverTrigger asChild><button type="button" className="planner-week-date font-display" aria-label="Open calendar to pick a week">{formatWeekLabel(currentWeekDate)}</button></PopoverTrigger>
           <PopoverContent className="w-auto p-0" align="center">
             <Calendar selected={currentWeekDate ? parseLocalDate(currentWeekDate) : undefined} onSelect={(date) => {
               if (date) {
@@ -1357,7 +1358,7 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
             disabled={!hasAnyRecipes}
             variant="default"
             size="default"
-            className="h-11 shrink-0 rounded-xl px-5 shadow-sm"
+            className="h-11 shrink-0 rounded-full px-4"
           >
             <Plus className="h-4 w-4 mr-2" />
             Add meal
@@ -1370,7 +1371,7 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
             title="Add ingredients from planned meals to Shopping. Existing items are merged instead of duplicated."
             aria-label="Add planned meal ingredients to Shopping"
             className={cn(
-              "h-11 shrink-0 rounded-xl border transition-colors",
+              "h-11 shrink-0 rounded-full border transition-colors",
               bulkCartJustAdded
                 ? "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-600 dark:bg-emerald-950/30 dark:text-emerald-400"
                 : "border-primary/25 bg-primary/5 text-primary hover:border-primary/40 hover:bg-primary/10"
@@ -1383,7 +1384,7 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
             ) : (
               <ShoppingCart className="h-4 w-4 mr-2" />
             )}
-            {bulkCartJustAdded ? "Plan Added" : "Add full week to Shopping"}
+            {bulkCartJustAdded ? "Plan Added" : "Shop week"}
           </Button>
           {isDesktop ? (
             <>
@@ -1393,7 +1394,7 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
                 variant="outline"
                 size="default"
                 title="Save current plan as template"
-                className="h-11 shrink-0 rounded-xl border-stone-200 bg-white/70 px-3.5 text-slate-700 hover:bg-stone-100/80"
+                className="h-11 shrink-0 rounded-full bg-card px-3.5"
               >
                 <Save className="mr-1.5 h-4 w-4" />
                 Save Template
@@ -1403,7 +1404,7 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
                 variant="outline"
                 size="default"
                 title="Load a saved template"
-                className="h-11 shrink-0 rounded-xl border-stone-200 bg-white/70 px-3.5 text-slate-700 hover:bg-stone-100/80"
+                className="h-11 shrink-0 rounded-full bg-card px-3.5"
               >
                 <FolderOpen className="mr-1.5 h-4 w-4" />
                 Load Template

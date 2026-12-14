@@ -115,12 +115,12 @@ function IngredientEntry({
             input.setRangeText(list.join(", "), input.selectionStart ?? 0, input.selectionEnd ?? 0, "end")
             onChange(input.value)
           }}
-          className="min-w-0 rounded-xl bg-white text-base"
+          className="min-w-0 rounded-full bg-white px-4 text-base"
         />
         <Button
           type="submit"
           disabled={pending || !count}
-          className="h-11 min-w-11 shrink-0 gap-1.5 rounded-xl px-3"
+          className="h-11 min-w-11 shrink-0 gap-1.5 rounded-full px-4"
           aria-label={"Submit " + label + "s"}
           aria-busy={pending}
         >
@@ -186,7 +186,7 @@ function PantryPanel({
 
   return (
     <Card
-      className={cn("min-w-0 rounded-2xl border-stone-200/80 shadow-sm hover:shadow-sm", !isActive && "hidden md:block")}
+      className={cn("min-w-0 rounded-3xl border-border bg-card shadow-none hover:shadow-none", !isActive && "hidden md:block")}
       data-testid="pantry-panel"
     >
       <CardHeader className="space-y-2 p-4 sm:p-5 lg:p-6">
@@ -198,7 +198,7 @@ function PantryPanel({
           </span>
         </CardTitle>
         <p className="text-sm text-muted-foreground">
-          Shopping marks matching ingredients as already on hand. Manual items and explicit row choices stay as set.
+          Finishing a shopping trip never changes your staples. Manual items and explicit row choices stay as set.
         </p>
       </CardHeader>
       <CardContent className="px-4 pb-4 sm:px-5 sm:pb-5 lg:px-6 lg:pb-6">
@@ -342,7 +342,7 @@ function ExcludedIngredientsPanel({
 
   return (
     <Card
-      className={cn("min-w-0 rounded-2xl border-stone-200/80 shadow-sm hover:shadow-sm", !isActive && "hidden md:block")}
+      className={cn("min-w-0 rounded-3xl border-border bg-card shadow-none hover:shadow-none", !isActive && "hidden md:block")}
       data-testid="excluded-ingredients-panel"
     >
       <CardHeader className="space-y-2 p-4 sm:p-5 lg:p-6">
@@ -716,11 +716,11 @@ export function PantryList() {
       <div className="space-y-2">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h1 className="font-display text-3xl font-bold text-foreground">
+            <h1 className="font-display text-3xl font-medium tracking-tight text-foreground md:text-4xl">
               Pantry
             </h1>
             <p className="text-sm text-muted-foreground">
-              What’s on hand and what to skip when you shop.
+              Your everyday staples stay off the shopping list unless you choose to buy them.
             </p>
           </div>
           <div className="hidden flex-wrap gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground md:flex">

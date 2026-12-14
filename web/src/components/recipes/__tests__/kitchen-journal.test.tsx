@@ -1,4 +1,5 @@
 import React from "react"
+import JournalPage from "@/app/(authenticated)/journal/page"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, expect, it, vi } from "vitest"
 import { KitchenJournal } from "../kitchen-journal"
@@ -53,4 +54,25 @@ it("offers retry for a failed history read", () => {
   fireEvent.click(screen.getByRole("button", { name: "Kitchen Journal" }))
   fireEvent.click(screen.getByRole("button", { name: "Retry" }))
   expect(refetch).toHaveBeenCalledOnce()
+})
+
+it("shows only this month, filters by date and pages across years", () => {
+  today.mockReturnValue("2026-01-07")
+  history.mockImplementation((end: Date) => ({
+    data: groupMeals(calendar(end, 0), [
+      { id: 1, at: "2026-01-02T12:00:00", recipe: "a" },
+      { id: 2, at: "2025-12-31T12:00:00", recipe: null },
+    ]),
+  }))
+  render(<JournalPage />)
+  expect(screen.getByRole("link", {name: /Apple tart/})).toHaveAttribute("href", "/recipes/a?from=journal")
+  expect(screen.queryByText("Recipe unavailable")).not.toBeInTheDocument()
+  expect(screen.getByRole("button", {name:"Next month"})).toBeDisabled()
+  fireEvent.click(screen.getByRole("button", {name:/January 3,/}))
+  expect(screen.queryByText("Apple tart")).not.toBeInTheDocument()
+  fireEvent.click(screen.getByText("Show all"))
+  expect(screen.getByText("Apple tart")).toBeInTheDocument()
+  fireEvent.click(screen.getByRole("button", {name:"Previous month"}))
+  expect(screen.getByText("December 2025")).toBeInTheDocument()
+  expect(screen.getByText("Recipe unavailable")).toBeInTheDocument()
 })

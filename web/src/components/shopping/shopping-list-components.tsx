@@ -736,10 +736,10 @@ export function ShoppingCategorySection({
       >
         <div className="flex min-w-0 flex-1 items-center gap-1.5 pr-1 sm:gap-2 sm:pr-2">
           <h2 className={cn(
-            "min-w-0 truncate font-semibold text-foreground",
+            "min-w-0 font-display font-medium text-foreground",
             "text-[15px] md:text-[17px]"
           )}>
-            <button type="button" role="button" aria-expanded={!isCollapsed} onClick={onToggleCategory} onKeyDown={handleHeaderKeyDown} title={categoryData.name} className="block min-h-11 w-full truncate text-left">{categoryData.name}</button>
+            <button type="button" role="button" aria-expanded={!isCollapsed} onClick={onToggleCategory} onKeyDown={handleHeaderKeyDown} title={categoryData.name} className="block min-h-11 w-full text-left leading-tight [overflow-wrap:anywhere]">{categoryData.name}</button>
           </h2>
           {categoryData.isCustom ? (
             <span className="hidden shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary sm:inline">
@@ -757,13 +757,13 @@ export function ShoppingCategorySection({
             onClick={handleBulkClick}
             disabled={isBulkCheckOffDisabled || remainingToCheck === 0}
             className={cn(
-              "flex min-h-[44px] min-w-[44px] touch-manipulation items-center justify-center w-[7.5rem] whitespace-nowrap rounded-full px-1.5 text-xs tabular-nums text-primary hover:bg-primary/10",
+              "flex min-h-[44px] min-w-[44px] touch-manipulation items-center justify-center whitespace-nowrap rounded-full px-1.5 text-xs tabular-nums text-primary hover:bg-primary/10",
               compact ? "h-10 md:h-8" : "h-10 md:h-9"
             )}
             title={`Check remaining items in ${categoryData.name} (${remainingToCheck})`}
             aria-label={`Check remaining items in ${categoryData.name} (${remainingToCheck})`}
           >
-            Check remaining ({remainingToCheck})
+            Check all
           </Button>
           <button
             type="button"

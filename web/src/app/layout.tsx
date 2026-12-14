@@ -1,30 +1,12 @@
 import type { Metadata, Viewport } from "next"
-import {
-  Cormorant_Garamond,
-  Outfit,
-  Playfair_Display,
-} from "next/font/google"
+import localFont from "next/font/local"
 import { headers } from "next/headers"
 import "./globals.css"
 import { Providers } from "@/components/providers"
 import { cn } from "@/lib/utils"
 
-const outfit = Outfit({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-outfit",
-})
-const playfair = Playfair_Display({
-  subsets: ["latin"],
-  weight: "700",
-  variable: "--font-playfair",
-})
-const cormorantGaramond = Cormorant_Garamond({
-  subsets: ["latin"],
-  weight: "600",
-  style: "normal",
-  variable: "--font-cormorant-garamond",
-})
+const outfit = localFont({src: "./DM+Sans.woff2", weight: "400 800", variable: "--font-outfit"})
+const playfair = localFont({src: "./Fraunces.woff2", weight: "400 800", variable: "--font-playfair"})
 
 export const metadata: Metadata = {
   title: "Recipe Genie",
@@ -87,8 +69,7 @@ export default async function RootLayout({
       lang="en"
       className={cn(
         outfit.variable,
-        playfair.variable,
-        cormorantGaramond.variable
+        playfair.variable
       )}
     >
       <body className={cn(outfit.className, "min-h-screen")}>

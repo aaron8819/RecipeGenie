@@ -4,6 +4,7 @@
 
 @layer base {
   :root {
+    --font-cormorant-garamond: var(--font-playfair);
     /* Canonical desktop redesign tokens (RGB channels for Tailwind opacity). */
     --rg-desktop-canvas: 250 249 244;
     --rg-desktop-shell: 255 254 250;

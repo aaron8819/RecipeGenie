@@ -11,7 +11,7 @@ import {
 } from "@/components/layout"
 import { useAuthContext } from "@/lib/auth-context"
 import { getSupabase } from "@/lib/supabase/client"
-import { cn } from "@/lib/utils"
+
 
 function decodeAuthDescription(value: string): string {
   try {
@@ -103,6 +103,8 @@ export function AuthenticatedShell({ children }: { children: React.ReactNode }) 
     )
   }
 
+  if (/^\/recipes\/[^/]+$/.test(pathname)) return <main>{children}</main>
+
   return (
     <div className="min-h-screen bg-background pb-[var(--bottom-nav-safe-height)] lg:bg-canvas lg:pb-0">
       <div className="recipe-detail-print-hidden">
@@ -113,12 +115,9 @@ export function AuthenticatedShell({ children }: { children: React.ReactNode }) 
         <Header userEmail={user?.email} onSignOut={() => void signOut()} />
       </div>
 
-      <main className="lg:pl-64">
+      <main className="mx-auto max-w-[1380px]">
         <div
-          className={cn(
-            "mx-auto w-full max-w-full lg:p-8",
-            /^\/recipes\/[^/]+$/.test(pathname) ? "p-0" : "px-4 py-4"
-          )}
+          className="mx-auto w-full max-w-full px-4 py-5 lg:p-8"
           data-slot="desktop-page-canvas"
         >
           {children}

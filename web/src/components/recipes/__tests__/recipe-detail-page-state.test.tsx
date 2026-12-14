@@ -25,6 +25,8 @@ const favoriteMutateAsync = vi.fn()
 const addShoppingMutateAsync = vi.fn()
 const refetch = vi.fn()
 const showToast = vi.fn()
+const markMade = vi.fn()
+const undoMade = vi.fn()
 let recipeResult: {
   data: Recipe | null | undefined
   error: unknown
@@ -68,9 +70,9 @@ vi.mock("@/hooks/use-recipes", () => ({
 }))
 
 vi.mock("@/hooks/use-planner", () => ({
-  useMarkRecipeAsMade: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useMarkRecipeAsMade: () => ({ mutateAsync: markMade, isPending: false }),
   useRecipeHistoryStats: () => ({ data: [] }),
-  useUnmarkRecipeAsMade: () => ({ mutate: vi.fn() }),
+  useUnmarkRecipeAsMade: () => ({ mutate: undoMade }),
 }))
 
 vi.mock("@/hooks/use-shopping", () => ({
@@ -176,6 +178,17 @@ describe("RecipeDetailPage states", () => {
 
     expect(screen.getByRole("heading", { name: "Couldn’t load recipe" })).toBeInTheDocument()
     expect(refetch).toHaveBeenCalledOnce()
+  })
+
+  it("undoes only the history record returned for this meal", async () => {
+    recipeResult = { data: makeRecipe(), error: null, isError: false, isLoading: false, isSuccess: true }
+    const saved = { recipeId: "recipe-1", historyId: 42 }
+    markMade.mockResolvedValueOnce(saved)
+    render(<RecipeDetailPage recipeId="recipe-1" />)
+    fireEvent.click(screen.getByRole("button", { name: "Mark made" }))
+    await waitFor(() => expect(showToast).toHaveBeenCalledOnce())
+    showToast.mock.calls[0][0].onUndo()
+    expect(undoMade).toHaveBeenCalledWith(saved, expect.objectContaining({ onError: expect.any(Function) }))
   })
 
   it("renders recipe data and keeps favorite and edit actions functional", async () => {

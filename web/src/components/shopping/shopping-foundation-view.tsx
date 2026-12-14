@@ -285,13 +285,13 @@ export function ShoppingAddItem({ state, inputRef }: {
       setIsSubmitting(false);
     }
   }}>
-    <div className="flex gap-2">
+    <div className="flex items-center gap-1 rounded-full border border-border bg-card p-1">
       <Input ref={input} aria-label="Item name" placeholder="2 apples, milk…" readOnly={isSubmitting}
         aria-describedby={items.length && !error ? 'shopping-add-preview' : undefined}
         onPaste={event => pasteShoppingList(event, editName)} value={name} onChange={e => editName(e.target.value)}
-        className="h-12 min-w-0 rounded-xl bg-white" />
-      <Button variant="ghost" className="h-12 shrink-0 px-2" type="button" aria-expanded={detailsOpen} aria-controls="shopping-add-details" onClick={() => setDetailsOpen(open => !open)}>Details</Button>
-      <Button className="h-12 shrink-0 rounded-lg px-3" aria-label="Add item" type="submit" disabled={isSubmitting || addItem.isPending || !name.trim() || !pantry.isSuccess}><span aria-hidden="true">＋</span><span className="hidden md:inline">Add</span></Button>
+        className="h-11 min-w-0 rounded-full border-none bg-transparent text-base shadow-none" />
+      <Button variant="ghost" className="h-11 shrink-0 rounded-full px-2" type="button" aria-expanded={detailsOpen} aria-controls="shopping-add-details" onClick={() => setDetailsOpen(open => !open)}>Details</Button>
+      <Button className="h-11 shrink-0 rounded-full px-3" aria-label="Add item" type="submit" disabled={isSubmitting || addItem.isPending || !name.trim() || !pantry.isSuccess}><span aria-hidden="true">＋</span><span className="hidden md:inline">Add</span></Button>
     </div>
     {!!items.length && !error && (
       <div className="flex min-w-0 items-center gap-2 px-1 text-sm">

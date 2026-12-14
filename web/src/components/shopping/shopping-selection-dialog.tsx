@@ -28,7 +28,8 @@ import {
   RECIPE_QUANTITY_LIMITS,
 } from '@/lib/recipe-quantity';
 import { flattenRecipeIngredients } from '@/lib/recipe-structure';
-import type { ShoppingDocumentV3 } from '@/lib/shopping-document';
+import { PlanAisles } from './plan-aisles';
+import { createShoppingRecipeEntry, projectShoppingDocument, type ShoppingDocumentV3 } from '@/lib/shopping-document';
 import type { Recipe } from '@/types/database';
 import { getErrorMessage } from '@/lib/utils';
 
@@ -76,15 +77,15 @@ function OpenShoppingSelectionDialog(props: ShoppingSelectionDialogProps) {
   return (
     <Dialog open onOpenChange={props.onOpenChange}>
       <DialogContent
-        className="max-w-xl grid-cols-1 bg-shell p-4 sm:p-8"
+        className="w-full max-w-xl max-h-[100dvh] grid-cols-1 rounded-none bg-shell p-4 sm:max-h-[92dvh] sm:rounded-3xl sm:p-8"
         onCloseAutoFocus={props.onCloseAutoFocus}
       >
         <DialogHeader className="pr-10">
           <DialogTitle className="font-display text-3xl font-semibold">
-            {props.weekLabel ? 'Add week to shopping' : 'Add to shopping'}
+            {props.weekLabel ? 'Shop your plan' : 'Add to shopping'}
           </DialogTitle>
           <DialogDescription className="text-foreground/80">
-            Choose recipes, ingredients, and servings.
+            {props.weekLabel ? 'Check what you need.' : 'Choose ingredients and servings.'}
             {props.weekLabel && ` ${props.weekLabel}. Cooked meals are included.`}
           </DialogDescription>
         </DialogHeader>
@@ -122,6 +123,7 @@ function OpenShoppingSelectionDialog(props: ShoppingSelectionDialogProps) {
 
 function SelectionForm({
   recipes,
+  weekLabel,
   document,
   pantryItems,
   defaultScale = 1,
@@ -132,11 +134,26 @@ function SelectionForm({
   pantryItems: PantryItem[];
 }) {
   // Freeze loaded evidence for this live review; refetches cannot reset user choices.
-  const [reasons] = useState(() =>
-    Object.fromEntries(
-      recipes.map((recipe) => [recipe.id, shoppingSelectionReasons(recipe, document, pantryItems)]),
-    ),
-  );
+  const [byAisle, setByAisle] = useState(Boolean(weekLabel));
+  const [reasons] = useState(() => {
+    const existing = new Map<string, string>();
+    if (weekLabel) {
+      for (const row of projectShoppingDocument(document, pantryItems).items) {
+        for (const key of row.purchaseKeys) existing.set(key, row.checked ? 'In cart' : 'On list');
+      }
+    }
+    return Object.fromEntries(recipes.map(recipe => {
+      const labels = shoppingSelectionReasons(recipe, document, pantryItems);
+      if (existing.size && !document.recipeEntries[recipe.id]) {
+        const entry = createShoppingRecipeEntry(recipe, recipe.servings, { numerator: '1', denominator: '1' });
+        entry.ingredients.forEach((item, index) => {
+          const status = existing.get(item.purchaseKey);
+          if (status) labels[index].push(status);
+        });
+      }
+      return [recipe.id, labels] as const;
+    }));
+  });
   const [initialDrafts] = useState(() =>
     Object.fromEntries(
       recipes.map((recipe) => [
@@ -148,7 +165,7 @@ function SelectionForm({
             defaultScale,
             reasons[recipe.id],
           ),
-          enabled: true,
+          enabled: !weekLabel || !document.recipeEntries[recipe.id],
         },
       ]),
     ),
@@ -158,7 +175,10 @@ function SelectionForm({
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const submitLock = useRef(false);
-  const chosen = recipes.filter((recipe) => drafts[recipe.id]?.enabled);
+  const enabled = recipes.filter((recipe) => drafts[recipe.id]?.enabled);
+  // Never replace a saved contribution with an empty selection.
+  const chosen = enabled.filter(recipe => !weekLabel || drafts[recipe.id].selection.ingredientOrdinals.length);
+  const savedRecipes = recipes.filter(recipe => document.recipeEntries[recipe.id]);
   const savedCount = chosen.filter((recipe) => document.recipeEntries[recipe.id]).length;
   const selectedCount = chosen.reduce(
     (count, recipe) => count + drafts[recipe.id].selection.ingredientOrdinals.length,
@@ -191,6 +211,46 @@ function SelectionForm({
 
   return (
     <>
+      {weekLabel && (
+        <div className="grid grid-cols-2 rounded-full bg-primary/10 p-1">
+          {['By aisle', 'By recipe'].map((label, index) => (
+            <button key={label} type="button" aria-pressed={byAisle === (index === 0)}
+              className="min-h-11 rounded-full text-sm font-semibold aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+              onClick={() => setByAisle(index === 0)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      {byAisle ? (
+        <>
+          {savedRecipes.length > 0 && (
+            <p className="text-sm text-foreground/80">
+              {savedRecipes.length} already in Shopping. Use By recipe to update saved meals or change servings.
+            </p>
+          )}
+          <PlanAisles recipes={recipes} drafts={drafts} reasons={reasons} document={document}
+            disabled={submitting}
+            onChange={(parts, checked) => {
+              setDrafts(current => {
+                const next = { ...current };
+                for (const {recipeId, ordinal} of parts) {
+                  const draft = next[recipeId];
+                  const selected = new Set(draft.selection.ingredientOrdinals);
+                  if (checked) selected.add(ordinal);
+                  else selected.delete(ordinal);
+                  next[recipeId] = {
+                    ...draft,
+                    selection: { ...draft.selection, ingredientOrdinals: [...selected].sort((a, b) => a - b) },
+                  };
+                }
+                return next;
+              });
+            }}
+          />
+        </>
+      ) : (
+      <>
       <p className="text-xs text-foreground/80">
         Adding a recipe again replaces its previous selection. Unchecked recipes and manual
         quantities stay unchanged. Matching purchases share visibility.
@@ -432,12 +492,14 @@ function SelectionForm({
           );
         })}
       </div>
+      </>
+      )}
       {(error || validationError) && (
         <p role="alert" className="text-sm text-destructive">
           {error || validationError}
         </p>
       )}
-      <DialogFooter className="sticky -bottom-4 flex-row items-center justify-end gap-2 border-t border-border-warm bg-shell py-3 sm:-bottom-8">
+      <DialogFooter className="sticky -bottom-4 z-10 flex-row items-center justify-end gap-2 border-t border-border-warm bg-shell py-3 sm:-bottom-8">
         <Button
           variant="ghost"
           className="h-11 px-2 text-foreground sm:px-4"
@@ -452,7 +514,7 @@ function SelectionForm({
           onClick={() => void submit()}
         >
           {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          Add {selectedCount} {selectedCount === 1 ? 'ingredient' : 'ingredients'}
+          {byAisle ? `Add to shopping list (${selectedCount})` : `Add ${selectedCount} ${selectedCount === 1 ? 'ingredient' : 'ingredients'}`}
         </Button>
       </DialogFooter>
     </>

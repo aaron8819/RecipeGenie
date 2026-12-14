@@ -160,7 +160,7 @@ export function PlannerActionBar({ leading, children }: PlannerActionBarProps) {
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         {leading}
         <div>
-          <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center">
+          <div className="flex flex-wrap items-center gap-2">
             {children}
           </div>
         </div>

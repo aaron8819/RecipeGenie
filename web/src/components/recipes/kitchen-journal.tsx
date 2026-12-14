@@ -110,12 +110,12 @@ function JournalEntries({ onRecipe }: JournalProps) {
   )
 }
 
-export function KitchenJournal({ onRecipe }: JournalProps) {
+export function KitchenJournal({ onRecipe, label = "Kitchen Journal" }: JournalProps & { label?: string }) {
   const [open, setOpen] = useState(false)
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger className="inline-flex min-h-11 items-center gap-1.5 rounded-md text-sm font-medium text-primary hover:underline">
-        <BookOpen size={16} aria-hidden />Kitchen Journal
+        <BookOpen size={16} aria-hidden />{label}
       </DialogTrigger>
       <DialogContent className="block max-h-[88dvh] w-[calc(100%-1rem)] overflow-x-hidden rounded-2xl p-0 [&>button]:text-primary-foreground">
         <div className="bg-primary px-5 pb-5 pt-6 text-primary-foreground">

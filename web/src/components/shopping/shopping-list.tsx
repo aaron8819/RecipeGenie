@@ -703,7 +703,8 @@ function ShoppingListContent() {
   const [activeItem, setActiveItem] = useState<ShoppingItem | null>(null)
   const [dragOverCategory, setDragOverCategory] = useState<string | null>(null)
   const [showSettings, setShowSettings] = useState(false)
-  const [showClearConfirmation, setShowClearConfirmation] = useState(false)
+  const [clearPrompt, setClearPrompt] = useState<"clear" | "finish" | null>(null)
+  const [showCart, setShowCart] = useState(false)
   const clearConfirmation = useRef<{ revision: number; undoRequired: boolean } | undefined>(undefined)
   const [shoppingMode, setShoppingMode] = useState<ShoppingMode>("shop")
   const [categoryIntents, setCategoryIntents] = useState<CategoryIntentByKey>(new Map())
@@ -814,6 +815,7 @@ function ShoppingListContent() {
   const handleClearListWithUndo = useCallback(() => {
     clearList.mutate(clearConfirmation.current, {
       onSuccess: (result) => {
+        if (!result?.historical && !result?.synchronizationFailed) setShoppingMode('shop')
         if (!result) {
           undoToast.show({ message: 'Shopping list is already clear' })
           return
@@ -838,7 +840,7 @@ function ShoppingListContent() {
     // Selections remain authoritative even without Pantry projection.
     if (shoppingQuery.clearConfirmation?.undoRequired === false ||
         selections.length > 0 || shoppingList?.source_recipes?.length) {
-      setShowClearConfirmation(true)
+      setClearPrompt("clear")
     } else {
       handleClearListWithUndo()
     }
@@ -1062,7 +1064,19 @@ function ShoppingListContent() {
   const shoppingProgress = useMemo(() => {
     return deriveCheckedPartition(filteredItems)
   }, [filteredItems])
-  const allItemsChecked = shoppingProgress.allChecked && pendingCheckIntents.size === 0
+  const allItemsChecked = shoppingProgress.allChecked && pendingCheckIntents.size === 0 &&
+    !filteredItems.some(item => item.coveragePending)
+  const canFinish = allItemsChecked && !isManageMode && !documentUnavailable && !pantryUnavailable &&
+    !clearList.isPending && !addItem.isPending && !updateItem.isPending && !pendingPantryItems.size
+
+  const recipesInProgress = !isDesktop && !canFinish && !inStore && !isManageMode &&
+    filteredItems.length > 0 && selections.length > 0
+
+  function finishShopping() {
+    if (!canFinish) return
+    clearConfirmation.current = shoppingQuery.clearConfirmation
+    setClearPrompt("finish")
+  }
 
   const activeCategoryJumpTargets = useMemo(() => {
     return categoryViewModels
@@ -1087,13 +1101,17 @@ function ShoppingListContent() {
   }, [projectedShoppingList.items])
 
   const isCompletedRowHidden = (item: ShoppingItem) =>
-    item.checked && !!item.rowId && hiddenCompletedIds.has(item.rowId) && !pendingCheckIntents.has(item.rowId)
+    item.checked && !!item.rowId && (inStore ? !showCart : hiddenCompletedIds.has(item.rowId)) && !pendingCheckIntents.has(item.rowId)
   const hiddenCompletedCount = filteredItems.filter(isCompletedRowHidden).length
   const settledCompletedCount = filteredItems.filter(item =>
     item.checked && item.rowId && !pendingCheckIntents.has(item.rowId)
   ).length
 
   function toggleCompletedVisibility() {
+    if (inStore) {
+      setShowCart(previous => !previous)
+      return
+    }
     // Take a snapshot on explicit cleanup. Later checkmarks do not move rows.
     setHiddenCompletedIds(hiddenCompletedCount ? new Set() : new Set(
       filteredItems.flatMap(item =>
@@ -1465,42 +1483,49 @@ function ShoppingListContent() {
         </div>
       ) : null}
       <header className="shopping-heading">
-        <div><p className="shopping-eyebrow">Shopping</p><h1 className="font-display font-bold">Shopping List</h1>
-        </div>
+        <h1 className="font-display font-medium">{inStore ? "Store mode" : <>Shopping<span className="sr-only"> List</span></>}</h1>
         <div className="shopping-top-actions">
-          <Button variant="ghost" onClick={() => setRecipesOpen(true)}>{selections.length} recipes ↗</Button>
+          {inStore ? (
+            <Button aria-label="Exit store mode" className="min-h-11 gap-2 rounded-full px-4" onClick={() => setShoppingMode("shop")}>
+              <X aria-hidden className="size-4" />Exit
+            </Button>
+          ) : !isManageMode && filteredItems.length > 0 && (
+            <Button className="min-h-11 gap-2 rounded-full px-4" onClick={() => { setShowCart(false); setShoppingMode("store") }}>
+              <ShoppingCart aria-hidden className="size-4" />Store mode
+            </Button>
+          )}
+          {(isDesktop || !filteredItems.length) && <Button variant="ghost" onClick={() => setRecipesOpen(true)}>{selections.length} recipes ↗</Button>}
           <span className="hidden md:inline-flex">{renderOrganizeMenu("flex min-h-11 items-center gap-2 px-3")}</span>
           <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" aria-label="List actions">•••</Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end">
+              {!isDesktop && filteredItems.length > 0 && !recipesInProgress && <DropdownMenuItem onClick={() => setRecipesOpen(true)}>{selections.length} recipes ↗</DropdownMenuItem>}
               <DropdownMenuItem onClick={handleCopyList}>Copy list</DropdownMenuItem>
               <DropdownMenuItem onClick={handleEnterManageMode} disabled={documentUnavailable}>Organize items</DropdownMenuItem>
               <DropdownMenuItem onClick={() => setShowSettings(true)} disabled={documentUnavailable}>Shopping settings</DropdownMenuItem>
               <DropdownMenuItem onClick={() => { setPantryCollapsed(false); document.getElementById('shopping-pantry')?.scrollIntoView(); }}>In Pantry</DropdownMenuItem>
               <DropdownMenuItem onClick={() => { setExcludedCollapsed(false); document.getElementById('shopping-excluded')?.scrollIntoView(); }}>Excluded</DropdownMenuItem>
-              <DropdownMenuItem onClick={handleRequestClear} disabled={documentUnavailable}>Clear list</DropdownMenuItem>
+              <DropdownMenuItem onClick={canFinish ? finishShopping : handleRequestClear} disabled={documentUnavailable || clearList.isPending}>Clear list</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-        {!inStore && (
-          <div className="shopping-trip">
-            <p className="shopping-subtitle" data-testid="shopping-progress-summary">{shoppingProgress.uncheckedCount} items to buy · {shoppingProgress.checkedCount} completed</p>
-            {!isManageMode && filteredItems.length > 0 && (
-              <Button className="min-h-11 gap-2 rounded-full px-4" onClick={() => setShoppingMode("store")}>
-                <ShoppingCart aria-hidden className="size-4" />Store mode
-              </Button>
-            )}
-          </div>
-        )}
       </header>
       <div ref={stickyRef} className="shopping-sticky-add">
-        {inStore && (
-          <div className="shopping-cart-progress">
-            <strong className="shrink-0 tabular-nums" role="status">{shoppingProgress.uncheckedCount === 0 && filteredItems.length ? "All packed" : shoppingProgress.uncheckedCount + " left"}</strong>
+        {!isManageMode && filteredItems.length > 0 && (
+          <div className="shopping-cart-progress" data-testid="shopping-progress-summary">
+            <div role="status" className="shrink-0 tabular-nums">
+              <strong className="font-display">{allItemsChecked ? "All set" : shoppingProgress.uncheckedCount + " left"}</strong>
+              <span>{shoppingProgress.checkedCount} in cart</span>
+            </div>
             <progress className="h-2 min-w-0 flex-1" aria-valuetext={shoppingProgress.checkedCount + " of " + filteredItems.length + " in cart"} aria-label="Items in cart"
-              value={shoppingProgress.checkedCount} max={filteredItems.length || 1} />
-            <Button variant="ghost" className="min-h-11 px-2" onClick={() => setShoppingMode("shop")}>
-              Exit store mode
-            </Button>
+              value={shoppingProgress.checkedCount} max={filteredItems.length} />
+            {recipesInProgress && (
+              <button type="button" className="min-h-11 px-1 text-sm font-medium" onClick={() => setRecipesOpen(true)}>
+                {selections.length} recipes ↗
+              </button>
+            )}
+            {canFinish && <Button variant="secondary" className="shopping-finish min-h-11 rounded-full" onClick={finishShopping}>
+              <CheckCheck className="hidden size-4 sm:block" aria-hidden />Finish shopping
+            </Button>}
           </div>
         )}
         {foundationState ? <ShoppingAddItem state={foundationState} inputRef={addItemInputRef} /> : <form onSubmit={handleAddItem} className="relative">
@@ -1525,11 +1550,13 @@ function ShoppingListContent() {
           </Button>
         </form>}
       </div>
-      {!isManageMode && <div className="shopping-mobile-sections">
-        <label htmlFor="shopping-section-select">Jump to</label>
-        <select id="shopping-section-select" value={selectedSection} onChange={event => handleJumpToCategory(event.target.value)}>
-          {activeCategoryJumpTargets.map(category => <option key={category.key} value={category.key}>{category.name} · {category.remainingCount}</option>)}
-        </select>
+      {!isManageMode && filteredItems.length > 0 && <div className="shopping-mobile-sections">
+        {activeCategoryJumpTargets.length > 0 && <>
+          <label htmlFor="shopping-section-select">Jump to</label>
+          <select id="shopping-section-select" value={selectedSection} onChange={event => handleJumpToCategory(event.target.value)}>
+            {activeCategoryJumpTargets.map(category => <option key={category.key} value={category.key}>{category.name} · {category.remainingCount}</option>)}
+          </select>
+        </>}
         <Button variant="ghost" className="w-28 shrink-0 tabular-nums" onClick={toggleCompletedVisibility} disabled={!settledCompletedCount}>{completedVisibilityLabel}</Button>
       </div>}
 
@@ -1639,32 +1666,6 @@ function ShoppingListContent() {
           <div className={cn(
             "shopping-secondary-sections space-y-3"
           )}>
-
-          {/* Complete Shopping Button - appears when all items are checked */}
-          {allItemsChecked && filteredItems.length > 0 && (
-            <Card className="animate-fade-in border-primary/20 bg-primary/5">
-              <CardContent className="pt-6 pb-4 px-4">
-                <div className="flex flex-col items-center gap-3 text-center">
-                  <div className="flex items-center gap-2 text-primary">
-                    <CheckCheck className="h-5 w-5" />
-                    <p className="text-sm font-semibold">All items checked!</p>
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    Ready to complete your shopping trip?
-                  </p>
-                  <Button
-                    variant="default"
-                    size="sm"
-                    onClick={handleRequestClear}
-                    disabled={documentUnavailable}
-                    className="mt-1"
-                  >
-                    Complete Shopping
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          )}
 
           {/* In Pantry — Collapsible on mobile, always expanded on desktop */}
           {mergedAlreadyHave && mergedAlreadyHave.length > 0 && (
@@ -1838,20 +1839,23 @@ function ShoppingListContent() {
             )}
 
       {/* Shopping Settings Modal */}
-      <AlertDialog open={showClearConfirmation && !documentUnavailable} onOpenChange={setShowClearConfirmation}>
+      <AlertDialog open={!!clearPrompt && !documentUnavailable} onOpenChange={open => { if (!open) setClearPrompt(null) }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Clear shopping list?</AlertDialogTitle>
+            <AlertDialogTitle>{clearPrompt === "finish" ? "Done shopping?" : "Clear shopping list?"}</AlertDialogTitle>
             <AlertDialogDescription>
               {shoppingQuery.clearConfirmation?.undoRequired !== false
                 ? SHOPPING_CLEAR_UNDO_UNAVAILABLE
                 : 'Undo is unavailable for this Clear.'} This clears the whole list,
-              including manual items. Your saved recipes and organization stay saved.
+              including manual items. Your pantry staples, meal plan, saved recipes and list organization stay the same.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleClearListWithUndo}>Clear list</AlertDialogAction>
+            <AlertDialogAction
+              disabled={clearList.isPending || (clearPrompt === "finish" && !canFinish)}
+              onClick={handleClearListWithUndo}
+            >Clear list</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

@@ -49,29 +49,30 @@ describe("route navigation", () => {
     const sidebar = screen.getByRole("complementary", {
       name: "Recipe Genie desktop navigation",
     })
-    expect(sidebar).toHaveClass("hidden", "w-64", "lg:flex")
+    expect(sidebar).toHaveClass("hidden", "lg:flex")
 
     const brandLink = screen.getByRole("link", {
-      name: "Go to Planner",
+      name: "Go to Today",
     })
-    expect(brandLink).toHaveAttribute("href", "/planner")
+    expect(brandLink).toHaveAttribute("href", "/dashboard")
 
     const brandLockup = container.querySelector(
       '[data-slot="recipe-genie-lockup"]'
     )
-    expect(brandLockup).toHaveAttribute("src", "/recipe-genie-lockup.png")
+    expect(brandLockup).toHaveAttribute("src", "/atelier-mark.svg")
     expect(brandLockup).toHaveAttribute("alt", "")
-    expect(within(brandLink).queryByText("Recipe Genie")).not.toBeInTheDocument()
+    expect(within(brandLink).queryByText("Recipe Genie")).toBeInTheDocument()
 
     const navigation = screen.getByRole("navigation", {
       name: "Primary navigation",
     })
     const expectedDestinations = [
-      ["Dashboard", "/dashboard"],
+      ["Today", "/dashboard"],
       ["Planner", "/planner"],
       ["Recipes", "/recipes"],
       ["Shopping", "/shopping"],
       ["Pantry", "/pantry"],
+      ["Journal", "/journal"],
     ] as const
 
     for (const [label, href] of expectedDestinations) {
@@ -88,12 +89,13 @@ describe("route navigation", () => {
       within(navigation).getByRole("link", { name: "Planner" })
     ).not.toHaveAttribute("aria-current")
 
+    fireEvent.click(screen.getByLabelText("Open account menu"))
     expect(screen.getByText("cook@example.com")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Help" })).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }))
     expect(onSignOut).toHaveBeenCalledOnce()
 
-    expect(screen.getByText("Dashboard")).toBeInTheDocument()
+    expect(screen.getByText("Today")).toBeInTheDocument()
     expect(screen.queryByText("Settings")).not.toBeInTheDocument()
     expect(screen.queryByText("Create Recipe")).not.toBeInTheDocument()
   })
@@ -124,18 +126,18 @@ describe("route navigation", () => {
     expect(
       screen.getByRole("navigation", { name: "Bottom navigation" })
     ).toHaveClass("lg:hidden")
-    expect(screen.getByRole("link", { name: "Go to Planner" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Go to Today" })).toHaveAttribute(
       "href",
-      "/planner"
+      "/dashboard"
     )
     expect(
       container.querySelector('[data-slot="recipe-genie-mark"]')
-    ).toHaveAttribute("src", "/recipe-genie-mark.png")
+    ).toHaveAttribute("src", "/atelier-mark.svg")
     expect(
-      within(screen.getByRole("link", { name: "Go to Planner" })).queryByText(
+      within(screen.getByRole("link", { name: "Go to Today" })).queryByText(
         "Recipe Genie"
       )
-    ).not.toBeInTheDocument()
+    ).toBeInTheDocument()
 
     const bottomNavigation = screen.getByRole("navigation", {
       name: "Bottom navigation",
@@ -143,7 +145,7 @@ describe("route navigation", () => {
     expect(
       within(bottomNavigation).getByRole("link", { name: "Recipes" })
     ).toHaveAttribute("aria-current", "page")
-    expect(within(bottomNavigation).getAllByRole("link")).toHaveLength(5)
+    expect(within(bottomNavigation).getAllByRole("link")).toHaveLength(6)
   })
 
   it("uses shared navigation with Shopping active and no alternate header navigation", () => {

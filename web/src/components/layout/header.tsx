@@ -25,35 +25,35 @@ interface HeaderProps {
 
 export function Header({ userEmail, onSignOut }: HeaderProps) {
   return (
-    <header className="z-50 border-b border-stone-200 bg-white/80 px-4 py-4 backdrop-blur-md sm:px-6 lg:hidden">
+    <header className="z-50 border-b border-stone-200 bg-white/80 px-4 py-2 backdrop-blur-md sm:px-6 lg:hidden">
       <div className="flex w-full items-center justify-between">
         <div className="flex flex-shrink-0 items-center gap-2">
           <Link
-            href="/planner"
+            href="/dashboard"
             className="-m-1 flex flex-shrink-0 cursor-pointer items-center gap-2 rounded-lg p-1 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
-            aria-label="Go to Planner"
+            aria-label="Go to Today"
           >
             <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center">
               <Image
-                src="/recipe-genie-mark.png"
+                src="/atelier-mark.svg"
                 alt=""
-                width={236}
-                height={360}
-                className="h-11 w-auto rounded-sm"
+                width={52}
+                height={48}
+                className="h-9 w-auto rounded-sm"
                 loading="eager"
                 unoptimized
                 aria-hidden="true"
                 data-slot="recipe-genie-mark"
               />
             </div>
-          </Link>
+          <span className="text-xl font-semibold tracking-tight" style={{fontFamily:"var(--font-playfair)"}}>Recipe Genie</span></Link>
         </div>
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              className="flex h-11 w-11 items-center justify-center rounded-full bg-accent text-xs font-bold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-accent-peach text-xs font-bold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
               aria-label="Open account menu"
             >
               {getInitials(userEmail)}

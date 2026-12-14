@@ -1,18 +1,12 @@
 "use client"
 
-import { UtensilsCrossed, LayoutDashboard, CalendarDays, ShoppingCart, Package } from "lucide-react"
+import { navItems } from "./navigation"
 import Link, { useLinkStatus } from "next/link"
 import { usePathname } from "next/navigation"
 import { useEffect, useState } from "react"
 import { cn } from "@/lib/utils"
 
-const navItems = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/planner", label: "Planner", icon: CalendarDays },
-  { href: "/recipes", label: "Recipes", icon: UtensilsCrossed },
-  { href: "/shopping", label: "Shopping", icon: ShoppingCart },
-  { href: "/pantry", label: "Pantry", icon: Package },
-] as const
+
 
 function BottomNavItem({
   item,
@@ -39,7 +33,7 @@ function BottomNavItem({
       />
       <span
         className={cn(
-          "text-xs max-[360px]:text-[10px] font-medium transition-colors",
+          "text-[11px] max-[360px]:text-[9px] font-medium transition-colors",
           isHighlighted ? "text-primary" : "text-muted-foreground"
         )}
       >
@@ -85,7 +79,7 @@ export function BottomNav() {
                 "min-h-11 min-w-0 flex-1 rounded-lg",
                 "active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset",
                 isSelected
-                  ? "text-primary bg-primary/[0.08]"
+                  ? "text-primary bg-[#e6efdf]"
                   : "text-muted-foreground hover:text-foreground"
               )}
             >

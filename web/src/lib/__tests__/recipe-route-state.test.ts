@@ -25,6 +25,11 @@ describe("recipe route state", () => {
     })
   })
 
+  it("round-trips quick filters without losing sort order", () => {
+    const state = parseRecipeRouteState({ quick: "true", uncooked: "true", sort: "newest" })
+    expect(buildRecipeRouteHref(state)).toBe("/recipes?quick=true&uncooked=true&sort=newest")
+  })
+
   it("falls back safely for invalid values", () => {
     expect(
       parseRecipeRouteState({

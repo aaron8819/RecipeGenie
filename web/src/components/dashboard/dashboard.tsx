@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { useRecipes } from '@/hooks/use-recipes';
 import { DashboardMealImage } from './dashboard-meal-image';
 import Link from 'next/link';
 import { Check, Heart, MoreHorizontal, Plus, UtensilsCrossed } from 'lucide-react';
@@ -305,6 +306,29 @@ function ShoppingPreview() {
       )}
     </section>
   );
+}
+
+function Cookbook({ day }: { day: string }) {
+  const recipes = useRecipes({ limit: 12 });
+  const choices = recipes.data ?? [];
+  const first = (parseLocalDate(day).getDate() * 4) % Math.max(1, choices.length);
+  const dishes = [...choices.slice(first), ...choices.slice(0, first)].slice(0, 4);
+  if (!dishes?.length) return null;
+  return <section className="dashboard-cookbook">
+    <div className="dashboard-section-heading">
+      <h2>From your cookbook</h2>
+      <Link className="dashboard-link" href="/recipes">All recipes →</Link>
+    </div>
+    <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
+      {dishes.map(r => <Link key={r.id} href={buildRecipeDetailHref(r.id, 'dashboard')} className="min-w-0">
+        <div className="grid aspect-[1.6] place-items-center overflow-hidden rounded-2xl bg-[#e6efdf] [&_img]:size-full [&_img]:object-cover">
+          <DashboardMealImage src={getRecipeImageUrl(r.image_url)} />
+        </div>
+        <h3 className="mt-2 break-words text-lg leading-tight">{r.name}</h3>
+        <p className="mt-1 text-xs text-muted-foreground">{[r.total_time_minutes && r.total_time_minutes + ' min',r.category].filter(Boolean).join(' · ')}</p>
+      </Link>)}
+    </div>
+  </section>;
 }
 
 export function Dashboard() {
@@ -721,6 +745,7 @@ function DashboardWeek({
             </Link>
           )}
         </section>
+        <Cookbook day={today} />
         <ShoppingPreview />
         <section
           className="dashboard-week"
@@ -792,6 +817,7 @@ function DashboardWeek({
                     <div className="dashboard-day-meals">
                       {grouped[index].map((recipe) => (
                         <div className="dashboard-week-meal" key={recipe.id}>
+                          {recipe.image_url && <span className="dashboard-thumb"><DashboardMealImage src={getRecipeImageUrl(recipe.image_url)} /></span>}
                           <Link
                             className="dashboard-meal-title"
                             href={buildRecipeDetailHref(recipe.id, 'dashboard')}
