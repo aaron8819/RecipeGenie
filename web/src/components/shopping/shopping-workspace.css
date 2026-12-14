@@ -413,3 +413,23 @@
     scroll-margin-top: calc(var(--shopping-add-height) + 16px);
   }
 }
+
+.shopping-sticky-add progress {
+  appearance: none;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  background: hsl(var(--muted));
+  color: hsl(var(--primary));
+}
+.shopping-sticky-add progress::-webkit-progress-bar {
+  background: hsl(var(--muted));
+}
+.shopping-sticky-add progress::-webkit-progress-value {
+  background: currentColor;
+  border-radius: 999px;
+}
+.shopping-sticky-add progress::-moz-progress-bar {
+  background: currentColor;
+  border-radius: 999px;
+}
