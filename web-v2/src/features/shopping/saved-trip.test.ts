@@ -96,7 +96,7 @@ it('v4 groups frozen extras, honors visibility and keeps independent and removed
   })
   expect(result.purchases).toMatchObject([
     {
-      ref: 'purchase:milk',
+      ref: 'derived:["purchase","milk"]',
       checked: 'review',
       amounts: [{ amount: '3', unit: 'cup' }],
       parts: [
@@ -105,7 +105,7 @@ it('v4 groups frozen extras, honors visibility and keeps independent and removed
         { manual: 'extra', previousChecked: true },
       ],
     },
-    { ref: 'purchase:cream', checked: false },
+    { ref: 'derived:["purchase","cream"]', checked: false },
     { ref: 'manual:old', checked: false },
   ])
   expect(result.purchases).toHaveLength(3)
@@ -218,4 +218,31 @@ it('compares acknowledged quantities only against buyable requirements with matc
   expect(check({ ...part, materialKey: 'other' })).toBe('review')
   expect(check(part, [], 1)).toBe('review')
   expect(() => check({ ...part, amount: { numerator: '1', denominator: '0' } })).toThrow()
+})
+it('matches V1 purchase references, saved aisle order and checked manual reminders', () => {
+  const keys = ['toast', 'beans', 'rice "wild"']
+  const document = {
+    ...trip(4),
+    recipeEntries: {},
+    preferences: {
+      categoryOrder: ['pantry', 'bakery'],
+      ingredientOrderByCategory: { bakery: ['toast'], pantry: [keys[2], 'beans'] },
+    },
+    manualItems: keys.map((key) => ({
+      id: key, displayName: key, bucket: 'items', checked: false, quantity: null,
+      identity: { purchaseKey: key, meaning: 'reminder' },
+    })),
+    acknowledgements: {
+      beans: { basis: { comparisonVersion: 2, parts: [
+        { purchaseKey: 'beans', materialKey: 'beans', kind: 'token', token: 'unspecified', unit: '' },
+      ] } },
+    },
+  }
+  const { purchases } = reconstructTrip(document)
+  expect(purchases.map((p) => p.ref)).toEqual(
+    [keys[2], 'beans', 'toast'].map((key) => 'derived:' + JSON.stringify(['purchase', key]))
+  )
+  expect(purchases.map((p) => p.checked)).toEqual([false, true, false])
+  document.acknowledgements.beans.basis.parts[0].token = 'some'
+  expect(reconstructTrip(document).purchases[1].checked).toBe('review')
 })

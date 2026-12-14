@@ -118,7 +118,36 @@ type Purchase = {
   checked: boolean | 'review'
 }
 
-// Diagnostic snapshot only. Current recipes can identify missing links but never supply quantities.
+// Match V1's initialized shopping projection, including quotes and delimiters in keys.
+function purchaseRef(key: string) {
+  return 'derived:' + JSON.stringify(['purchase', key])
+}
+
+// A saved trip can have an aisle order independent of when groceries were added.
+function orderPurchases(groups: Map<string, Purchase>, doc: Row) {
+  const preferences = record(doc.preferences)
+  const sequences = record(preferences.ingredientOrderByCategory ?? {})
+  const preferred = preferences.categoryOrder ?? []
+  if (!Array.isArray(preferred)) throw Error('Invalid aisle order')
+  const defaults = ['produce', 'deli', 'bakery', 'protein', 'dairy', 'pantry', 'frozen', 'misc']
+  const categories = new Set([...preferred, ...defaults, ...Object.keys(sequences)])
+  const ordered = new Map<string, Purchase>()
+  for (const category of categories) {
+    if (typeof category !== 'string') throw Error('Invalid aisle')
+    if (!Object.hasOwn(sequences, category)) continue
+    const keys = sequences[category]
+    if (!Array.isArray(keys)) throw Error('Invalid shopping order')
+    for (const key of keys) {
+      const ref = purchaseRef(text(key))
+      const group = groups.get(ref)
+      if (group) ordered.set(ref, group)
+    }
+  }
+  for (const [ref, group] of groups) ordered.set(ref, group)
+  return ordered
+}
+
+// Current recipes can identify missing links but never supply quantities.
 export function reconstructTrip(
   input: Row,
   knownRecipes?: ReadonlySet<string>,
@@ -174,7 +203,7 @@ export function reconstructTrip(
         : override.bucket === undefined
         ? rule.location
         : bucket(override.bucket)
-      const group = add(initialized ? 'purchase:' + key : 'derived:' + aggregate, {
+      const group = add(initialized ? purchaseRef(key) : 'derived:' + aggregate, {
         recipe: source.id,
         servings: source.servings,
         aggregate,
@@ -208,7 +237,7 @@ export function reconstructTrip(
       if (identity.removed === true) continue
       const key = text(identity.purchaseKey)
       if (identity.meaning === 'extra' || identity.meaning === 'reminder') {
-        ref = 'purchase:' + key
+        ref = purchaseRef(key)
         if (visibility.has(key)) place = bucket(visibility.get(key))
       } else if (identity.meaning !== 'legacyIndependent') throw Error('Unknown manual purchase')
     }
@@ -223,12 +252,13 @@ export function reconstructTrip(
   }
   if (initialized) {
     for (const [key, ack] of acknowledgements) {
-      const group = groups.get('purchase:' + key)
+      const group = groups.get(purchaseRef(key))
       if (group && record(ack).basis != null)
         group.checked = coverage(key, group.parts, record(record(ack).basis))
     }
   }
-  const purchases = [...groups.values()].map((group) => {
+  const ordered = initialized ? orderPurchases(groups, doc) : groups
+  const purchases = [...ordered.values()].map((group) => {
     const first = group.parts[0]
     if (
       !initialized &&

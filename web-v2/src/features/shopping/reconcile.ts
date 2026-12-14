@@ -95,6 +95,8 @@ function fraction(value: unknown) {
 function comparable(part: Row) {
   const unit = part.unit
   if (typeof unit !== 'string') return
+  if (part.kind === 'token' && part.token === 'unspecified' && !unit)
+    return { key: 'reminder', amount: { n: 1n, d: 1n } }
   if (part.kind === 'scalar')
     return { key: JSON.stringify([unit, 'scalar']), amount: rational(part.amount) }
   if (part.kind === 'package') {
@@ -169,8 +171,10 @@ export function coverage(key: string, parts: Need[], basis: Row): boolean | 'rev
     if (!saved || !adjust(saved.key, saved.amount.n, saved.amount.d)) return 'review'
   }
   for (const part of needs) {
-    if (part.uncertainMaterial || !part.quantity) return 'review'
-    const need = requirement(part.quantity)
+    if (part.uncertainMaterial) return 'review'
+    const need = part.quantity
+      ? requirement(part.quantity)
+      : { key: 'reminder', amount: { n: 1n, d: 1n } }
     if (
       !need ||
       need.amount.n === 0n ||
