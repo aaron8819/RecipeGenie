@@ -31,3 +31,11 @@ Hosted writes are disabled. Before each write domain, require verified identity 
 Start the clock only after qualified write access is delivered. During the week try planning and moving meals, shopping on a phone, adjusting servings, cooking and reviewing history. Record each fallback, duplicate, lost change and confusing interaction. At day seven compare completion, effort and confidence with V1. Prioritize data integrity and access failures first, blocked tasks second, polish third.
 
 Recommend promotion only after regressions are resolved, both directions are verified and the owner prefers V2. Obtain explicit approval for promotion. Retain V1 and its deployment configuration, verify a fresh recovery point, test the intended production host and authentication configuration separately and check the candidate revision. Keep rollback to V1 available under separate approval. A code rollback cannot revert shared data.
+
+## Resume point
+
+Private read-only preview source f30998d. Owner sign-in is pending. The first GitHub candidate-source check failed because main advanced to 995ef1c. Resolve ancestry only with the authorized branch update. The preview does not automatically follow Git pushes.
+
+The separate hosted-qualification mode is implemented but inactive. It requires RG_V2_TEST_RECIPE_ID to be one newly allocated, verified unused v4 UUID. It permits create, edit and favorite for that marked test recipe only, using the active session version. Verify the marker and revision in both apps before cleanup. No hosted delete, history, planning or Shopping commands. Disable qualification by retiring the specific qualification deployment after the check. Never leave an old writable URL active.
+
+Local verification included 145 unit tests, lint, TypeScript, a production build and ten simulated connection checks. Ten disposable write browser workflows passed on an earlier build, with four read-only scenarios skipped in writable mode. Repeat affected checks on any new release candidate. Windows WebKit sent the Strict cookie on a cross-site top-level navigation during a synthetic TLS check. Do not rely on SameSite alone. Server actions check Origin and deployment host.

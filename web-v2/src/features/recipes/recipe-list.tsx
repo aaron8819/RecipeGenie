@@ -56,6 +56,7 @@ export function SampleList({ f }: { f: Filters }) {
 export function RecipeList({
   skipped = 0,
   writable,
+  qualification,
   box,
   create,
   archive,
@@ -67,6 +68,7 @@ export function RecipeList({
 }: {
   skipped?: number
   writable?: boolean
+  qualification?: { id: string; version: string }
   box?: Box
   create?: () => void
   archive?: boolean
@@ -113,13 +115,13 @@ export function RecipeList({
         </span>
         <Journal owner={owner} key={owner} />
         <Feedback />
-        {(create || writable) && !archive && (
+        {(create || writable || qualification) && !archive && (
           <button className="recipe-primary" onClick={create ?? (() => setAdding(true))}>
-            ＋ Add recipe
+            ＋ {qualification ? 'Add test recipe' : 'Add recipe'}
           </button>
         )}
       </div>
-      {writable && adding && <Editor owner={owner} close={() => setAdding(false)} />}
+      {(writable || qualification) && adding && <Editor qualification={qualification} owner={owner} close={() => setAdding(false)} />}
       <Controls key={f.q} f={f} categories={categories} />
       <nav className="chips" aria-label="Filters">
         <Link

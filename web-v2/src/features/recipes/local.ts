@@ -4,7 +4,7 @@ import { uuid } from './collection'
 import { plannerStore } from '../planner/store'
 const api = 'http://127.0.0.1:54321'
 export function hostedMode() {
-  return process.env.RG_V2_SOURCE === 'hosted-readonly'
+  return process.env.RG_V2_SOURCE === 'hosted-readonly' || process.env.RG_V2_SOURCE === 'hosted-qualification'
 }
 export function accountMode() {
   return hostedMode() || localMode()

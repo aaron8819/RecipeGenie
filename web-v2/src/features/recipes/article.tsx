@@ -89,7 +89,8 @@ function Actions({ box, r }: { box: Box; r: Recipe }) {
     </>
   )
 }
-function AccountActions({ owner, r }: { owner: string; r: Recipe }) {
+type Qualification = { id: string; version: string }
+function AccountActions({ owner, r, qualification }: { owner: string; r: Recipe; qualification?: Qualification }) {
   const router = useRouter()
   const [pending, start] = useTransition()
   const [editing, edit] = useState(false)
@@ -103,7 +104,8 @@ function AccountActions({ owner, r }: { owner: string; r: Recipe }) {
           r.id,
           made
             ? { kind: 'made', day: dateKey(new Date()) }
-            : { kind: 'favorite', favorite: !r.favorite, revision: r.revision }
+            : { kind: 'favorite', favorite: !r.favorite, revision: r.revision },
+          qualification?.version
         )
         setMessage(
           failure ||
@@ -125,9 +127,9 @@ function AccountActions({ owner, r }: { owner: string; r: Recipe }) {
         <button disabled={pending} aria-pressed={r.favorite} onClick={() => run(false)}>
           {r.favorite ? '♥ Favorited' : '♡ Favorite'}
         </button>
-        <button disabled={pending} onClick={() => run(true)}>
+        {!qualification && <button disabled={pending} onClick={() => run(true)}>
           Mark made
-        </button>
+        </button>}
         <button
           disabled={pending}
           onClick={() => {
@@ -140,7 +142,7 @@ function AccountActions({ owner, r }: { owner: string; r: Recipe }) {
         <Link href={'/recipes/planner?recipe=' + r.id}>Plan this meal →</Link>
       </div>
       <p role="status">{pending ? 'Saving…' : message}</p>
-      {editing && <Editor owner={owner} recipe={r} close={() => edit(false)} />}
+      {editing && <Editor qualification={qualification} owner={owner} recipe={r} close={() => edit(false)} />}
     </>
   )
 }
@@ -149,7 +151,9 @@ export function Article({
   query,
   box,
   account,
+  qualification,
 }: {
+  qualification?: Qualification
   account?: string
   r: Recipe
   query: Params
@@ -191,7 +195,7 @@ export function Article({
         </div>
         {(box || r.photo !== null) && <Photo index={r.photo} />}
       </div>
-      {account && <AccountActions owner={account} r={r} />}
+      {account && <AccountActions qualification={qualification} owner={account} r={r} />}
       {box && <Actions box={box} r={r} />}
       <div className="prep">
         <Checklist

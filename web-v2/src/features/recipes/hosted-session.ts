@@ -13,10 +13,16 @@ export const hostedOptions = {
 export function hostedConfig(headers: Pick<Headers, 'get'>, action = false) {
   const env = process.env
   const host = env.VERCEL_URL
+  const testRecipe = env.RG_V2_TEST_RECIPE_ID
+  if (env.RG_V2_SOURCE === 'hosted-qualification') {
+    if (!testRecipe || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(testRecipe))
+      throw Error('Invalid test recipe')
+  } else if (env.RG_V2_SOURCE !== 'hosted-readonly' || testRecipe !== undefined) {
+    throw Error('Private preview unavailable')
+  }
   const projectRef = env.RG_V2_PROJECT_REF
   const secret = env.RG_V2_COOKIE_KEY
   if (
-    env.RG_V2_SOURCE !== 'hosted-readonly' ||
     env.VERCEL_ENV !== 'preview' ||
     !host ||
     !/^[a-z0-9-]+\.vercel\.app$/.test(host) ||
@@ -41,8 +47,9 @@ export function hostedConfig(headers: Pick<Headers, 'get'>, action = false) {
   validateTarget(target)
   return {
     target,
+    testRecipe,
     key: Buffer.from(secret, 'hex'),
-    context: Buffer.from([host, projectRef, target.owner, env.RG_V2_SOURCE].join('|')),
+    context: Buffer.from([host, projectRef, target.owner, env.RG_V2_SOURCE, testRecipe].join('|')),
   }
 }
 

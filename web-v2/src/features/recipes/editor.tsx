@@ -12,10 +12,12 @@ export function Editor({
   box,
   owner,
   recipe,
+  qualification,
   close,
 }: {
   box?: Box
   owner?: string
+  qualification?: { id: string; version: string }
   recipe?: Recipe
   close: () => void
 }) {
@@ -23,7 +25,11 @@ export function Editor({
   const [saving, setSaving] = useState(false)
   const [original] = useState(recipe)
   const [snapshot] = useState(box?.raw)
-  const [draft, set] = useState(() => draftFor(original))
+  const [draft, set] = useState(() => {
+    const initial = draftFor(original)
+    if (!original && qualification) initial.name = 'RG2 TEST ' + qualification.id.slice(0, 8) + ' '
+    return initial
+  })
   const [text, paste] = useState('')
   const [mode, view] = useState<'edit' | 'paste' | 'review'>('edit')
   const [preview, show] = useState<Recipe>()
@@ -63,6 +69,7 @@ export function Editor({
       if (mode === 'edit') {
         const parsed = parseDraft(draft, original)
         if (owner) recipePayload(draft, original, parsed)
+        if (qualification) parsed.id = qualification.id
         show(parsed)
         go('review')
         return
@@ -75,7 +82,8 @@ export function Editor({
           preview.id,
           original
             ? { kind: 'edit', revision: original.revision, draft }
-            : { kind: 'create', draft }
+            : { kind: 'create', draft },
+          qualification?.version
         )
         if (failure) {
           warn(failure)

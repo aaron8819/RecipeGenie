@@ -1,5 +1,5 @@
 import { parseFilters, type Params } from '@/features/recipes/route-state'
-import { cookbook, Login } from '@/features/recipes/session'
+import { cookbook, Login, testRecipeAccess } from '@/features/recipes/session'
 import { RecipeList, SampleList } from '@/features/recipes/recipe-list'
 export const metadata = { title: 'Recipe box' }
 export default async function Page({ searchParams }: { searchParams: Promise<Params> }) {
@@ -10,6 +10,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
   return (
     <RecipeList
       key={source.owner}
+      qualification={await testRecipeAccess()}
       writable={'writable' in source && source.writable}
       owner={source.owner}
       f={f}

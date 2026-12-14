@@ -4,7 +4,7 @@ export function proxy(request: NextRequest) {
   if (
     process.env.VERCEL_ENV &&
     (process.env.VERCEL_ENV !== 'preview' ||
-      process.env.RG_V2_SOURCE !== 'hosted-readonly' ||
+      (process.env.RG_V2_SOURCE !== 'hosted-readonly' && process.env.RG_V2_SOURCE !== 'hosted-qualification') ||
       request.headers.get('host') !== process.env.VERCEL_URL)
   )
     return new NextResponse('Preview unavailable', { status: 404 })

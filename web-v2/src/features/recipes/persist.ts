@@ -1,6 +1,6 @@
 'use server'
 import { cookies } from 'next/headers'
-import { cookbook } from './session'
+import { cookbook, recipeQualification } from './session'
 import { uuid } from './collection'
 import { recipePayload } from './payload'
 import { parseDraft, type Draft } from './draft'
@@ -11,19 +11,26 @@ type Change =
   | { kind: 'favorite'; favorite: boolean; revision: string }
   | { kind: 'made'; day: string }
 const conflict = 'This recipe changed. Reopen it to see the latest version.'
-export async function persist(owner: string, id: string, change: Change) {
+export async function persist(owner: string, id: string, change: Change, version?: string) {
   try {
     const source = await cookbook()
+    const test = await recipeQualification(id, version)
+    const marker = 'RG2 TEST ' + id.slice(0, 8)
+    if (test && change.kind === 'made') return 'History is read only.'
     if (
       !source ||
       !('writable' in source) ||
-      !source.writable ||
+      (!source.writable && !test) ||
       source.owner !== owner ||
       !uuid.test(id)
     )
       return 'Reopen your kitchen and sign in again.'
     const current = change.kind === 'create' ? undefined : await source.getRecipe(id)
     if (change.kind !== 'create' && !current) return conflict
+    if (test && current && !current.name.startsWith(marker)) return conflict
+    if (test && (change.kind === 'edit' || change.kind === 'create') &&
+        !change.draft.name.trim().startsWith(marker))
+      return 'Keep the test prefix ' + marker
     const query = new URLSearchParams({ select: 'recipe_uuid,user_id' })
     const identity = { user_id: source.owner, recipe_uuid: id }
     let table = 'recipes',
@@ -53,12 +60,13 @@ export async function persist(owner: string, id: string, change: Change) {
         body = change.kind === 'create' ? { ...fields, ...identity, id } : fields
       } else return 'Unsupported action.'
     }
-    const token = (await cookies()).get('rg-v2-local')?.value
+    const token = test?.token ?? (await cookies()).get('rg-v2-local')?.value
     if (!token) return 'Sign in again.'
-    const response = await fetch('http://127.0.0.1:54321/rest/v1/' + table + '?' + query, {
+    const origin = test?.origin ?? 'http://127.0.0.1:54321'
+    const response = await fetch(origin + '/rest/v1/' + table + '?' + query, {
       method,
       headers: {
-        apikey: process.env.RG_V2_LOCAL_KEY!,
+        apikey: test?.publishableKey ?? process.env.RG_V2_LOCAL_KEY!,
         Authorization: 'Bearer ' + token,
         'Content-Type': 'application/json',
         Prefer: 'return=representation',

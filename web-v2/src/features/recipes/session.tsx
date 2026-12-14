@@ -26,12 +26,28 @@ const preview = cache(async () => {
   if (!session || session.factor) return null
   try {
     const source = await hostedReadOnly(config.target, session.token, fetch)
-    return { session, source }
+    const qualification = config.testRecipe
+      ? { id: config.testRecipe, version: session.version }
+      : undefined
+    return { session, source: { ...source, qualification } }
   } catch (error) {
     if (error instanceof SessionRejected) return null
     throw error
   }
 })
+
+export async function testRecipeAccess() {
+  if (!hostedMode()) return
+  return (await preview())?.source.qualification
+}
+
+export async function recipeQualification(id: string, version?: string) {
+  if (!hostedMode()) return null
+  const config = hostedConfig(await headers(), true)
+  const active = await preview()
+  if (!active || !config.testRecipe || config.testRecipe !== id || active.session.version !== version) return null
+  return { token: active.session.token, ...config.target }
+}
 
 export async function pilotStatus() {
   if (hostedMode()) return (await preview())?.session.version ?? null
@@ -158,6 +174,7 @@ export async function KitchenBadge() {
       ? lookup(id)
       : undefined
   const signedIn = hostedMode() || pilot() ? !!session : !!id
+  const qualifying = process.env.RG_V2_SOURCE === 'hosted-qualification'
   const enabled = process.env.RG_V2_SOURCE === 'local' && !!process.env.RG_V2_WRITE_OWNERS
   return (
     <>
@@ -171,7 +188,7 @@ export async function KitchenBadge() {
       )}
       {signedIn && <AccountNav />}
       <div className="localBadge">
-        <span>{enabled ? 'Test kitchen' : 'Read only'}</span>
+        <span>{qualifying ? 'One test recipe' : enabled ? 'Test kitchen' : 'Read only'}</span>
         {signedIn && (
           <form action={signOut}>
             <button>Sign out</button>
@@ -187,7 +204,7 @@ export async function Login({ status }: { status?: string | string[] }) {
     const pending = open(config, (await cookies()).get(hostedCookie)?.value)?.factor
     return (
       <form className="login" action={signIn}>
-        <small>Private preview · Read only</small>
+        <small>Private preview · {config.testRecipe ? 'One test recipe' : 'Read only'}</small>
         <h1>{pending ? 'Check your authenticator' : 'Open your cookbook'}</h1>
         <p>
           {pending
