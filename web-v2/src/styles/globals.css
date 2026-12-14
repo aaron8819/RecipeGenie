@@ -344,6 +344,7 @@ aside em {
   line-height: 34px;
 }
 .method-step[aria-pressed='true'] {
+  color: var(--ink);
   background: var(--sage);
 }
 .method-step[aria-pressed='true'] span {
