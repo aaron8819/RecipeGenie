@@ -59,7 +59,7 @@ import {
 import { buildPlannerHref } from '@/lib/planner-route-state';
 import { buildRecipeDetailHref } from '@/lib/recipe-detail-navigation';
 import { getRecipeImageUrl } from '@/lib/supabase/storage';
-import { addShoppingDraft } from '@/lib/shopping-quick-add';
+import { addShoppingDraft, pasteShoppingList } from '@/lib/shopping-quick-add';
 import { resolveShoppingIngredientSemantics } from '@/lib/shopping-ingredient-semantics';
 import { formatShoppingAddMessage } from '@/lib/shopping-feedback';
 import type { ShoppingRecipeSelection } from '@/lib/shopping-selection';
@@ -201,16 +201,20 @@ function ShoppingPreview() {
     lock.current = true;
     setAdding(true);
     try {
+      let skippedAmount = false;
       const purchases = new Set(items.map((item) => item.orderingKey ??
         resolveShoppingIngredientSemantics({ item: item.item }).purchaseKey));
       const result = await addShoppingDraft(draft, async (item) => {
-        const purchaseKey = resolveShoppingIngredientSemantics({ item: item.itemName }).purchaseKey;
-        if (purchases.has(purchaseKey)) throw new Error('Item already in shopping list');
+        const purchaseKey = resolveShoppingIngredientSemantics({ item: item.itemName, unit: item.unit }).purchaseKey;
+        if (purchases.has(purchaseKey)) {
+          if (item.amount !== undefined) skippedAmount = true;
+          throw new Error('Item already in shopping list');
+        }
         await add.mutateAsync(item);
         purchases.add(purchaseKey);
       });
       setDraft(result.draft);
-      setFeedback(result.message);
+      setFeedback(skippedAmount ? result.message + '. Open Shopping to add extra amounts.' : result.message);
     } finally {
       lock.current = false;
       setAdding(false);
@@ -248,7 +252,8 @@ function ShoppingPreview() {
             <Input
               ref={input}
               aria-label="Quick add shopping items"
-              placeholder="Add an item…"
+              placeholder="2 apples, milk…"
+              onPaste={event => pasteShoppingList(event, setDraft)}
               value={draft}
               readOnly={adding}
               onChange={(event) => setDraft(event.target.value)}

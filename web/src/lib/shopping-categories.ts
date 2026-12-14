@@ -192,12 +192,17 @@ export const SHOPPING_CATEGORIES: Record<string, ShoppingCategory> = {
   }
 }
 
-/**
- * Escape special regex characters in a string
- */
-function escapeRegex(str: string): string {
-  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+function categoryWords(text: string) {
+  return ' ' + text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
+    .replace(/[^a-z0-9%]+/g, ' ').trim() + ' '
 }
+
+// Match whole phrases, most specific first. Build once for the entire shopping trip.
+const categoryPhrases = Object.entries(SHOPPING_CATEGORIES)
+  .flatMap(([key, category]) => category.keywords.map(keyword => ({
+    key, order: category.order, phrase: categoryWords(keyword),
+  })))
+  .sort((a, b) => b.phrase.length - a.phrase.length)
 
 /**
  * Determine the shopping category for an ingredient.
@@ -263,33 +268,10 @@ export function categorizeIngredient(
 export function getMatchedShoppingCategory(
   itemName: string
 ): [string, number] | null {
-  const itemLower = normalizeItemName(itemName)
-
-  // Build a list of all keyword matches with their category info
-  // Sort by keyword length (longest first) to prioritize specific matches
-  const allKeywords: Array<{ keyword: string; catKey: string; order: number }> = []
-  
-  for (const [catKey, catData] of Object.entries(SHOPPING_CATEGORIES)) {
-    if (catKey === "misc") continue // Skip misc, it's the fallback
-    
-    for (const keyword of catData.keywords) {
-      allKeywords.push({ keyword, catKey, order: catData.order })
-    }
-  }
-  
-  // Sort by keyword length descending so longer/more specific matches are checked first
-  // e.g., "sun dried tomatoes" is checked before "tomatoes"
-  allKeywords.sort((a, b) => b.keyword.length - a.keyword.length)
-  
-  for (const { keyword, catKey, order } of allKeywords) {
-    // Use word boundary matching to avoid partial matches
-    const pattern = new RegExp(`\\b${escapeRegex(keyword.toLowerCase())}\\b`)
-    if (pattern.test(itemLower)) {
-      return [catKey, order]
-    }
-  }
-
-  return null
+  const words = categoryWords(normalizeItemName(itemName))
+  if (words.includes(' frozen ')) return ['frozen', SHOPPING_CATEGORIES.frozen.order]
+  const match = categoryPhrases.find(({ phrase }) => words.includes(phrase))
+  return match ? [match.key, match.order] : null
 }
 
 /**

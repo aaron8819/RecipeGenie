@@ -70,7 +70,7 @@ import { ShoppingSettingsModal } from "./shopping-settings-modal"
 import type { Recipe, ShoppingItem } from "@/types/database"
 import { cn } from "@/lib/utils"
 import { useShoppingCheckIntents } from "@/hooks/use-shopping-check-intents"
-import { addShoppingDraft } from "@/lib/shopping-quick-add"
+import { addShoppingDraft, pasteShoppingList } from "@/lib/shopping-quick-add"
 import { useUndoToast } from "@/hooks/use-undo-toast"
 import { EmptyState } from "@/components/ui/empty-state"
 import { ShoppingCart } from "lucide-react"
@@ -112,7 +112,7 @@ import {
   type CategoryIntentByKey,
 } from "./shopping-category-intent"
 
-type ShoppingMode = "shop" | "manage"
+type ShoppingMode = "shop" | "manage" | "store"
 type AddFeedbackTone = "neutral" | "success" | "warning" | "error"
 
 type AddFeedback = {
@@ -720,6 +720,7 @@ function ShoppingListContent() {
   const quickAddLock = useRef(false)
   const [addFeedback, setAddFeedback] = useState<AddFeedback | null>(null)
   const { showSwipeHint } = useSwipeHint()
+  const inStore = shoppingMode === "store"
   const isManageMode = shoppingMode === "manage"
   const categorySectionRefs = useRef<Record<string, HTMLDivElement | null>>({})
   const previousCategoryContentRef = useRef(deriveCategoryContent([]))
@@ -1452,7 +1453,7 @@ function ShoppingListContent() {
 
   return (
     <>
-    <div ref={workspaceRef} className="shopping-workspace mx-auto flex min-h-0 w-full flex-1 flex-col">
+    <div ref={workspaceRef} data-store={inStore} className="shopping-workspace mx-auto flex min-h-0 w-full flex-1 flex-col">
       {foundationState && <ShoppingDormantRecovery state={foundationState} items={[...(shoppingList?.items ?? []), ...(shoppingList?.already_have ?? []), ...(shoppingList?.excluded ?? [])]} />}
       {recoveryNotice}
       {shoppingQuery.pantryError ? (
@@ -1472,6 +1473,9 @@ function ShoppingListContent() {
           <span className="hidden md:inline-flex">{renderOrganizeMenu("flex min-h-11 items-center gap-2 px-3")}</span>
           <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" aria-label="List actions">•••</Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end">
+              {!isManageMode && <DropdownMenuItem onClick={() => setShoppingMode(inStore ? "shop" : "store")}>
+                {inStore ? "Exit store mode" : "Store mode"}
+              </DropdownMenuItem>}
               <DropdownMenuItem onClick={handleCopyList}>Copy list</DropdownMenuItem>
               <DropdownMenuItem onClick={handleEnterManageMode} disabled={documentUnavailable}>Organize items</DropdownMenuItem>
               <DropdownMenuItem onClick={() => setShowSettings(true)} disabled={documentUnavailable}>Shopping settings</DropdownMenuItem>
@@ -1483,10 +1487,21 @@ function ShoppingListContent() {
         </div>
       </header>
       <div ref={stickyRef} className="shopping-sticky-add">
+        {inStore && (
+          <div className="flex items-center gap-3 text-sm">
+            <strong className="shrink-0 tabular-nums" role="status">{shoppingProgress.uncheckedCount} left</strong>
+            <progress className="h-2 min-w-0 flex-1 accent-primary" aria-label="Items in cart"
+              value={shoppingProgress.checkedCount} max={filteredItems.length || 1} />
+            <Button variant="ghost" className="min-h-11 px-2" onClick={() => setShoppingMode("shop")}>
+              Exit store mode
+            </Button>
+          </div>
+        )}
         {foundationState ? <ShoppingAddItem state={foundationState} inputRef={addItemInputRef} /> : <form onSubmit={handleAddItem} className="relative">
           <Input
             ref={addItemInputRef}
             placeholder="Add milk, apples, basil..."
+            onPaste={event => pasteShoppingList(event, setNewItem)}
             value={newItem}
             onChange={(e) => {
               setNewItem(e.target.value)

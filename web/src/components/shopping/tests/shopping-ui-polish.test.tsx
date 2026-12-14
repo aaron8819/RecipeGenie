@@ -128,6 +128,21 @@ describe('Shopping presentation and relocated controls', () => {
     expect(screen.getByText('1 lb')).toBeVisible();
   });
 
+  it('pastes and adds a multiline list with exact quantities and unaltered product names', async () => {
+    render(<ShoppingAddItem state={state()} />);
+    const input = screen.getByLabelText('Item name');
+    fireEvent.paste(input, { clipboardData: { getData: () => '• 1 1/2 lb chicken\r\n☐ 2 bags of coffee\n2% milk' } });
+    expect(input).toHaveValue('1 1/2 lb chicken, 2 bags of coffee, 2% milk');
+    fireEvent.click(screen.getByRole('button', { name: 'Add item' }));
+    await waitFor(() => expect(input).toHaveValue(''));
+    expect(addItem.mutateAsync.mock.calls.map(([item]) => item)).toMatchObject([
+      { itemName: 'chicken', amount: 1.5, unit: 'lb', exactQuantityV1: parseQuantityV1('1 1/2') },
+      { itemName: 'coffee', amount: 2, unit: 'bags' },
+      { itemName: '2% milk' },
+    ]);
+    expect(addItem.mutateAsync.mock.calls[2][0]).not.toHaveProperty('amount');
+  });
+
   it('retains precise extra quantities with a trailing comma', async () => {
     render(<ShoppingAddItem state={state()} />);
     fireEvent.change(screen.getByLabelText('Item name'), { target: { value: 'onions,' } });

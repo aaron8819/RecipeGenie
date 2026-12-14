@@ -12,6 +12,7 @@ import { readShoppingCompatibility } from '@/lib/shopping-compatibility'
 
 import { shoppingDocumentToList, shoppingDocumentToConfig } from '@/lib/shopping-view'
 export { shoppingDocumentToList, shoppingDocumentToConfig } from '@/lib/shopping-view'
+import type { QuickAddItem } from '@/lib/shopping-quick-add'
 import { manualShoppingQuantity, validateManualPurchaseIntent } from '@/lib/shopping-manual-rules'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -382,12 +383,7 @@ function quantityFromItem(item: ShoppingItem) {
 export function useAddShoppingItem() {
   const pantryQuery = usePantryItems()
 
-  return useShoppingMutation(async (state, input: {
-    itemName: string
-    amount?: number
-    unit?: string
-    rowId: string
-  }) => {
+  return useShoppingMutation(async (state, input: QuickAddItem & { rowId: string }) => {
     const [fallbackCategoryKey] = categorizeIngredient(input.itemName)
     const itemSemantics = resolveShoppingIngredientSemantics({
       item: input.itemName,
@@ -413,10 +409,11 @@ export function useAddShoppingItem() {
     validateDuplicate(state)
     const purchaseKey = itemSemantics.purchaseKey
     const defaultCategory = itemSemantics.defaultCategoryKey
+    const quantity = manualShoppingQuantity(input.amount, input.unit)
     const item: ShoppingManualItemV1 = {
       id: input.rowId,
       displayName,
-      quantity: manualShoppingQuantity(input.amount, input.unit),
+      quantity: quantity && input.exactQuantityV1 ? { ...quantity, exactQuantityV1: input.exactQuantityV1 } : quantity,
       categoryKey: state.document.preferences.categoryByIngredient[purchaseKey] ||
         defaultCategory,
       bucket: 'items',

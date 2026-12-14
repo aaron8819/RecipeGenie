@@ -389,3 +389,27 @@
   }
 
 }
+
+/* Shopping in store keeps aisle positions and pending checkoffs intact. */
+.shopping-workspace[data-store="true"] .shopping-name-target {
+  font-size: 18px;
+  font-weight: 600;
+}
+.shopping-workspace[data-store="true"] .shopping-purchase-row {
+  min-height: 74px;
+}
+.shopping-workspace[data-store="true"] .shopping-purchase-amount {
+  font-size: 17px;
+}
+.shopping-workspace[data-store="true"] .shopping-sticky-add {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  padding-top: 0;
+}
+@media (min-width: 768px) {
+  .shopping-workspace[data-store="true"] [data-testid^="shopping-category-"],
+  .shopping-workspace[data-store="true"] .shopping-secondary-sections > [id] {
+    scroll-margin-top: calc(var(--shopping-add-height) + 16px);
+  }
+}

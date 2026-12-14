@@ -1052,6 +1052,21 @@ describe("ShoppingListView orchestration", () => {
     ])
   })
 
+  it("keeps the trip and checkoffs when switching store mode on and off", async () => {
+    setMobileViewport()
+    currentShoppingList = makeList({ items: [makeItem("apples"), makeItem("milk")] })
+    renderShoppingList()
+    fireEvent.pointerDown(screen.getByRole("button", { name: "List actions" }))
+    fireEvent.click(screen.getByRole("menuitem", { name: "Store mode" }))
+    const progress = screen.getByRole("progressbar", { name: "Items in cart" })
+    expect(progress).toHaveAttribute("max", "2")
+    fireEvent.click(getItemCheckbox("apples"))
+    await resolveNextCheckMutation()
+    expect(progress).toHaveAttribute("value", "1")
+    fireEvent.click(screen.getByRole("button", { name: "Exit store mode" }))
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument()
+    expect(getItemCheckbox("apples")).toHaveAttribute("aria-pressed", "true")
+  })
   it("hides settled checks only on request and keeps later checkoffs visible", async () => {
     currentShoppingList = makeList({ items: [
       makeItem('apples'), makeItem('bananas', { checked: true }),

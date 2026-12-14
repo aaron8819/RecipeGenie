@@ -139,6 +139,13 @@ describe('categorizeIngredient', () => {
     })
   })
 
+  it('matches household and accented names and prioritizes explicit frozen purchases', () => {
+    expect(categorizeIngredient('dish soap')[0]).toBe('misc')
+    expect(categorizeIngredient('jalapeños')[0]).toBe('produce')
+    expect(categorizeIngredient('frozen green beans')[0]).toBe('frozen')
+    expect(categorizeIngredient('frozen green beans', null, { 'frozen green beans': 'produce' })[0]).toBe('produce')
+  })
+
   describe('frozen category', () => {
     it('should categorize frozen items', () => {
       expect(categorizeIngredient('frozen peas')[0]).toBe('frozen')

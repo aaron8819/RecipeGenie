@@ -43,6 +43,18 @@ describe('Dashboard quick-add with accepted Shopping purchase identities', () =>
     expect(input).toHaveFocus();
   });
 
+  it('retains amounts on retry and recognizes duplicate aliases after parsing a pasted list', async () => {
+    add.mutateAsync.mockRejectedValueOnce(new Error('Connection lost'));
+    render(<Dashboard />);
+    const input = screen.getByLabelText('Quick add shopping items');
+    fireEvent.paste(input, { clipboardData: { getData: () => '2 white onions\n½ lb coffee' } });
+    fireEvent.submit(input.closest('form')!);
+    await waitFor(() => expect(input).toHaveValue('½ lb coffee'));
+    expect(screen.getByText(/Open Shopping to add extra amounts/)).toBeInTheDocument();
+    expect(add.mutateAsync).toHaveBeenCalledTimes(1);
+    expect(add.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ itemName: 'coffee', amount: 0.5, unit: 'lb' }));
+  });
+
   it('keeps a failed conflict draft available for recovery and returns focus', async () => {
     add.mutateAsync.mockRejectedValue(new Error('Shopping changed in another session'));
     render(<Dashboard />);

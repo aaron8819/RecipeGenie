@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
+import { KitchenJournal } from "./kitchen-journal"
 import { RecipeCard } from "./recipe-card"
 import { RecipeDialog } from "./recipe-dialog"
 import { AddToPlanDialog } from "./add-to-plan-dialog"
@@ -454,7 +455,7 @@ export function RecipeList({ routeState }: { routeState: RecipeRouteState }) {
         <div>
           <p className="recipe-collection-eyebrow">Your kitchen, collected</p>
           <h1 ref={collectionHeadingRef} tabIndex={-1}>Recipes</h1>
-          <p>Find something good to cook.</p>
+          <KitchenJournal onRecipe={handleOpenRecipe} />
         </div>
         <div className="recipe-collection-heading-actions">
           <Button data-testid="recipes-add-button" onClick={(event) => { dialogReturnFocusRef.current = event.currentTarget; setIsAddDialogOpen(true) }} className="recipe-collection-add min-h-11 gap-2 rounded-lg">
