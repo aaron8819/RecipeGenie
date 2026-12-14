@@ -92,13 +92,24 @@ function fraction(value: unknown) {
   while (b) [a, b] = [b, a % b]
   return [String(n / a), String(d / a)]
 }
+// V1 stores acknowledgements in the exact base unit of each supported dimension.
+function scalar(unit: string, amount: { n: bigint; d: bigint }) {
+  const base = unit === 'count' ? '' : unit
+  const conversions = new Map<string, [string, bigint]>([
+    ['cup', ['tsp', 48n]],
+    ['tbsp', ['tsp', 3n]],
+    ['kg', ['g', 1000n]],
+    ['l', ['ml', 1000n]],
+  ])
+  const [target, factor] = conversions.get(base) ?? [base, 1n]
+  return { key: JSON.stringify([target, 'scalar']), amount: { n: amount.n * factor, d: amount.d } }
+}
 function comparable(part: Row) {
   const unit = part.unit
   if (typeof unit !== 'string') return
   if (part.kind === 'token' && part.token === 'unspecified' && !unit)
     return { key: 'reminder', amount: { n: 1n, d: 1n } }
-  if (part.kind === 'scalar')
-    return { key: JSON.stringify([unit, 'scalar']), amount: rational(part.amount) }
+  if (part.kind === 'scalar') return scalar(unit, rational(part.amount))
   if (part.kind === 'package') {
     if (
       typeof part.descriptor !== 'string' ||
@@ -148,7 +159,7 @@ function requirement(q: Row) {
       return comparable({ kind: 'range', unit, minimum: exact.start, maximum: exact.end })
   }
   const amount = required(q)
-  if (amount) return { key: JSON.stringify([unit, 'scalar']), amount }
+  if (amount) return scalar(unit, amount)
 }
 type Need = { quantity: Row | null; location: string; uncertainMaterial?: boolean }
 export function coverage(key: string, parts: Need[], basis: Row): boolean | 'review' {

@@ -27,3 +27,10 @@ export function resolveWeek(week: string, today: string) {
   } catch {}
   return weekOf(dayOf(today))
 }
+
+// The private pilot kitchen follows Central time, even when SSR runs in UTC.
+export function kitchenToday(now = new Date()) {
+  return process.env.RG_V2_SOURCE === 'hosted-readonly'
+    ? new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Chicago' }).format(now)
+    : dateKey(now)
+}

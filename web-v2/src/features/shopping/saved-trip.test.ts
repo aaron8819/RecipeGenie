@@ -211,6 +211,8 @@ it('compares acknowledged quantities only against buyable requirements with matc
     ).purchases[0].checked
   }
   expect(check(part)).toBe(true)
+  expect(check({ ...part, unit: 'tsp', amount: { numerator: '144', denominator: '1' } })).toBe(true)
+  expect(check({ ...part, unit: 'tsp', amount: { numerator: '143', denominator: '1' } })).toBe(false)
   const less = { ...part, amount: { numerator: '5', denominator: '2' } }
   expect(check(less)).toBe(false)
   expect(check(less, ['milk'])).toBe(true)

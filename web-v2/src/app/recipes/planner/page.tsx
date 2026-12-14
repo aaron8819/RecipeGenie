@@ -3,7 +3,7 @@ import { cookbook } from '@/features/recipes/session'
 import { parseFilters } from '@/features/recipes/route-state'
 import { weekDates } from '@/features/planner/schedule'
 import { AccountPlanner } from '@/features/planner/account'
-import { dateKey } from '@/lib/planner-utils'
+import { kitchenToday } from '@/lib/planner-utils'
 export const metadata = { title: 'Meal planner' }
 export default async function Page({
   searchParams,
@@ -14,7 +14,7 @@ export default async function Page({
   if (!source) redirect('/recipes')
   if (!('planner' in source)) notFound()
   const { week, recipe } = await searchParams
-  const today = dateKey(new Date())
+  const today = kitchenToday()
   const first = await source.journal.weekStart()
   let days: string[]
   try {
