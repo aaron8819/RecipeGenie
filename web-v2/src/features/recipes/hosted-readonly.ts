@@ -49,6 +49,10 @@ function expiry(token: string, origin: string, owner: string) {
       p.sub !== owner ||
       p.aud !== 'authenticated' ||
       p.is_anonymous === true ||
+      // GoTrue skips session lookup and may log out every device without a session ID.
+      typeof p.session_id !== 'string' ||
+      !uuid.test(p.session_id) ||
+      p.session_id === '00000000-0000-0000-0000-000000000000' ||
       typeof p.exp !== 'number' ||
       !Number.isSafeInteger(p.exp)
     )

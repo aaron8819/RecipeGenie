@@ -30,6 +30,7 @@ async function send(input, init) {
     const claims = {
       iss: origin + '/auth/v1',
       sub: owner,
+      session_id: crypto.randomUUID(),
       role: 'authenticated',
       aud: 'authenticated',
       exp: Math.floor(Date.now() / 1000) + seconds,

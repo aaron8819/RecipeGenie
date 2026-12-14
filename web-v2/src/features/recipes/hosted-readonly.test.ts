@@ -17,6 +17,7 @@ function token(extra: object = {}) {
   const claims = {
     iss: origin + '/auth/v1',
     sub: owner,
+    session_id: 'eeeeeeee-eeee-4000-8000-eeeeeeeeeeee',
     role: 'authenticated',
     aud: 'authenticated',
     exp: Math.floor(Date.now() / 1000) + 60,
@@ -292,4 +293,14 @@ it('signs out only this session and leaves V1 active', async () => {
       headers: expect.objectContaining({ Authorization: 'Bearer ' + jwt }),
     }),
   )
+})
+
+it('never reads or calls logout for tokens without a revocable session', async () => {
+  const send = vi.fn()
+  for (const session_id of [undefined, '', 'invalid', '00000000-0000-0000-0000-000000000000']) {
+    const jwt = token({ session_id })
+    await expect(hostedReadOnly(approved, jwt, send)).rejects.toThrow()
+    await logout(approved, jwt, send)
+  }
+  expect(send).not.toHaveBeenCalled()
 })
