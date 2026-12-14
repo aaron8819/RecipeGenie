@@ -1,6 +1,6 @@
 # Recipe Genie cookbook
 
-[Phase 16 account connection plan](account-pilot.md) · [Phase 08 production readiness](production-readiness.md) · [Phase 04 feature review](feature-parity.md)
+[Current pilot handoff](pilot-handoff.md) · [Phase 16 account connection plan](account-pilot.md) · [Phase 08 production readiness](production-readiness.md) · [Phase 04 feature review](feature-parity.md)
 
 This standalone Next.js app serves ten fictional recipes at /recipes. No environment file, login, database or external assets are needed. The frontend builds with Next, React and React DOM. The Phase 09 build installs independently of the original app.
 
