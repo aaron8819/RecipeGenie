@@ -1052,6 +1052,60 @@ describe("ShoppingListView orchestration", () => {
     ])
   })
 
+  it("keeps the trip and checkoffs when switching store mode on and off", async () => {
+    setMobileViewport()
+    currentShoppingList = makeList({ items: [makeItem("apples"), makeItem("milk")] })
+    renderShoppingList()
+    fireEvent.click(screen.getByRole("button", { name: "Store mode" }))
+    const progress = screen.getByRole("progressbar", { name: "Items in cart" })
+    expect(progress).toHaveAttribute("max", "2")
+    fireEvent.click(getItemCheckbox("apples"))
+    await resolveNextCheckMutation()
+    expect(progress).toHaveAttribute("value", "1")
+    expect(progress).toHaveAttribute("aria-valuetext", "1 of 2 in cart")
+    fireEvent.click(screen.getByRole("button", { name: "Exit store mode" }))
+    expect(screen.getByRole("button", { name: "Store mode" })).toBeVisible()
+    expect(screen.getByRole("progressbar")).toHaveAttribute("value", "1")
+    expect(getItemCheckbox("apples")).toHaveAttribute("aria-pressed", "true")
+  })
+  it("keeps settled items in the cart and checks only the remaining aisle in store mode", async () => {
+    setMobileViewport()
+    currentShoppingList = makeList({ items: [
+      makeItem("apples"), makeItem("banana", { checked: true }),
+      makeItem("milk", { categoryKey: "dairy" }),
+    ] })
+    renderShoppingList()
+    fireEvent.click(screen.getByRole("button", { name: "Store mode" }))
+    expect(screen.queryByText("banana")).not.toBeInTheDocument()
+    const bulk = screen.getByRole("button", { name: "Check remaining items in Fresh Produce (1)" })
+    expect(bulk).toHaveTextContent("Check all")
+    fireEvent.click(bulk)
+    await act(async () => { resolveNextBulkMutation() })
+    expect(screen.queryByText("apples")).not.toBeInTheDocument()
+    expect(getItemCheckbox("milk")).toHaveAttribute("aria-pressed", "false")
+    expect(screen.queryByRole("button", { name: "Finish shopping" })).not.toBeInTheDocument()
+    fireEvent.click(screen.getAllByRole("button", { name: "Show 2 done" })[0])
+    expect(getItemCheckbox("banana")).toHaveAttribute("aria-pressed", "true")
+    expect(getItemCheckbox("apples")).toHaveAttribute("aria-pressed", "true")
+  })
+
+  it("asks before finishing even an all-manual trip and offers the committed Undo", () => {
+    currentShoppingList = makeList({ items: [makeItem("milk", { checked: true })] })
+    renderShoppingList()
+    fireEvent.click(screen.getByRole("button", { name: "Store mode" }))
+    fireEvent.click(screen.getByRole("button", { name: "Finish shopping" }))
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("Done shopping?")
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+    expect(clearListMutate).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole("button", { name: "Finish shopping" }))
+    fireEvent.click(screen.getByRole("button", { name: "Clear list" }))
+    expect(clearListMutate).toHaveBeenCalledTimes(1)
+    expect(screen.getByText("Your shopping list is clear")).toBeVisible()
+    expect(screen.queryByRole("button", { name: "Exit store mode" })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }))
+    expect(restoreContentMutate).toHaveBeenCalledTimes(1)
+  })
+
   it("hides settled checks only on request and keeps later checkoffs visible", async () => {
     currentShoppingList = makeList({ items: [
       makeItem('apples'), makeItem('bananas', { checked: true }),

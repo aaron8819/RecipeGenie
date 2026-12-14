@@ -1,26 +1,14 @@
 "use client"
 
-import {
-  LayoutDashboard, CalendarDays,
-  HelpCircle,
-  LogOut,
-  Package,
-  ShoppingCart,
-  UtensilsCrossed,
-} from "lucide-react"
+import { HelpCircle, LogOut } from "lucide-react"
+import { navItems as NAV_ITEMS } from "./navigation"
 import Image from "next/image"
 import Link, { useLinkStatus } from "next/link"
 import { usePathname } from "next/navigation"
 import { OnboardingDialog } from "./onboarding-dialog"
 import { cn } from "@/lib/utils"
 
-const NAV_ITEMS = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/planner", label: "Planner", icon: CalendarDays },
-  { href: "/recipes", label: "Recipes", icon: UtensilsCrossed },
-  { href: "/shopping", label: "Shopping", icon: ShoppingCart },
-  { href: "/pantry", label: "Pantry", icon: Package },
-] as const
+
 
 function getInitials(email: string | undefined): string {
   if (!email) return "?"
@@ -63,33 +51,14 @@ export function DesktopSidebar({
   const pathname = usePathname()
 
   return (
-    <aside
-      className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-border-warm bg-shell lg:flex"
-      aria-label="Recipe Genie desktop navigation"
-      data-slot="desktop-sidebar"
-    >
-      <div className="border-b border-border-warm px-6 py-7">
-        <Link
-          href="/planner"
-          aria-label="Go to Planner"
-          className="flex flex-col items-center rounded-lg text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-shell"
-        >
-          <Image
-            src="/recipe-genie-lockup.png"
-            alt=""
-            width={481}
-            height={473}
-            className="h-auto w-full rounded-lg"
-            priority
-            unoptimized
-            aria-hidden="true"
-            data-slot="recipe-genie-lockup"
-          />
+    <aside className="hidden border-b bg-shell lg:flex" aria-label="Recipe Genie desktop navigation">
+      <div className="mx-auto flex w-full max-w-[1380px] items-center justify-between gap-2 px-6 py-4">
+        <Link href="/dashboard" aria-label="Go to Today" className="flex items-center gap-1 text-2xl font-semibold tracking-tight text-primary" style={{fontFamily:"var(--font-playfair)"}}>
+          <Image src="/atelier-mark.svg" alt="" width={44} height={41} data-slot="recipe-genie-lockup" unoptimized />
+          Recipe Genie
         </Link>
-      </div>
-
       <nav
-        className="flex flex-1 flex-col gap-2 overflow-y-auto px-4 py-6"
+        className="flex items-center gap-1"
         aria-label="Primary navigation"
       >
         {NAV_ITEMS.map((item) => {
@@ -102,10 +71,10 @@ export function DesktopSidebar({
               href={item.href}
               aria-current={isActive ? "page" : undefined}
               className={cn(
-                "flex min-h-11 items-center gap-3 rounded-lg px-4 py-3 text-sm font-semibold transition-colors",
+                "flex min-h-11 items-center gap-2 rounded-full px-2 xl:px-4 py-2 text-sm font-medium transition-colors",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-shell",
                 isActive
-                  ? "bg-brand-primary text-white"
+                  ? "bg-[#e6efdf] text-primary"
                   : "text-text-variant hover:bg-surface-raised hover:text-brand-primary"
               )}
             >
@@ -115,44 +84,25 @@ export function DesktopSidebar({
         })}
       </nav>
 
-      <div className="border-t border-border-warm p-4">
-        <div className="mb-3 flex min-w-0 items-center gap-3 px-2">
-          <div
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-peach text-xs font-bold text-brand-primary"
-            aria-hidden="true"
-          >
-            {getInitials(userEmail)}
-          </div>
-          <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-[0.08em] text-text-variant">
-              Account
-            </p>
-            <p className="truncate text-sm text-text-variant" title={userEmail}>
-              {userEmail || "Signed in"}
-            </p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-2">
+      <div className="flex items-center">
           <OnboardingDialog
             trigger={
               <button
                 type="button"
                 className="flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium text-text-variant transition-colors hover:bg-surface-raised hover:text-brand-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-shell"
               >
-                <HelpCircle className="h-4 w-4" aria-hidden />
-                Help
+                <HelpCircle className="h-5 w-5" aria-hidden />
+                <span className="sr-only">Help</span>
               </button>
             }
           />
-          <button
-            type="button"
-            onClick={onSignOut}
-            className="flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium text-text-variant transition-colors hover:bg-surface-raised hover:text-brand-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-shell"
-          >
-            <LogOut className="h-4 w-4" aria-hidden />
-            Sign out
-          </button>
+          <details className="relative">
+            <summary className="grid size-11 cursor-pointer list-none place-items-center rounded-full bg-accent-peach text-sm font-semibold text-primary" aria-label="Open account menu">{getInitials(userEmail)}</summary>
+            <div className="absolute right-0 z-50 mt-2 rounded-2xl border bg-white p-4 text-sm shadow-lg">
+              <p className="mb-2">{userEmail || "Signed in"}</p>
+              <button type="button" onClick={onSignOut} className="flex min-h-11 items-center gap-2"><LogOut size={16} aria-hidden/>Sign out</button>
+            </div>
+          </details>
         </div>
       </div>
     </aside>

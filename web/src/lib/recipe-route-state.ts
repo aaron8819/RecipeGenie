@@ -9,6 +9,8 @@ export type RecipeSortOption = (typeof RECIPE_SORT_OPTIONS)[number]
 export type RecipeViewMode = "grid" | "list"
 
 export interface RecipeRouteState {
+  quick?: boolean
+  uncooked?: boolean
   category: string | null
   favoritesOnly: boolean
   query: string
@@ -48,6 +50,8 @@ export function parseRecipeRouteState(
   const view = firstValue(searchParams.view)
 
   return {
+    ...(firstValue(searchParams.quick) === "true" && { quick: true }),
+    ...(firstValue(searchParams.uncooked) === "true" && { uncooked: true }),
     category: boundedValue(firstValue(searchParams.category), 80),
     favoritesOnly: firstValue(searchParams.favorite) === "true",
     query: boundedValue(firstValue(searchParams.q), 200) ?? "",
@@ -66,6 +70,8 @@ export function buildRecipeRouteHref(state: RecipeRouteState): string {
   if (query) params.set("q", query)
   if (state.category) params.set("category", state.category)
   state.tags.forEach((tag) => params.append("tags", tag))
+  if (state.quick) params.set("quick", "true")
+  if (state.uncooked) params.set("uncooked", "true")
   if (state.favoritesOnly) params.set("favorite", "true")
   if (state.sortBy !== "lastMade") params.set("sort", state.sortBy)
   if (state.viewMode) params.set("view", state.viewMode)

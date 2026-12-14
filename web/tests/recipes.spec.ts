@@ -731,7 +731,7 @@ Ingredients:
     await page.getByRole('menuitem', { name: 'Remove', exact: true }).click()
     await expect(removePantryButton).toHaveCount(0)
 
-    const excludedInput = page.getByPlaceholder(/add excluded keyword \(comma-separated\)/i)
+    const excludedInput = page.getByRole('textbox', { name: 'Add excluded keyword', exact: true })
     await excludedInput.fill(exclusionRecipe.ingredients[0].item)
     await page.keyboard.press('Enter')
     await expect(page.getByText(exclusionRecipe.ingredients[0].item, { exact: true })).toBeVisible()

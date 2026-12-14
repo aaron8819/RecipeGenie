@@ -39,7 +39,7 @@ describe("recipe detail navigation", () => {
     expect(router.replace).not.toHaveBeenCalled()
   })
 
-  it.each(["recipes", "planner", "shopping", "dashboard"] as const)(
+  it.each(["recipes", "planner", "shopping", "dashboard", "journal"] as const)(
     "returns to a known %s source through browser history",
     (source) => {
       returnFromRecipeDetail(router, source)
@@ -59,6 +59,7 @@ describe("recipe detail navigation", () => {
   it("rejects arbitrary source values", () => {
     expect(normalizeRecipeDetailSource("https://example.com")).toBeNull()
     expect(normalizeRecipeDetailSource("pantry")).toBeNull()
+    expect(normalizeRecipeDetailSource("journal")).toBe("journal")
     expect(normalizeRecipeDetailSource("planner")).toBe("planner")
   })
 })

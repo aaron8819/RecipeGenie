@@ -87,6 +87,7 @@ import {
   getWeekDayIndexForDate,
   getWeekStartDate,
   navigateWeek,
+  scheduleDayLabel,
   resolveWeekDateForMobileTab,
   type MobileWeekTab,
 } from "./meal-planner.utils"
@@ -371,6 +372,7 @@ function DayColumn({
       ref={setNodeRef}
       className={cn(
         "planner-day-panel transition-colors",
+        isToday && "planner-day-current",
         isOver && "bg-primary/5 ring-2 ring-primary/30"
       )}
       as="section"
@@ -506,7 +508,7 @@ function MobileDayColumn({
   return (
     <PlannerDaySection
       as="section"
-      className="planner-day-panel"
+      className={cn("planner-day-panel", isToday && "planner-day-current")}
       header={<>
         <h2 className={isToday ? "text-primary dark:text-emerald-400" : undefined}>{dayNameLong} <span className="planner-day-date">{day.date.toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span></h2>
         <PlannerDayAddButton onClick={() => onAddMeal(dayIndex)} ariaLabel={"Add meal to " + dayNameLong} />
@@ -613,15 +615,18 @@ function StitchRecipeCard({
 }) {
   const recipeImageUrl = getRecipeImageUrl(recipe.image_url)
   const unoptimizedImage = recipeImageUrl ? !recipeImageUrl.includes(".supabase.co") : false
+  const otherDays = Object.entries(currentDayIndex ?? {})
+    .filter(([id]) => id !== recipe.id)
+    .map(([, day]) => day)
   return (
     <article className={cn("planner-meal-card", isMade && "planner-meal-cooked", isToday && "planner-meal-today")}>
       <div className="planner-meal-photo">
         {recipeImageUrl ? (
-          <Image src={recipeImageUrl} alt="" fill sizes="84px" unoptimized={unoptimizedImage} draggable={false} className="object-cover" />
+          <Image src={recipeImageUrl} alt="" fill sizes="(min-width: 1024px) 220px, 96px" unoptimized={unoptimizedImage} draggable={false} className="object-cover" />
         ) : <UtensilsCrossed className="h-5 w-5 text-primary/50" aria-hidden />}
       </div>
       <div className="planner-meal-copy">
-        <h3><button type="button" onClick={onView} className="planner-meal-title">{recipe.name}</button></h3>
+        <h3><button type="button" onClick={onView} className="planner-meal-title font-display">{recipe.name}</button></h3>
         <p className="planner-meal-meta">
           {recipe.total_time_minutes ? recipe.total_time_minutes + " min · " : ""}{recipe.servings} servings
         </p>
@@ -650,7 +655,7 @@ function StitchRecipeCard({
               <DropdownMenuSubTrigger className="min-h-11"><CalendarIcon className="h-4 w-4 mr-2" />Move meal</DropdownMenuSubTrigger>
               <DropdownMenuSubContent>
             {weekDays.map((d, idx) => <DropdownMenuItem key={idx} className="min-h-11" onClick={() => onMoveToDay(idx)} disabled={currentDayIndex?.[recipe.id] === d.date.getDay()}>
-              <CalendarIcon className="h-4 w-4 mr-2" />{d.dayName}, {d.date.toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+              <CalendarIcon className="h-4 w-4 mr-2" />{scheduleDayLabel(d.date, otherDays, true)}
             </DropdownMenuItem>)}
               </DropdownMenuSubContent>
             </DropdownMenuSub>}
@@ -927,6 +932,11 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
         replacementRecipeId,
         dayOfWeek,
         expectedDayOfWeek: swapRequest.expectedDayOfWeek,
+      })
+      const scheduled = weekDays.find(day => day.date.getDay() === dayOfWeek)
+      undoToast.show({
+        message: `Meal swapped${scheduled ? " for " + scheduled.dayName : ""}. Shopping is unchanged.`,
+        queueBehavior: "enqueue",
       })
     } finally {
       setSwappingRecipeId(null)
@@ -1205,6 +1215,10 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
   }, [shoppingRecipeIds])
 
   const plannedRecipeCount = displayedRecipes?.length || 0
+  // Older weeks may retain day assignments for recipes already removed.
+  const visibleAssignments = Object.fromEntries(
+    Object.entries(recipeDayAssignments).filter(([id]) => weeklyPlan?.recipe_ids.includes(id))
+  )
   const plannedRecipesInShoppingCount = useMemo(
     () => (displayedRecipes || []).filter((recipe) => shoppingRecipeIds.has(recipe.id)).length,
     [displayedRecipes, shoppingRecipeIds]
@@ -1217,13 +1231,14 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
   const plannerShoppingSummary = useMemo(() => {
     if (plannedRecipeCount === 0) return null
     if (plannedRecipesInShoppingCount === 0) {
-      return null
+      return shoppingRecipeIds.size ? "Shopping still includes recipes outside this week." : null
     }
     if (plannedRecipesRemainingForShopping === 0) {
       return "All planned recipes are already in Shopping. Re-adding merges any ingredient changes."
     }
-    return `${plannedRecipesInShoppingCount} of ${plannedRecipeCount} planned recipes are already in Shopping. Add to Shopping sends the rest and merges duplicates.`
+    return `${plannedRecipesInShoppingCount} of ${plannedRecipeCount} planned recipes are already in Shopping. Review the full week to choose which selections to update.`
   }, [
+    shoppingRecipeIds,
     plannedRecipeCount,
     plannedRecipesInShoppingCount,
     plannedRecipesRemainingForShopping,
@@ -1234,7 +1249,7 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
   if (planReadFailed || planPending || planLoading) {
     return (
       <div className="planner-layout space-y-4 pb-6" ref={plannerFocusFallback} tabIndex={-1} aria-label="Meal planner">
-        <div><h1 className="font-display text-3xl font-bold">Planner</h1><p className="planner-subtitle">Plan your meals, stay organized, and make mealtime easier.</p></div>
+        <h1 className="font-display text-4xl font-medium tracking-tight sm:text-5xl">Planner</h1>
         {planReadFailed ? (
           <div className="rounded-2xl border border-destructive/20 bg-destructive/5 px-4 py-3">
             <p role="alert" className="text-sm text-destructive">
@@ -1254,7 +1269,7 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
   const plannerContent = (
     <div className="planner-layout space-y-4 pb-6" ref={plannerFocusFallback} tabIndex={-1} aria-label="Meal planner">
       <div className="flex items-center justify-between gap-3">
-        <div><h1 className="font-display text-3xl font-bold">Planner</h1><p className="planner-subtitle">Plan your meals, stay organized, and make mealtime easier.</p></div>
+        <h1 className="font-display text-4xl font-medium tracking-tight sm:text-5xl">Planner</h1>
         {!isDesktop && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -1287,7 +1302,7 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
       <div className="planner-week-toolbar">
         <Button variant="outline" className="h-11 w-11 p-0" onClick={handlePrevWeek} aria-label="Previous week"><ChevronLeft className="h-4 w-4" /></Button>
         <Popover open={isDesktop ? isDatePickerOpenDesktop : isDatePickerOpenMobile} onOpenChange={isDesktop ? setIsDatePickerOpenDesktop : setIsDatePickerOpenMobile}>
-          <PopoverTrigger asChild><button type="button" className="planner-week-date" aria-label="Open calendar to pick a week">{formatWeekLabel(currentWeekDate)}</button></PopoverTrigger>
+          <PopoverTrigger asChild><button type="button" className="planner-week-date font-display" aria-label="Open calendar to pick a week">{formatWeekLabel(currentWeekDate)}</button></PopoverTrigger>
           <PopoverContent className="w-auto p-0" align="center">
             <Calendar selected={currentWeekDate ? parseLocalDate(currentWeekDate) : undefined} onSelect={(date) => {
               if (date) {
@@ -1343,7 +1358,7 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
             disabled={!hasAnyRecipes}
             variant="default"
             size="default"
-            className="h-11 shrink-0 rounded-xl px-5 shadow-sm"
+            className="h-11 shrink-0 rounded-full px-4"
           >
             <Plus className="h-4 w-4 mr-2" />
             Add meal
@@ -1356,7 +1371,7 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
             title="Add ingredients from planned meals to Shopping. Existing items are merged instead of duplicated."
             aria-label="Add planned meal ingredients to Shopping"
             className={cn(
-              "h-11 shrink-0 rounded-xl border transition-colors",
+              "h-11 shrink-0 rounded-full border transition-colors",
               bulkCartJustAdded
                 ? "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-600 dark:bg-emerald-950/30 dark:text-emerald-400"
                 : "border-primary/25 bg-primary/5 text-primary hover:border-primary/40 hover:bg-primary/10"
@@ -1369,7 +1384,7 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
             ) : (
               <ShoppingCart className="h-4 w-4 mr-2" />
             )}
-            {bulkCartJustAdded ? "Plan Added" : "Add full week to Shopping"}
+            {bulkCartJustAdded ? "Plan Added" : "Shop week"}
           </Button>
           {isDesktop ? (
             <>
@@ -1379,7 +1394,7 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
                 variant="outline"
                 size="default"
                 title="Save current plan as template"
-                className="h-11 shrink-0 rounded-xl border-stone-200 bg-white/70 px-3.5 text-slate-700 hover:bg-stone-100/80"
+                className="h-11 shrink-0 rounded-full bg-card px-3.5"
               >
                 <Save className="mr-1.5 h-4 w-4" />
                 Save Template
@@ -1389,7 +1404,7 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
                 variant="outline"
                 size="default"
                 title="Load a saved template"
-                className="h-11 shrink-0 rounded-xl border-stone-200 bg-white/70 px-3.5 text-slate-700 hover:bg-stone-100/80"
+                className="h-11 shrink-0 rounded-full bg-card px-3.5"
               >
                 <FolderOpen className="mr-1.5 h-4 w-4" />
                 Load Template
@@ -1399,8 +1414,11 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
       </PlannerActionBar>
 
       {plannerShoppingSummary ? (
-        <div className="planner-shopping-summary text-xs text-muted-foreground">
+        <div className="planner-shopping-summary flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
           <p>{plannerShoppingSummary}</p>
+          <Button variant="link" className="min-h-11 px-0" onClick={() => router.push("/shopping")}>
+            Review Shopping
+          </Button>
           <p className="sr-only">
             Shopping rows keep recipe source labels, so you can trace each item back to this plan.
           </p>
@@ -1498,7 +1516,7 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
                         onMoveToDay={handleMoveToDay}
                         onAddMeal={(d) => { rememberDialogTrigger(); setAddRecipeTargetDayIndex(d ?? null); setIsAddRecipeModalOpen(true); }}
                         weekDays={weekDays}
-                        currentDayIndex={recipeDayAssignments}
+                        currentDayIndex={visibleAssignments}
                         isToday={isToday}
                         statsMap={statsMap}
                       />
@@ -1538,7 +1556,7 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
                       onMoveToDay={handleMoveToDay}
                       onAddMeal={(dayIndex) => { rememberDialogTrigger(); setAddRecipeTargetDayIndex(dayIndex ?? null); setIsAddRecipeModalOpen(true); }}
                       weekDays={weekDays}
-                      currentDayIndex={recipeDayAssignments}
+                      currentDayIndex={visibleAssignments}
                       isToday={isToday}
                       statsMap={statsMap}
                     />
@@ -1576,7 +1594,7 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
                 onMoveToDay={handleMoveToDay}
                 onAddMeal={(dayIndex) => { rememberDialogTrigger(); setAddRecipeTargetDayIndex(dayIndex ?? null); setIsAddRecipeModalOpen(true); }}
                 weekDays={weekDays}
-                currentDayIndex={recipeDayAssignments}
+                currentDayIndex={visibleAssignments}
                 statsMap={statsMap}
               />
             )
@@ -1648,6 +1666,8 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
         onOpenChange={open => { if (!open) setSwapRequest(null) }}
         recipe={swapRequest.recipe}
         plannedRecipeIds={weeklyPlan?.recipe_ids || []}
+        dayAssignments={recipeDayAssignments}
+        shoppingRecipeIds={shoppingRecipeIds}
         days={weekDays}
         initialDayOfWeek={swapRequest.dayOfWeek}
         onSubmit={handleExplicitSwap}

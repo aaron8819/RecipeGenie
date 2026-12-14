@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
+import Link from "next/link"
 import { RecipeCard } from "./recipe-card"
 import { RecipeDialog } from "./recipe-dialog"
 import { AddToPlanDialog } from "./add-to-plan-dialog"
@@ -130,7 +131,7 @@ export function RecipeList({ routeState }: { routeState: RecipeRouteState }) {
   const selectedTags = routeState.tags
   const favoritesOnly = routeState.favoritesOnly
   const sortBy = routeState.sortBy
-  const viewMode = routeState.viewMode ?? (isDesktop ? "grid" : "list")
+  const viewMode = routeState.viewMode ?? "grid"
   const [addToPlanRecipeId, setAddToPlanRecipeId] = useState<string | null>(null)
   const [shoppingRecipeId, setShoppingRecipeId] = useState<string | null>(null)
   const [editRecipeId, setEditRecipeId] = useState<string | null>(null)
@@ -260,7 +261,7 @@ export function RecipeList({ routeState }: { routeState: RecipeRouteState }) {
   const { data: categories } = useCategories()
   const { data: allTags = [] } = useAllTags()
   const { data: tagCounts = [] } = useTagsWithCounts()
-  const { data: historyStats } = useRecipeHistoryStats()
+  const { data: historyStats, isError: historyError } = useRecipeHistoryStats()
   const toggleFavorite = useToggleFavorite()
   const deleteRecipe = useDeleteRecipe()
   const markMade = useMarkRecipeAsMade()
@@ -272,7 +273,11 @@ export function RecipeList({ routeState }: { routeState: RecipeRouteState }) {
   const statsMap = useMemo(() => getRecipeStatsMap(historyStats), [historyStats])
   
   // Show cached data immediately even while fetching (stale-while-revalidate)
-  const displayRecipes = useMemo(() => recipes || [], [recipes])
+  const { quick = false, uncooked = false } = routeState
+  const displayRecipes = useMemo(() => (recipes ?? []).filter(recipe => {
+    if (quick && (!recipe.total_time_minutes || recipe.total_time_minutes > 30)) return false
+    return !uncooked || (historyStats && !statsMap.get(recipe.id)?.timesMade)
+  }), [quick, uncooked, recipes, statsMap, historyStats])
   
   // Sort recipes based on selected sort option
   const sortedRecipes = useMemo(() => {
@@ -292,7 +297,7 @@ export function RecipeList({ routeState }: { routeState: RecipeRouteState }) {
   }, [isLoading, sortedRecipes])
 
   // Only show skeleton on initial load with no cached data, and only after a short delay to avoid flash on fast/cached loads
-  const isLoadingWithNoData = isLoading && !displayRecipes.length
+  const isLoadingWithNoData = (isLoading || (uncooked && !historyStats && !historyError)) && !displayRecipes.length
   useEffect(() => {
     if (isLoadingWithNoData) {
       const t = setTimeout(() => setSkeletonDelayed(true), 150)
@@ -412,6 +417,8 @@ export function RecipeList({ routeState }: { routeState: RecipeRouteState }) {
     lastSubmittedQueryRef.current = ""
     setSearch("")
     replaceRouteState({
+      quick: false,
+      uncooked: false,
       category: null,
       favoritesOnly: false,
       query: "",
@@ -419,7 +426,7 @@ export function RecipeList({ routeState }: { routeState: RecipeRouteState }) {
     })
   }
 
-  const isFiltered = !!normalizedSearch || !!category || favoritesOnly || selectedTags.length > 0
+  const isFiltered = quick || uncooked || !!normalizedSearch || !!category || favoritesOnly || selectedTags.length > 0
 
   const activeFilters = useMemo(() => {
     const filters: string[] = []
@@ -452,9 +459,7 @@ export function RecipeList({ routeState }: { routeState: RecipeRouteState }) {
     <div ref={collectionRef} className="recipe-collection-page">
       <header className="recipe-collection-heading">
         <div>
-          <p className="recipe-collection-eyebrow">Your kitchen, collected</p>
           <h1 ref={collectionHeadingRef} tabIndex={-1}>Recipes</h1>
-          <p>Find something good to cook.</p>
         </div>
         <div className="recipe-collection-heading-actions">
           <Button data-testid="recipes-add-button" onClick={(event) => { dialogReturnFocusRef.current = event.currentTarget; setIsAddDialogOpen(true) }} className="recipe-collection-add min-h-11 gap-2 rounded-lg">
@@ -472,6 +477,7 @@ export function RecipeList({ routeState }: { routeState: RecipeRouteState }) {
                 action()
               }
             }}>
+              <DropdownMenuItem className="min-h-11" asChild><Link href="/journal">Kitchen Journal</Link></DropdownMenuItem>
               <DropdownMenuItem className="min-h-11" onSelect={() => { collectionMenuActionRef.current = () => setIsSharedInboxOpen(true) }}><Inbox className="mr-2 h-4 w-4" />Shared recipes</DropdownMenuItem>
               <DropdownMenuItem className="min-h-11" onSelect={() => { collectionMenuActionRef.current = () => downloadRecipesAsJson(displayRecipes) }} disabled={!displayRecipes.length}><Download className="mr-2 h-4 w-4" />Export recipes</DropdownMenuItem>
               <DropdownMenuItem className="min-h-11" onSelect={() => { collectionMenuActionRef.current = () => setIsSettingsOpen(true) }}><Settings className="mr-2 h-4 w-4" />Recipe settings</DropdownMenuItem>
@@ -482,7 +488,7 @@ export function RecipeList({ routeState }: { routeState: RecipeRouteState }) {
       <div className="recipe-collection-browse">
         <div className="recipe-collection-search">
           <Search aria-hidden="true" className="h-5 w-5 shrink-0 text-muted-foreground" />
-          <Input placeholder="Search recipes…" aria-label="Search recipes by name or category" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <Input placeholder="Recipe, ingredient or tag…" aria-description="Also searches ingredients and tags. Combine words to narrow results." aria-label="Search recipes by name or category" value={search} onChange={(e) => setSearch(e.target.value)} />
           {search && <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0" aria-label="Clear search" onClick={() => setSearch("")}><X className="h-4 w-4" /></Button>}
         </div>
         <Popover open={filtersOpen} onOpenChange={setFiltersOpen}>
@@ -513,9 +519,16 @@ export function RecipeList({ routeState }: { routeState: RecipeRouteState }) {
           </SelectContent>
         </Select>
       </div>
+      <div className="recipe-quick-filters" role="group" aria-label="Quick filters">
+        <button type="button" aria-pressed={!isFiltered} onClick={clearAllFilters}>All</button>
+        <button type="button" aria-label="Show favorites" aria-pressed={favoritesOnly} onClick={() => setFavoritesOnly(!favoritesOnly)}>Favorites</button>
+        <button type="button" aria-pressed={quick} onClick={() => replaceRouteState({ quick: !quick })}>30 min or less</button>
+        <button type="button" aria-pressed={uncooked} onClick={() => replaceRouteState({ uncooked: !uncooked })}>Never cooked</button>
+        <button type="button" aria-pressed={sortBy === "newest"} onClick={() => setSortBy(sortBy === "newest" ? "lastMade" : "newest")}>Recently added</button>
+      </div>
       <div className="recipe-collection-subbar">
         <div className="min-w-0 text-sm text-muted-foreground" aria-live="polite">
-          {!isLoading && <span>{displayRecipes.length} recipe{displayRecipes.length !== 1 ? "s" : ""}{isFiltered ? " shown" : ""}</span>}
+          {!isLoadingWithNoData && !historyError && <span>{displayRecipes.length} recipe{displayRecipes.length !== 1 ? "s" : ""}{isFiltered ? " shown" : ""}</span>}
           {isFiltered && <button type="button" className="ml-2 min-h-11 text-primary underline underline-offset-4" onClick={clearAllFilters}>Clear all filters</button>}
         </div>
         <div className="recipe-collection-view" aria-label="Recipe view">
@@ -542,7 +555,9 @@ export function RecipeList({ routeState }: { routeState: RecipeRouteState }) {
           <Button variant="outline" className="mt-4 min-h-11" disabled={isFetching} onClick={() => void refetch()}>Try again</Button>
         </div>
       )}
-      {error && !displayRecipes.length ? null : isLoadingWithNoData ? (
+      {uncooked && historyError && !historyStats ? (
+        <div role="alert">Cooking history is unavailable. <button type="button" className="min-h-11 underline" onClick={() => replaceRouteState({ uncooked: false })}>Remove Never cooked</button></div>
+      ) : error && !displayRecipes.length ? null : isLoadingWithNoData ? (
         <div className={cn(
           viewMode === "grid"
             ? "recipe-collection-grid"
@@ -581,7 +596,7 @@ export function RecipeList({ routeState }: { routeState: RecipeRouteState }) {
             }
             description={
               isFiltered
-                ? "Search only checks recipe names and categories. Try adjusting the filters above or clear them to broaden results."
+                ? "Try fewer words, an ingredient or a tag. Clear filters to search your whole collection."
                 : "Start building your recipe collection by adding your first recipe!"
             }
             action={

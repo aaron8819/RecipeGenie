@@ -118,14 +118,15 @@ export async function uploadRecipeImage(
 
   // Determine file extension
   const fileExt = file.name.split('.').pop() || 'jpg'
-  const fileName = `${user.id}/${recipeId}.${fileExt}`
+  // A rejected or stale recipe save must never replace the active photo.
+  const fileName = `${user.id}/${recipeId}-${crypto.randomUUID()}.${fileExt}`
 
   // Upload to Supabase Storage
   const { data, error } = await supabase.storage
     .from('recipe-images')
     .upload(fileName, processedFile, {
       cacheControl: '3600',
-      upsert: true, // Replace if exists
+      upsert: false,
     })
 
   if (error) {
@@ -160,7 +161,6 @@ export async function deleteRecipeImage(imageUrl: string): Promise<void> {
   if (urlParts.length !== 2) {
     // If it's not a Supabase Storage URL, it might be an external URL
     // In that case, we can't delete it, so just return
-    console.warn('Cannot delete external image URL:', imageUrl)
     return
   }
 

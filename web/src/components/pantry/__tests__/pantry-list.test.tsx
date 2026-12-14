@@ -153,6 +153,68 @@ describe("PantryList", () => {
     })
   })
 
+  it.each([
+    ["pantry item", "Submit pantry items", addPantryItemsMutateAsync],
+    ["excluded keyword", "Submit excluded keywords", addKeywordsMutateAsync],
+  ] as const)("pastes a list into the selected part of the %s field", async (label, submit, mutate) => {
+    mutate.mockResolvedValueOnce({ outcomes: [], unresolvedInput: "" })
+    render(<PantryList />)
+    const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Add " + label })
+    const button = screen.getByRole("button", { name: submit })
+    expect(button).toBeDisabled()
+    fireEvent.change(input, { target: { value: "milk, replace, rice" } })
+    input.setSelectionRange(6, 13)
+    fireEvent.paste(input, {
+      clipboardData: { getData: () => " garlic\r\n\n sea salt\tbutter " },
+    })
+    expect(input).toHaveValue("milk, garlic, sea salt, butter, rice")
+    expect(button).toHaveTextContent("5")
+    expect(mutate).not.toHaveBeenCalled()
+    fireEvent.click(button)
+    await waitFor(() => expect(input).toHaveValue(""))
+    expect(mutate).toHaveBeenCalledWith("milk, garlic, sea salt, butter, rice")
+  })
+
+  it("preserves the next pantry draft while the previous batch settles", async () => {
+    let settle!: (result: { outcomes: []; unresolvedInput: string }) => void
+    addPantryItemsMutateAsync.mockReturnValueOnce(new Promise((resolve) => { settle = resolve }))
+    render(<PantryList />)
+    const input = screen.getByRole("textbox", { name: "Add pantry item" })
+    fireEvent.change(input, { target: { value: "rice" } })
+    fireEvent.submit(input.closest("form")!)
+    fireEvent.change(input, { target: { value: "beans" } })
+    await act(async () => { settle({ outcomes: [], unresolvedInput: "" }) })
+    expect(input).toHaveValue("beans")
+  })
+
+  it("keeps active filters reachable after a list shrinks below the search threshold", () => {
+    const items = Array.from({ length: 11 }, (_, i) => ({ id: String(i), item: "spice " + i }))
+    pantryItemsState.data = items
+    excludedKeywordsState.data = items.map((i) => i.item)
+    const { rerender } = render(<PantryList />)
+    const fields = screen.getAllByRole("searchbox")
+    expect(fields).toHaveLength(2)
+    fields.forEach((input) => fireEvent.change(input, { target: { value: "10" } }))
+    pantryItemsState.data = items.slice(0, 10)
+    excludedKeywordsState.data = excludedKeywordsState.data.slice(0, 10)
+    rerender(<PantryList />)
+    expect(screen.getAllByRole("searchbox")).toHaveLength(2)
+    fields.forEach((input) => fireEvent.change(input, { target: { value: "" } }))
+    expect(screen.getAllByText("spice 1")).toHaveLength(2)
+  })
+
+  it("collapses and expands all categories without changing pantry contents", () => {
+    pantryItemsState.data = [{ id: "1", item: "garlic" }, { id: "2", item: "milk" }]
+    render(<PantryList />)
+    fireEvent.click(screen.getByRole("button", { name: "Collapse all" }))
+    expect(screen.getByText("garlic")).not.toBeVisible()
+    expect(screen.getByText("milk")).not.toBeVisible()
+    fireEvent.click(screen.getByRole("button", { name: "Expand all" }))
+    expect(screen.getByText("garlic")).toBeVisible()
+    expect(screen.getByText("milk")).toBeVisible()
+    expect(removePantryMutate).not.toHaveBeenCalled()
+  })
+
   it("preserves text edited while an exclusion save is pending", async () => {
     let settle!: (result: { outcomes: []; unresolvedInput: string }) => void
     addKeywordsMutateAsync.mockReturnValueOnce(new Promise((resolve) => { settle = resolve }))

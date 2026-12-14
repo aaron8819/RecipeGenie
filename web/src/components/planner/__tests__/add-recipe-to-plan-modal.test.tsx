@@ -81,6 +81,38 @@ describe("AddRecipeToPlanModal", () => {
     expect(screen.getByText('Choose a recipe for Friday, Jan 1, 2027.')).toBeVisible()
   })
 
+  it("schedules from the week picker and shows assigned meals across New Year", async () => {
+    addToPlanMutateAsync.mockResolvedValueOnce(undefined)
+    render(<AddRecipeToPlanModal open onOpenChange={vi.fn()}
+      weekDate="2026-12-27" weekStartDay={0} />)
+    const schedule = screen.getByRole("combobox", { name: "Schedule meal" })
+    expect(schedule).toHaveValue("-1")
+    expect(screen.getByRole("option", { name: "Fri, Jan 1 · 1 meal" })).toBeVisible()
+    expect(screen.getByRole("option", { name: "Sun, Dec 27 · Open" })).toBeVisible()
+    fireEvent.click(screen.getByRole("button", { name: /^Second Recipe/ }))
+    fireEvent.change(schedule, { target: { value: "5" } })
+    expect(screen.getByText("Choose a recipe for Friday, Jan 1, 2027.")).toBeVisible()
+    fireEvent.click(screen.getByRole("button", { name: "Add to Plan" }))
+    await waitFor(() => expect(addToPlanMutateAsync).toHaveBeenCalledExactlyOnceWith({
+      weekDate: "2026-12-27", recipeId: "recipe-2", dayOfWeek: 5,
+    }))
+  })
+
+  it("allows choosing a day later and clears a selection when the search changes", async () => {
+    addToPlanMutateAsync.mockResolvedValueOnce(undefined)
+    render(<AddRecipeToPlanModal open onOpenChange={vi.fn()}
+      weekDate="2026-03-09" targetDayIndex={2} weekStartDay={1} />)
+    fireEvent.click(screen.getByRole("button", { name: /^Second Recipe/ }))
+    fireEvent.change(screen.getByLabelText("Search recipes to add"), { target: { value: "Second" } })
+    expect(screen.getByRole("button", { name: "Add to Plan" })).toBeDisabled()
+    fireEvent.click(screen.getByRole("button", { name: /^Second Recipe/ }))
+    fireEvent.change(screen.getByLabelText("Schedule meal"), { target: { value: "-1" } })
+    fireEvent.click(screen.getByRole("button", { name: "Add to Plan" }))
+    await waitFor(() => expect(addToPlanMutateAsync).toHaveBeenCalledExactlyOnceWith({
+      weekDate: "2026-03-09", recipeId: "recipe-2", dayOfWeek: undefined,
+    }))
+  })
+
   it("keeps the selected recipe and error context visible when adding fails", async () => {
     addToPlanMutateAsync.mockRejectedValueOnce(new Error("Recipe is already in this week's meal plan"))
     const onOpenChange = vi.fn()

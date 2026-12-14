@@ -9,6 +9,7 @@ import {
   useState,
 } from "react"
 import "./recipe-detail.css"
+import { RecipeCookingGuide } from "./recipe-cooking-guide"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
 import {
@@ -123,7 +124,7 @@ interface RecipeDetailContentProps {
   onDelete: () => void
   onEdit: () => void
   onFavorite: () => void
-  onMarkMade: () => void
+  onMarkMade: () => Promise<boolean>
   onAddToPlan: () => void
   onAddToShopping: (selectedYield: number) => void
   onShare: () => void
@@ -136,6 +137,7 @@ interface RecipeDetailContentProps {
 const RECIPE_RETURN_LABELS: Record<RecipeDetailSource, string> = {
   planner: "Back to planner",
   recipes: "Back to recipes",
+  journal: "Back to journal",
   shopping: "Back to shopping",
   dashboard: "Back to dashboard",
 }
@@ -245,6 +247,7 @@ export function RecipeDetailContent({
     }
   }
   const [scaleError, setScaleError] = useState<string | null>(null)
+  const [currentStep, setCurrentStep] = useState<number | null>(null)
   const [activeSection, setActiveSection] = useState("ingredients")
   const articleRef = useRef<HTMLElement>(null)
   const sectionNavRef = useRef<HTMLElement>(null)
@@ -377,6 +380,63 @@ export function RecipeDetailContent({
     { label: "Total", value: formatRecipeTime(recipe.total_time_minutes) },
   ].filter((chip) => !!chip.value)
 
+  const [checked, setChecked] = useState<Set<string>>(new Set())
+  const ingredientList = ingredientGroups.length ? (
+    ingredientGroups.map((group, groupIndex) => (
+      <section
+        key={groupIndex}
+        className="detail-ingredient-group"
+        data-ingredient-group={group.label || ""}
+      >
+        {group.label ? <h3>{group.label}</h3> : null}
+        <ul>
+          {group.ingredients.map((ingredient, index) => {
+            const itemKey = groupIndex + ":" + index
+            const formattedQuantity = formatRecipeQuantity(
+              ingredient,
+              scalingBasis,
+              servings
+            )
+            return (
+              <li key={index}>
+                <label>
+                  <input type="checkbox" className="recipe-detail-print-hidden" checked={checked.has(itemKey)}
+                    onChange={() => setChecked(previous => {
+                      const next = new Set(previous)
+                      if (next.has(itemKey)) next.delete(itemKey)
+                      else next.add(itemKey)
+                      return next
+                    })} />
+                  <span className="detail-amount">
+                    {readableRecipeQuantity(formattedQuantity.text)}
+                    {formattedQuantity.hardToMeasure ? (
+                      <small>hard to measure</small>
+                    ) : null}
+                  </span>
+                  <span className="detail-ingredient-name">
+                    {ingredient.item}
+                    {ingredient.modifier ? (
+                      <span className="detail-preparation">
+                        , {ingredient.modifier}
+                      </span>
+                    ) : null}
+                    {ingredient.alternatives?.length ? (
+                      <span className="detail-alternatives">
+                        or {ingredient.alternatives.join(" or ")}
+                      </span>
+                    ) : null}
+                  </span>
+                </label>
+              </li>
+            )
+          })}
+        </ul>
+      </section>
+    ))
+  ) : (
+    <p>No ingredients available.</p>
+  )
+
   let instructionNumber = 0
 
   return (
@@ -427,6 +487,17 @@ export function RecipeDetailContent({
                 : ""}
             </p>
             <h1 tabIndex={-1}>{recipe.name}</h1>
+            <RecipeCookingGuide
+              title={recipe.name}
+              progressKey={["rg-cook", recipe.user_id, recipe.id, recipe.updated_at].join(":")}
+              yieldLabel={selectedYieldLabel}
+              servings={servings}
+              onRestoreYield={selectYield}
+              steps={instructionGroups.flatMap(group => group.steps.map(text => ({ label: group.label, text })))}
+              ingredients={ingredientList}
+              pending={isMarkingMade}
+              onFinish={onMarkMade}
+            />
           </div>
           {recipeImageUrl && failedImageUrl !== recipeImageUrl ? (
             <a
@@ -714,51 +785,7 @@ export function RecipeDetailContent({
               Scaled to {selectedYieldLabel} · original {authoredYield}
             </p>
           ) : null}
-          {ingredientGroups.length ? (
-            ingredientGroups.map((group, groupIndex) => (
-              <section
-                key={groupIndex}
-                className="detail-ingredient-group"
-                data-ingredient-group={group.label || ""}
-              >
-                {group.label ? <h3>{group.label}</h3> : null}
-                <ul>
-                  {group.ingredients.map((ingredient, index) => {
-                    const formattedQuantity = formatRecipeQuantity(
-                      ingredient,
-                      scalingBasis,
-                      servings
-                    )
-                    return (
-                      <li key={index}>
-                        <span className="detail-amount">
-                          {readableRecipeQuantity(formattedQuantity.text)}
-                          {formattedQuantity.hardToMeasure ? (
-                            <small>hard to measure</small>
-                          ) : null}
-                        </span>
-                        <span className="detail-ingredient-name">
-                          {ingredient.item}
-                          {ingredient.modifier ? (
-                            <span className="detail-preparation">
-                              , {ingredient.modifier}
-                            </span>
-                          ) : null}
-                          {ingredient.alternatives?.length ? (
-                            <span className="detail-alternatives">
-                              or {ingredient.alternatives.join(" or ")}
-                            </span>
-                          ) : null}
-                        </span>
-                      </li>
-                    )
-                  })}
-                </ul>
-              </section>
-            ))
-          ) : (
-            <p>No ingredients available.</p>
-          )}
+          {ingredientList}
         </section>
         <section
           id="instructions"
@@ -766,6 +793,11 @@ export function RecipeDetailContent({
           aria-labelledby="instructions-heading"
         >
           <h2 id="instructions-heading">Instructions</h2>
+          {instructionGroups.length > 0 && (
+            <p className="detail-step-hint recipe-detail-print-hidden">
+              Tap a step to keep your place. Tap again to clear.
+            </p>
+          )}
           {instructionGroups.length ? (
             instructionGroups.map((group, groupIndex) => {
               const start = instructionNumber + 1
@@ -774,14 +806,24 @@ export function RecipeDetailContent({
                 <section key={groupIndex} className="detail-instruction-group">
                   {group.label ? <h3>{group.label}</h3> : null}
                   <ol start={start}>
-                    {group.steps.map((step, stepIndex) => (
-                      <li key={stepIndex} value={start + stepIndex}>
-                        <span className="detail-step-number" aria-hidden="true">
-                          {start + stepIndex}
-                        </span>
-                        <p>{step}</p>
-                      </li>
-                    ))}
+                    {group.steps.map((step, stepIndex) => {
+                      const number = start + stepIndex
+                      const selected = currentStep === number
+                      return (
+                        <li key={number} value={number}>
+                          <button
+                            type="button"
+                            className="detail-step"
+                            aria-label={`Step ${number} ${step}`}
+                            aria-pressed={selected}
+                            onClick={() => setCurrentStep(selected ? null : number)}
+                          >
+                            <span className="detail-step-number">{number}</span>
+                            <span className="detail-step-text">{step}</span>
+                          </button>
+                        </li>
+                      )
+                    })}
                   </ol>
                 </section>
               )
@@ -839,21 +881,7 @@ export function RecipeDetailContent({
             <p className="detail-empty">No tags saved.</p>
           )}
         </section>
-        <section
-          className="detail-placeholder"
-          aria-labelledby="nutrition-heading"
-        >
-          <h2 id="nutrition-heading">Nutrition</h2>
-          <p>Unavailable — nutrition support is planned.</p>
-        </section>
       </div>
-      <section
-        className="detail-placeholder detail-related"
-        aria-labelledby="related-heading"
-      >
-        <h2 id="related-heading">Related recipes</h2>
-        <p>Coming later.</p>
-      </section>
       <div className="detail-delete recipe-detail-print-hidden">
         <Button
           type="button"
@@ -945,19 +973,23 @@ export function RecipeDetailPage({
 
   const handleMarkMade = async () => {
     const recipe = recipeQuery.data
-    if (!recipe) return
+    if (!recipe || markAsMade.isPending) return false
 
     try {
-      await markAsMade.mutateAsync(recipe.id)
+      const entry = await markAsMade.mutateAsync(recipe.id)
       showToast({
         message: `"${recipe.name}" marked as made`,
-        onUndo: () => unmarkAsMade.mutate(recipe.id),
+        onUndo: () => unmarkAsMade.mutate(entry, {
+          onError: error => showToast({ message: getErrorMessage(error, "Could not undo this meal") }),
+        }),
         onExpire: () => undefined,
       })
+      return true
     } catch (error) {
       showToast({
         message: getErrorMessage(error, "Failed to mark recipe as made"),
       })
+      return false
     }
   }
 
@@ -1056,7 +1088,7 @@ export function RecipeDetailPage({
               setIsEditOpen(true)
             }}
             onFavorite={() => void handleFavorite()}
-            onMarkMade={() => void handleMarkMade()}
+            onMarkMade={handleMarkMade}
             onAddToPlan={() => {
               rememberDialogFocus()
               setIsAddToPlanOpen(true)

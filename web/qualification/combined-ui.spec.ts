@@ -157,7 +157,7 @@ async function login(page: Page, value: Owner): Promise<void> {
   await page.getByLabel('Email', { exact: true }).fill(value.email);
   await page.getByLabel('Password', { exact: true }).fill(value.password);
   await page.getByRole('button', { name: 'Sign In', exact: true }).click();
-  await expect(page.getByRole('link', { name: 'Go to Planner', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Go to Today', exact: true })).toBeVisible();
 }
 
 for (const viewport of [
@@ -576,6 +576,17 @@ for (const viewport of [
         await fullWeek.focus();
         stage = 'planner: open full-week selector with keyboard';
         await page.keyboard.press('Enter');
+        await expect(shoppingDialog().getByRole('button', { name: 'By aisle', exact: true }))
+          .toHaveAttribute('aria-pressed', 'true');
+        // The two new meals share purchases with the saved main recipe.
+        // Explicitly include those purchases before inspecting the per-recipe quantities.
+        const listed = shoppingDialog().getByRole('button', { name: 'Check all in On list', exact: true });
+        await expect(listed).toBeVisible();
+        await listed.click();
+        await shoppingDialog().getByRole('button', { name: 'By recipe', exact: true }).click();
+        const savedMeal = shoppingDialog().getByRole('checkbox', { name: main.name, exact: true });
+        await expect(savedMeal).not.toBeChecked();
+        await savedMeal.check();
         stage = 'planner: full-week main saved yield';
         await expect(yieldControl()).toHaveValue('5');
         stage = 'planner: full-week cooked yield';

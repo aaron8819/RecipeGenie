@@ -643,47 +643,17 @@ describe("RecipeDialog image orchestration", () => {
       id: "authored-amount",
       fixtureIngredients: [ingredient],
     });
-    const first = renderEditDialog(recipe);
-
+    const close = vi.fn();
+    const first = renderEditDialog(recipe, close);
     expect(screen.getByLabelText("Amount 1")).toHaveValue("0.50");
+    fireEvent.change(screen.getByLabelText("Recipe Name"), { target: { value: "Renamed" } });
     fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
-
-    await waitFor(() => {
-      expect(updateRecipeMutateAsync).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          updates: expect.objectContaining({
-            ingredient_sections: [
-              {
-                label: null,
-                ingredients: [
-                  expect.objectContaining({
-                    amount: 0.5,
-                    quantityV1: expect.objectContaining({
-                      authored: "0.50",
-                      lexeme: "0.50",
-                      value: { numerator: "1", denominator: "2" },
-                    }),
-                  }),
-                ],
-              },
-            ],
-          }),
-        }),
-      );
-    });
-
-    const persisted = (
-      updateRecipeMutateAsync.mock.calls.at(-1)?.[0] as {
-        updates: { ingredient_sections?: Recipe["ingredientSections"] };
-      }
-    ).updates;
+    await waitFor(() => expect(close).toHaveBeenCalledWith(false));
+    expect(updateRecipeMutateAsync).toHaveBeenCalledWith(expect.objectContaining({
+      updates: { name: "Renamed" },
+    }));
     first.unmount();
-    renderEditDialog(
-      recipeFixture({
-        id: "authored-amount",
-        ingredientSections: persisted.ingredient_sections,
-      }),
-    );
+    renderEditDialog({ ...recipe, name: "Renamed" });
 
     const reopenedAmount = screen.getByLabelText("Amount 1");
     expect(reopenedAmount).toHaveValue("0.50");
@@ -804,7 +774,22 @@ describe("RecipeDialog image orchestration", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
-  it("deletes a removed image through the storage hook before updating an edited recipe", async () => {
+  it("keeps the draft and photo if another tab saved first", async () => {
+    const close = vi.fn();
+    const recipe = recipeFixture({ image_url: "https://cdn.example.com/existing.jpg" });
+    updateRecipeMutateAsync.mockRejectedValueOnce(new Error("RECIPE_EDIT_CONFLICT"));
+    renderEditDialog(recipe, close);
+    fireEvent.change(screen.getByLabelText("Recipe Name"), { target: { value: "New name" } });
+    fireEvent.click(screen.getByRole("button", { name: "Remove image" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+    expect(await screen.findByText(/changed or was removed elsewhere/)).toBeVisible();
+    expect(screen.getByLabelText("Recipe Name")).toHaveValue("New name");
+    expect(updateRecipeMutateAsync).toHaveBeenCalledWith(expect.objectContaining({ expectedUpdatedAt: recipe.updated_at }));
+    expect(deleteImageMock).not.toHaveBeenCalled();
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it("deletes a removed image through the storage hook after updating an edited recipe", async () => {
     const onOpenChange = vi.fn();
     const recipe = recipeFixture({
       id: "edit-recipe",
@@ -823,22 +808,14 @@ describe("RecipeDialog image orchestration", () => {
       );
     });
 
-    expect(deleteImageMock.mock.invocationCallOrder[0]).toBeLessThan(
+    expect(deleteImageMock.mock.invocationCallOrder[0]).toBeGreaterThan(
       updateRecipeMutateAsync.mock.invocationCallOrder[0],
     );
 
     expect(updateRecipeMutateAsync).toHaveBeenCalledWith(
       expect.objectContaining({
         id: "edit-recipe",
-        updates: expect.objectContaining({
-          name: "Edit Soup",
-          category: "Dinner",
-          servings: 4,
-          instruction_sections: expect.arrayContaining([
-            expect.objectContaining({ steps: ["Cook"] }),
-          ]),
-          image_url: null,
-        }),
+        updates: { image_url: null },
       }),
     );
     expect(onOpenChange).toHaveBeenCalledWith(false);
@@ -862,15 +839,7 @@ describe("RecipeDialog image orchestration", () => {
       expect(updateRecipeMutateAsync).toHaveBeenCalledWith(
         expect.objectContaining({
           id: "edit-recipe",
-          updates: expect.objectContaining({
-            name: "Edit Soup",
-            category: "Dinner",
-            servings: 4,
-            instruction_sections: expect.arrayContaining([
-              expect.objectContaining({ steps: ["Cook"] }),
-            ]),
-            image_url: null,
-          }),
+          updates: { image_url: null },
         }),
       );
     });
@@ -1015,6 +984,38 @@ describe("recipe creation review", () => {
       screen.getByRole("heading", { name: "Corrected rice" }),
     ).toBeInTheDocument();
   });
+  it("imports a pasted link only on request and allows retry after a visible failure", async () => {
+    const url = "https://example.com/rice";
+    importUrlMock.mockRejectedValueOnce(new Error("Could not fetch this recipe")).mockResolvedValueOnce({
+      name: "Rice",
+      ingredientSections: [{ label: null, ingredients: [parseIngredientLine("1/3 cup rice")] }],
+      instructionSections: [{ label: null, steps: ["Cook."] }],
+      warnings: [],
+    });
+    render(<RecipeDialog open onOpenChange={vi.fn()} categories={["Dinner"]} />);
+    fireEvent.change(screen.getByLabelText("Recipe text"), { target: { value: url } });
+    expect(importUrlMock).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Import from link" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not fetch this recipe");
+    expect(screen.getByLabelText("Import from URL")).toHaveValue(url);
+    fireEvent.click(screen.getByRole("button", { name: "Import" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Review recipe" })).toBeEnabled());
+    expect(importUrlMock).toHaveBeenCalledTimes(2);
+    expect(createRecipeMutateAsync).not.toHaveBeenCalled();
+  });
+
+  it("preserves a different URL draft when pasting text", () => {
+    render(<RecipeDialog open onOpenChange={vi.fn()} categories={["Dinner"]} />);
+    fireEvent.click(screen.getByRole("tab", { name: "From URL" }));
+    fireEvent.change(screen.getByLabelText("Import from URL"), { target: { value: "https://example.com/a" } });
+    fireEvent.click(screen.getByRole("tab", { name: "Paste text" }));
+    fireEvent.change(screen.getByLabelText("Recipe text"), { target: { value: "https://example.com/b" } });
+    expect(screen.queryByRole("button", { name: "Import from link" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "From URL" }));
+    expect(screen.getByLabelText("Import from URL")).toHaveValue("https://example.com/a");
+    expect(importUrlMock).not.toHaveBeenCalled();
+  });
+
   it("does not review a URL result from an empty paste screen", async () => {
     importUrlMock.mockResolvedValue({
       name: "URL Rice",

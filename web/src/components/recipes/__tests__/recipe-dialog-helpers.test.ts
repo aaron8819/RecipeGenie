@@ -6,6 +6,7 @@ import {
   buildNewRecipeDialogFormValues,
   buildRecipeSubmissionData,
   clampRecipeServings,
+  insertPastedIngredients,
   isEditingRecipeDialogDirty,
   isNewRecipeDialogDirty,
   normalizeRecipeIngredient,
@@ -36,6 +37,42 @@ import {
   MARKDOWN_TACO_SALAD_RECIPE_TEXT,
   STRUCTURED_LAMB_RECIPE_TEXT,
 } from "@/lib/__tests__/recipe-parser.fixtures"
+
+describe("multiline ingredient paste", () => {
+  const beans = {
+    item: "beans", amount: "1", unit: "can", shoppingCategory: "pantry",
+    originalText: "1 (14 oz) can beans", alternatives: ["chickpeas"],
+  }
+  it("inserts after an occupied row without overwriting rows or mixing old metadata", () => {
+    const last = { item: "salt", amount: null, unit: "" }
+    const section = { label: "Dressing", ingredients: [beans, last] }
+    const next = insertPastedIngredients(section, 0, "Ingredients:\r\n- [ ] 1/3 cup flour\r☐ 2 (14 oz) cans tomatoes")
+    expect(next?.label).toBe("Dressing")
+    expect(next?.ingredients).toHaveLength(4)
+    expect(next?.ingredients[0]).toBe(beans)
+    expect(next?.ingredients[3]).toBe(last)
+    expect(next?.ingredients[1]).toMatchObject({
+      item: "flour", quantityV1: { kind: "exact", value: { numerator: "1", denominator: "3" } },
+    })
+    expect(next?.ingredients[1].shoppingCategory).toBeUndefined()
+    expect(next?.ingredients[1].alternatives).toBeUndefined()
+    expect(next?.ingredients[2].packageV1?.size.lexeme).toBe("14")
+    expect(section.ingredients).toEqual([beans, last])
+  })
+
+  it("fills an empty target and retains each following ingredient", () => {
+    const section = { label: null, ingredients: [{ item: "", amount: null, unit: "" }, beans] }
+    const next = insertPastedIngredients(section, 0, "2 limes\npinch of salt")
+    expect(next?.ingredients).toHaveLength(3)
+    expect(next?.ingredients[2]).toBe(beans)
+  })
+
+  it("does not partially apply a list containing a rejected line", () => {
+    const section = { label: null, ingredients: [beans] }
+    expect(insertPastedIngredients(section, 0, "1 tsp salt\n" + "a".repeat(10000))).toBeNull()
+    expect(section.ingredients).toEqual([beans])
+  })
+})
 
 const ingredientSection = (
   ingredients: Recipe["ingredientSections"][number]["ingredients"],

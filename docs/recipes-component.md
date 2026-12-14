@@ -107,7 +107,7 @@ This is a domain reference. Canonical project-wide boundaries live in [`./ARCHIT
 
 ### Recipe browsing UX
 
-- Recipe search currently matches recipe `name` and `category`.
+- Recipe search matches all words across name, category, tags, ingredients and alternatives, ignoring accents and case. Search runs on the owner-scoped cached collection. Paging uses name and UUID for deterministic ordering.
 - The collection uses compact search, filter and sort controls, with category,
   OR tags and favorites in the Filters popover. Shared recipes, Export and
   Settings remain available in the named Collection actions menu on all widths.

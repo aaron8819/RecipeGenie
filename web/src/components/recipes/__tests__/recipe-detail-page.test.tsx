@@ -281,7 +281,28 @@ describe("RecipeDetailContent", () => {
       "href",
       "#notes"
     )
-    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument()
+    const beans = screen.getByRole("checkbox", { name: /Beans/ })
+    expect(beans).not.toBeChecked()
+    fireEvent.click(beans)
+    expect(beans).toBeChecked()
+  })
+
+  it("uses the same checklist in cooking mode and records only the explicit finish", async () => {
+    const { onMarkMade } = renderDetail()
+    onMarkMade.mockResolvedValue(true)
+    fireEvent.click(screen.getByRole("checkbox", { name: /Beans/ }))
+    fireEvent.click(screen.getByRole("button", { name: "Start cooking" }))
+    const guide = within(await screen.findByRole("dialog"))
+    fireEvent.click(guide.getByText(/Ingredients ·/))
+    expect(guide.getByRole("checkbox", { name: /Beans/ })).toBeChecked()
+    fireEvent.click(guide.getByRole("button", { name: "Start timer" }))
+    expect(guide.getByRole("button", { name: "Cancel timer" })).toBeInTheDocument()
+    fireEvent.click(guide.getByRole("button", { name: "Next step" }))
+    expect(guide.getByText("Add the dressing")).toBeInTheDocument()
+    expect(onMarkMade).not.toHaveBeenCalled()
+    fireEvent.click(guide.getByRole("button", { name: "Mark made" }))
+    expect(onMarkMade).toHaveBeenCalledOnce()
+    expect(await screen.findByRole("button", { name: "Start cooking" })).toBeInTheDocument()
   })
 
   it("updates section anchors without adding a browser history entry", () => {
@@ -359,6 +380,23 @@ describe("RecipeDetailContent", () => {
     expect(groups).toHaveLength(2)
     expect(groups[0]).toHaveTextContent("Yogurt, strainedor sour cream")
     expect(groups[1]).toHaveTextContent("As neededSalt")
+  })
+
+  it("keeps one current step across groups and yield changes without marking made", () => {
+    const { onMarkMade } = renderDetail()
+    const first = screen.getByRole("button", { name: /Step 1 Build the salad/ })
+    const second = screen.getByRole("button", { name: /Step 2 Add the dressing/ })
+    expect(first).toHaveAttribute("aria-pressed", "false")
+    fireEvent.click(first)
+    expect(first).toHaveAttribute("aria-pressed", "true")
+    changeYield("Increase")
+    expect(first).toHaveAttribute("aria-pressed", "true")
+    fireEvent.click(second)
+    expect(first).toHaveAttribute("aria-pressed", "false")
+    expect(second).toHaveAttribute("aria-pressed", "true")
+    fireEvent.click(second)
+    expect(second).toHaveAttribute("aria-pressed", "false")
+    expect(onMarkMade).not.toHaveBeenCalled()
   })
 
   it("renders groups, metadata, instructions, and notes in stored order", () => {
@@ -512,6 +550,7 @@ describe("RecipeDetailContent", () => {
     expect(screen.queryByRole("img")).not.toBeInTheDocument()
     expect(screen.getByText("No ingredients available.")).toBeInTheDocument()
     expect(screen.getByText("No instructions available.")).toBeInTheDocument()
+    expect(screen.queryByText(/Tap a step/)).not.toBeInTheDocument()
     expect(screen.queryByRole("link", { name: "Notes" })).not.toBeInTheDocument()
   })
   it("shows saved tags and notes without inventing nutrition or related recipes", () => {
@@ -525,12 +564,8 @@ describe("RecipeDetailContent", () => {
     expect(within(tags).getByText("Family favorite")).toBeInTheDocument()
     expect(within(tags).getByText("Freezer")).toBeInTheDocument()
     expect(document.getElementById("notes")).toHaveTextContent("Saved note.")
-    expect(screen.getByRole("region", { name: "Nutrition" })).toHaveTextContent(
-      "Unavailable"
-    )
-    expect(
-      screen.getByRole("region", { name: "Related recipes" })
-    ).toHaveTextContent("Coming later")
+    expect(screen.queryByRole("region", { name: "Nutrition" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("region", { name: "Related recipes" })).not.toBeInTheDocument()
     expect(screen.queryByText("Tip", { exact: true })).not.toBeInTheDocument()
     expect(
       screen.getAllByRole("button", { name: "Add to Shopping List" })

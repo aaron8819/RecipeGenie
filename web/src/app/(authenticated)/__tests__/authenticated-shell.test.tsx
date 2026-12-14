@@ -154,7 +154,7 @@ describe("AuthenticatedShell", () => {
     expect(signOut).toHaveBeenCalledOnce()
   })
 
-  it.each(["/dashboard", "/recipes", "/planner", "/pantry", "/shopping"])(
+  it.each(["/dashboard", "/recipes", "/planner", "/pantry", "/shopping", "/journal"])(
     "keeps %s inside the established application shell",
     (route) => {
       window.history.replaceState({}, "", route)
@@ -168,7 +168,7 @@ describe("AuthenticatedShell", () => {
 
       expect(screen.getAllByText("Desktop shell navigation")).toHaveLength(1)
       expect(screen.getAllByText("Shell navigation")).toHaveLength(1)
-      expect(screen.getByRole("main")).toHaveClass("lg:pl-64")
+      expect(screen.getByRole("main")).toHaveClass("max-w-[1380px]")
       expect(screen.getByRole("main")).toContainElement(screen.getByText("Route content"))
     }
   )

@@ -1,4 +1,4 @@
-export type RecipeDetailSource = "recipes" | "planner" | "shopping" | "dashboard"
+export type RecipeDetailSource = "recipes" | "planner" | "shopping" | "dashboard" | "journal"
 
 interface RecipeDetailRouter {
   back: () => void
@@ -12,6 +12,7 @@ export function normalizeRecipeDetailSource(
   return source === "recipes" ||
     source === "planner" ||
     source === "shopping" ||
+    source === "journal" ||
     source === "dashboard"
     ? source
     : null

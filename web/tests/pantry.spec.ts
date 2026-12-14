@@ -7,13 +7,13 @@ function uniqueSeed() {
 }
 
 async function addPantryEntry(page: import('@playwright/test').Page, value: string) {
-  const input = page.getByPlaceholder(/add pantry item \(comma-separated\)/i)
+  const input = page.getByRole('textbox', { name: 'Add pantry item', exact: true })
   await input.fill(value)
   await page.keyboard.press('Enter')
 }
 
 async function addExcludedKeyword(page: import('@playwright/test').Page, value: string) {
-  const input = page.getByPlaceholder(/add excluded keyword \(comma-separated\)/i)
+  const input = page.getByRole('textbox', { name: 'Add excluded keyword', exact: true })
   await input.fill(value)
   await page.keyboard.press('Enter')
 }

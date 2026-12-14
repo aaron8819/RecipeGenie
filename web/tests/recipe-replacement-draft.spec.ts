@@ -87,7 +87,7 @@ test('previews the complete replacement draft and saves the same local recipe', 
       (await detail.locator('[data-ingredient-group] li').allInnerTexts()).map(compact),
     ).toEqual(ingredients.map(compact))
     expect(
-      (await detail.locator('.detail-instruction-group li p').allTextContents()).map(compact),
+      (await detail.locator('.detail-instruction-group li .detail-step-text').allTextContents()).map(compact),
     ).toEqual(steps.map(compact))
     await detail.locator('.detail-notes > summary').click()
     expect((await detail.locator('.detail-notes li').allTextContents()).map(compact)).toEqual(

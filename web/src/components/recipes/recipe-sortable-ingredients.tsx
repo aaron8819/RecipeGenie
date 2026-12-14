@@ -267,14 +267,14 @@ function SortableIngredientRow({
     editModeLayout ? "w-full min-w-0 text-sm py-2.5 px-2 rounded-xl border-stone-200 dark:border-zinc-700 bg-muted/50 dark:bg-zinc-900/50" : documentInput ? "w-full min-w-0 truncate rounded-lg border-stone-200 bg-background px-2 py-2 text-xs dark:border-zinc-800" : compactInput ? "w-24 text-sm py-2 px-3 rounded-lg bg-background border-stone-200 dark:border-zinc-800" : addRecipeInput ? "w-full min-w-0 text-sm py-1 px-2 rounded-lg bg-stone-50 dark:bg-zinc-800/50 border-none" : "w-24 border-input",
     issues.includes('amount-without-unit') && "border-amber-400 dark:border-amber-500"
   )
-  const unitInput = showCustomUnit ? (
+  const unitInput = showCustomUnit || (ingredient.unit && !COMMON_UNITS.includes(ingredient.unit)) ? (
     <Input
       aria-label={`Unit for ingredient ${index + 1}`}
       className={unitInputClass}
       placeholder="Unit"
       value={ingredient.unit}
       onChange={(e) => onIngredientChange(index, "unit", e.target.value)}
-      autoFocus
+      autoFocus={showCustomUnit}
     />
   ) : (
     <select
@@ -311,7 +311,7 @@ function SortableIngredientRow({
       onBlur={(e) => maybeParseSingleLineIngredient(e.target.value)}
       onPaste={(e) => {
         const pastedText = e.clipboardData.getData("text")
-        if (!pastedText.includes("\n")) return
+        if (!/[\r\n]/.test(pastedText)) return
         e.preventDefault()
         onBulkPasteIngredients(index, pastedText)
       }}

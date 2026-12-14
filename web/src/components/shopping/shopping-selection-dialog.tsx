@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { ChevronDown, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -28,7 +28,8 @@ import {
   RECIPE_QUANTITY_LIMITS,
 } from '@/lib/recipe-quantity';
 import { flattenRecipeIngredients } from '@/lib/recipe-structure';
-import type { ShoppingDocumentV3 } from '@/lib/shopping-document';
+import { PlanAisles } from './plan-aisles';
+import { createShoppingRecipeEntry, projectShoppingDocument, type ShoppingDocumentV3 } from '@/lib/shopping-document';
 import type { Recipe } from '@/types/database';
 import { getErrorMessage } from '@/lib/utils';
 
@@ -76,16 +77,16 @@ function OpenShoppingSelectionDialog(props: ShoppingSelectionDialogProps) {
   return (
     <Dialog open onOpenChange={props.onOpenChange}>
       <DialogContent
-        className="max-w-xl bg-shell p-6 sm:p-8"
+        className="w-full max-w-xl max-h-[100dvh] grid-cols-1 rounded-none bg-shell p-4 sm:max-h-[92dvh] sm:rounded-3xl sm:p-8"
         onCloseAutoFocus={props.onCloseAutoFocus}
       >
         <DialogHeader className="pr-10">
           <DialogTitle className="font-display text-3xl font-semibold">
-            {props.weekLabel ? 'Add week to shopping' : 'Add to shopping'}
+            {props.weekLabel ? 'Shop your plan' : 'Add to shopping'}
           </DialogTitle>
           <DialogDescription className="text-foreground/80">
-            Choose recipes, ingredients, and servings.
-            {props.weekLabel && ` ${props.weekLabel}; cooked meals are included.`}
+            {props.weekLabel ? 'Check what you need.' : 'Choose ingredients and servings.'}
+            {props.weekLabel && ` ${props.weekLabel}. Cooked meals are included.`}
           </DialogDescription>
         </DialogHeader>
         {review ? (
@@ -122,6 +123,7 @@ function OpenShoppingSelectionDialog(props: ShoppingSelectionDialogProps) {
 
 function SelectionForm({
   recipes,
+  weekLabel,
   document,
   pantryItems,
   defaultScale = 1,
@@ -132,12 +134,27 @@ function SelectionForm({
   pantryItems: PantryItem[];
 }) {
   // Freeze loaded evidence for this live review; refetches cannot reset user choices.
-  const [reasons] = useState(() =>
-    Object.fromEntries(
-      recipes.map((recipe) => [recipe.id, shoppingSelectionReasons(recipe, document, pantryItems)]),
-    ),
-  );
-  const [drafts, setDrafts] = useState(() =>
+  const [byAisle, setByAisle] = useState(Boolean(weekLabel));
+  const [reasons] = useState(() => {
+    const existing = new Map<string, string>();
+    if (weekLabel) {
+      for (const row of projectShoppingDocument(document, pantryItems).items) {
+        for (const key of row.purchaseKeys) existing.set(key, row.checked ? 'In cart' : 'On list');
+      }
+    }
+    return Object.fromEntries(recipes.map(recipe => {
+      const labels = shoppingSelectionReasons(recipe, document, pantryItems);
+      if (existing.size && !document.recipeEntries[recipe.id]) {
+        const entry = createShoppingRecipeEntry(recipe, recipe.servings, { numerator: '1', denominator: '1' });
+        entry.ingredients.forEach((item, index) => {
+          const status = existing.get(item.purchaseKey);
+          if (status) labels[index].push(status);
+        });
+      }
+      return [recipe.id, labels] as const;
+    }));
+  });
+  const [initialDrafts] = useState(() =>
     Object.fromEntries(
       recipes.map((recipe) => [
         recipe.id,
@@ -148,15 +165,21 @@ function SelectionForm({
             defaultScale,
             reasons[recipe.id],
           ),
-          enabled: true,
+          enabled: !weekLabel || !document.recipeEntries[recipe.id],
         },
       ]),
     ),
   );
+  const [drafts, setDrafts] = useState(initialDrafts);
+  const [collapsed, setCollapsed] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const submitLock = useRef(false);
-  const chosen = recipes.filter((recipe) => drafts[recipe.id]?.enabled);
+  const enabled = recipes.filter((recipe) => drafts[recipe.id]?.enabled);
+  // Never replace a saved contribution with an empty selection.
+  const chosen = enabled.filter(recipe => !weekLabel || drafts[recipe.id].selection.ingredientOrdinals.length);
+  const savedRecipes = recipes.filter(recipe => document.recipeEntries[recipe.id]);
+  const savedCount = chosen.filter((recipe) => document.recipeEntries[recipe.id]).length;
   const selectedCount = chosen.reduce(
     (count, recipe) => count + drafts[recipe.id].selection.ingredientOrdinals.length,
     0,
@@ -188,13 +211,79 @@ function SelectionForm({
 
   return (
     <>
+      {weekLabel && (
+        <div className="grid grid-cols-2 rounded-full bg-primary/10 p-1">
+          {['By aisle', 'By recipe'].map((label, index) => (
+            <button key={label} type="button" aria-pressed={byAisle === (index === 0)}
+              className="min-h-11 rounded-full text-sm font-semibold aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+              onClick={() => setByAisle(index === 0)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      {byAisle ? (
+        <>
+          {savedRecipes.length > 0 && (
+            <p className="text-sm text-foreground/80">
+              {savedRecipes.length} already in Shopping. Use By recipe to update saved meals or change servings.
+            </p>
+          )}
+          <PlanAisles recipes={recipes} drafts={drafts} reasons={reasons} document={document}
+            disabled={submitting}
+            onChange={(parts, checked) => {
+              setDrafts(current => {
+                const next = { ...current };
+                for (const {recipeId, ordinal} of parts) {
+                  const draft = next[recipeId];
+                  const selected = new Set(draft.selection.ingredientOrdinals);
+                  if (checked) selected.add(ordinal);
+                  else selected.delete(ordinal);
+                  next[recipeId] = {
+                    ...draft,
+                    selection: { ...draft.selection, ingredientOrdinals: [...selected].sort((a, b) => a - b) },
+                  };
+                }
+                return next;
+              });
+            }}
+          />
+        </>
+      ) : (
+      <>
       <p className="text-xs text-foreground/80">
-        Adding again updates that recipe’s ingredients and servings in Shopping. Other recipe
-        selections and manual quantities stay unchanged. Matching purchases share visibility.
+        Adding a recipe again replaces its previous selection. Unchecked recipes and manual
+        quantities stay unchanged. Matching purchases share visibility.
       </p>
+      {recipes.length > 1 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-primary/5 px-3 py-1">
+          <div aria-live="polite" className="py-1 text-sm">
+            <strong>{chosen.length} of {recipes.length} recipes selected</strong>
+            <p className="text-xs text-foreground/80">
+              {chosen.length - savedCount} new · {savedCount} already in Shopping
+            </p>
+          </div>
+          <Button
+            className="min-h-11 px-2 text-primary"
+            variant="ghost"
+            disabled={submitting}
+            onClick={() => setCollapsed(collapsed.length ? [] : recipes.map((recipe) => recipe.id))}
+          >
+            {collapsed.length ? 'Show all ingredients' : 'Hide all ingredients'}
+          </Button>
+        </div>
+      )}
       <div className="space-y-5">
         {recipes.map((recipe) => {
           const draft = drafts[recipe.id];
+          const initial = initialDrafts[recipe.id].selection;
+          const selected = draft.selection.ingredientOrdinals;
+          const added = selected.filter((index) => !initial.ingredientOrdinals.includes(index)).length;
+          const removed = initial.ingredientOrdinals.length + added - selected.length;
+          const yieldChanged = initial.selectedYield !== draft.selection.selectedYield;
+          const edited = yieldChanged || added > 0 || removed > 0;
+          const hidden = collapsed.includes(recipe.id);
+          const saved = document.recipeEntries[recipe.id];
           const ingredients = flattenRecipeIngredients(recipe.ingredientSections);
           const basis = getScalingBasis(recipe.yield_metadata, recipe.servings);
           const validYield =
@@ -215,11 +304,11 @@ function SelectionForm({
               className="min-w-0 rounded-xl border border-border-warm bg-card p-4"
               disabled={submitting}
             >
-              <legend className="px-2">
+              <legend className="max-w-full px-2">
                 <label className="flex min-h-11 items-center gap-3 text-sm font-medium">
                   <input
                     type="checkbox"
-                    className="h-5 w-5 accent-primary"
+                    className="h-5 w-5 shrink-0 accent-primary"
                     checked={draft.enabled}
                     onChange={(event) =>
                       setDrafts((current) => ({
@@ -231,9 +320,37 @@ function SelectionForm({
                       }))
                     }
                   />
-                  {recipe.name}
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{recipe.name}</span>
                 </label>
               </legend>
+              {(saved || recipes.length > 1 || edited) && (
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2 text-xs font-medium text-primary">
+                  <div>
+                    <span>{draft.enabled
+                      ? saved ? 'Already in Shopping' : 'New to Shopping'
+                      : saved ? 'Keep saved selection' : 'Skip this recipe'}</span>
+                    {draft.enabled && edited && (
+                      <p className="mt-1 text-foreground/80">
+                        {[
+                          yieldChanged && `Started at ${getSelectedYieldText(recipe.yield_metadata, recipe.servings, initial.selectedYield)}`,
+                          added > 0 && `${added} added`,
+                          removed > 0 && `${removed} removed`,
+                        ].filter(Boolean).join(' · ')}
+                      </p>
+                    )}
+                  </div>
+                  {draft.enabled && edited && (
+                    <Button
+                      variant="link"
+                      className="min-h-11 px-1 text-xs"
+                      aria-label={`Reset changes for ${recipe.name}`}
+                      onClick={() => updateSelection(initial)}
+                    >
+                      Reset changes
+                    </Button>
+                  )}
+                </div>
+              )}
               {draft.notice && <p className="mb-3 text-sm text-foreground/80">{draft.notice}</p>}
               <label className="mb-3 flex min-h-11 flex-wrap items-center gap-3 text-xs text-foreground/80">
                 {recipe.yield_metadata && recipe.yield_metadata.kind !== 'servings'
@@ -264,11 +381,26 @@ function SelectionForm({
                     : 'Enter a whole number from 1 to 100'}
                 </span>
               </label>
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <p aria-live="polite" className="text-sm text-foreground/80">
-                  {draft.selection.ingredientOrdinals.length} of {ingredients.length} selected
-                </p>
-                <Button
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                {recipes.length > 1 ? (
+                  <Button
+                    variant="ghost"
+                    className="min-h-11 gap-1 px-1 text-sm"
+                    aria-expanded={!hidden}
+                    aria-label={`Ingredients for ${recipe.name}, ${selected.length} of ${ingredients.length} selected`}
+                    onClick={() => setCollapsed(current => hidden
+                      ? current.filter((id) => id !== recipe.id)
+                      : [...current, recipe.id])}
+                  >
+                    {selected.length} of {ingredients.length} selected
+                    <ChevronDown className={hidden ? 'size-4' : 'size-4 rotate-180'} aria-hidden />
+                  </Button>
+                ) : (
+                  <p aria-live="polite" className="text-sm text-foreground/80">
+                    {selected.length} of {ingredients.length} selected
+                  </p>
+                )}
+                {!hidden && <Button
                   variant="ghost"
                   className="min-h-11"
                   disabled={!draft.enabled}
@@ -284,9 +416,9 @@ function SelectionForm({
                   {draft.selection.ingredientOrdinals.length === ingredients.length
                     ? 'Deselect all'
                     : 'Select all'}
-                </Button>
+                </Button>}
               </div>
-              {recipe.ingredientSections.map((section, sectionIndex) => (
+              {!hidden && recipe.ingredientSections.map((section, sectionIndex) => (
                 <div key={sectionIndex} className="mb-4 last:mb-0">
                   <h3 className="mb-2 text-sm font-semibold text-primary">
                     {section.label || 'Ingredients'}
@@ -360,27 +492,29 @@ function SelectionForm({
           );
         })}
       </div>
+      </>
+      )}
       {(error || validationError) && (
         <p role="alert" className="text-sm text-destructive">
           {error || validationError}
         </p>
       )}
-      <DialogFooter className="sticky -bottom-6 border-t border-border-warm bg-shell py-4 sm:-bottom-8">
+      <DialogFooter className="sticky -bottom-4 z-10 flex-row items-center justify-end gap-2 border-t border-border-warm bg-shell py-3 sm:-bottom-8">
         <Button
           variant="ghost"
-          className="h-11 text-foreground"
+          className="h-11 px-2 text-foreground sm:px-4"
           disabled={submitting}
           onClick={() => onOpenChange(false)}
         >
           Cancel
         </Button>
         <Button
-          className="h-11"
+          className="h-11 px-2 sm:px-4"
           disabled={submitting || !chosen.length || Boolean(validationError)}
           onClick={() => void submit()}
         >
           {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          Add {selectedCount} {selectedCount === 1 ? 'ingredient' : 'ingredients'}
+          {byAisle ? `Add to shopping list (${selectedCount})` : `Add ${selectedCount} ${selectedCount === 1 ? 'ingredient' : 'ingredients'}`}
         </Button>
       </DialogFooter>
     </>
