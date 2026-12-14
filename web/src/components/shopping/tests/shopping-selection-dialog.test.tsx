@@ -148,6 +148,64 @@ describe('Shopping selection dialog', () => {
     expect(screen.getByLabelText('Selected yield for Soup')).toHaveValue(8);
   });
 
+  it('reviews an entire week without changing selections when ingredients are hidden', async () => {
+    const second = { ...recipe, id: '00000000-0000-4000-8000-000000000002', name: 'Pasta' };
+    const saved = {
+      ...initialShoppingSelection(recipe).selection,
+      selectedYield: 8,
+      ingredientOrdinals: [1],
+    };
+    document.recipeEntries[recipe.id] = createSelectedShoppingEntry(recipe, saved);
+    render(
+      <ShoppingSelectionDialog
+        open
+        weekLabel="March 1–7"
+        recipes={[recipe, second]}
+        onSubmit={onSubmit}
+        onOpenChange={onOpenChange}
+      />,
+    );
+    expect(screen.getByText('1 new · 1 already in Shopping')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Hide all ingredients' }));
+    expect(screen.queryByLabelText('Soup: milk, ingredient 1')).toBeNull();
+    expect(screen.getByLabelText('Selected yield for Soup')).toHaveValue(8);
+    fireEvent.click(screen.getByRole('button', { name: /Ingredients for Pasta/ }));
+    fireEvent.click(screen.getByLabelText('Pasta: olive oil, ingredient 2'));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Soup' }));
+    expect(screen.getByText('Keep saved selection')).toBeVisible();
+    expect(screen.getByText('1 new · 0 already in Shopping')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Show all ingredients' }));
+    expect(screen.getByLabelText('Soup: olive oil, ingredient 2')).toBeDisabled();
+    expect(screen.getByLabelText('Pasta: olive oil, ingredient 2')).not.toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Add 1 ingredient' }));
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    expect(onSubmit).toHaveBeenCalledWith([
+      expect.objectContaining({ recipeId: second.id, ingredientOrdinals: [0] }),
+    ]);
+  });
+
+  it('resets yield and a same-count ingredient swap to the original saved subset', async () => {
+    const saved = {
+      ...initialShoppingSelection(recipe).selection,
+      selectedYield: 8,
+      ingredientOrdinals: [1],
+    };
+    document.recipeEntries[recipe.id] = createSelectedShoppingEntry(recipe, saved);
+    open();
+    fireEvent.click(screen.getByLabelText('Soup: milk, ingredient 1'));
+    fireEvent.click(screen.getByLabelText('Soup: olive oil, ingredient 2'));
+    const reset = screen.getByRole('button', { name: 'Reset changes for Soup' });
+    fireEvent.change(screen.getByLabelText('Selected yield for Soup'), { target: { value: '' } });
+    expect(screen.getByRole('button', { name: 'Add 1 ingredient' })).toBeDisabled();
+    fireEvent.click(reset);
+    expect(screen.getByLabelText('Selected yield for Soup')).toHaveValue(8);
+    expect(screen.getByLabelText('Soup: milk, ingredient 1')).not.toBeChecked();
+    expect(screen.getByLabelText('Soup: olive oil, ingredient 2')).toBeChecked();
+    expect(onSubmit).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Add 1 ingredient' }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith([saved]));
+  });
+
   it('selects and deselects canonical occurrences across repeated groups', async () => {
     const grouped = {
       ...recipe,

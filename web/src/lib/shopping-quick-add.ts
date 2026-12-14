@@ -12,14 +12,14 @@ export type QuickAddItem = {
 };
 
 // Require a complete quantity and a separate product name. Preserve 2% milk and 12-pack labels.
-const leadingAmount = /^(\d+\s+\d+\/\d+|\d+\/\d+|(?:\d+\s*)?[¼½¾⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]|\d+(?:\.\d+)?)(?:\s*(lbs?|pounds?|oz|ounces?|kgs?|kilograms?|grams?|g|ml|liters?|l|gallons?|gal|pints?|quarts?|cups?|tsp|tbsp|bags?|box(?:es)?|cans?|jars?|bottles?|cartons?|packs?|bunches|bunch|dozen|heads?|cloves?|loaves|loaf|rolls?))?\s+(.+)$/i;
+const leadingAmount = /^(\d+\s+\d+\/\d+|\d+\/\d+|(?:\d+\s*)?[¼½¾⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]|\d+(?:\.\d+)?)(?:\s*(lbs?|pounds?|oz|ounces?|kgs?|kilograms?|grams?|g|ml|milliliters?|liters?|l|gallons?|gal|pints?|pt|quarts?|qt|cups?|teaspoons?|tablespoons?|tsp|tbsp|bags?|box(?:es)?|cans?|jars?|bottles?|cartons?|packs?|packages?|pkgs?|bunches|bunch|dozen|heads?|cloves?|loaves|loaf|rolls?))?\s+(.+)$/i;
 
 export function parseShoppingItem(itemName: string): QuickAddItem {
   const match = leadingAmount.exec(itemName);
   if (!match) return { itemName };
   const [, amount, unit, rest] = match;
   const name = unit ? rest.replace(/^of\s+/i, '') : rest;
-  if (!unit && /^\d/.test(name)) return { itemName };
+  if (!unit && /^(?:\d|\(\s*\d|x\s*\d)/i.test(name)) return { itemName };
   if (/^(?:[-–—/%]|up\b|spice\b|in\s+1\b)/i.test(name)) return { itemName };
   const quantity = parseQuantityV1(amount.replace(/\s+(?=[¼½¾⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞])/, ''));
   if (quantity.kind !== 'exact' || quantity.value.numerator === '0') return { itemName };
@@ -44,6 +44,7 @@ export function pasteShoppingList(event: ClipboardEvent<HTMLInputElement>, setDr
   const list = shoppingDraftItems(text).join(', ');
   setDraft(input.value.slice(0, input.selectionStart ?? 0) + list + input.value.slice(input.selectionEnd ?? input.value.length));
 }
+
 export async function addShoppingDraft(
   draft: string,
   add: (item: QuickAddItem & { rowId: string }) => Promise<unknown>,

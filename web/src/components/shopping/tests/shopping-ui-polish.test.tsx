@@ -143,6 +143,51 @@ describe('Shopping presentation and relocated controls', () => {
     expect(addItem.mutateAsync.mock.calls[2][0]).not.toHaveProperty('amount');
   });
 
+  it('uses the saved custom aisle for a recognized quantity without changing the trip', async () => {
+    const saved = state();
+    saved.document.preferences.customCategories = [{ id: 'local', name: 'Farm stand', order: 10 }];
+    saved.document.preferences.categoryByIngredient.onion = 'custom_local';
+    render(<ShoppingAddItem state={saved} />);
+    const input = screen.getByLabelText('Item name');
+    fireEvent.change(input, { target: { value: '2 white onions' } });
+    expect(input).toHaveAccessibleDescription('Farm stand · Extra 2 · white onions');
+    expect(addItem.mutateAsync).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Add item' }));
+    await waitFor(() => expect(input).toHaveValue(''));
+    expect(addItem.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ itemName: 'white onions', amount: 2 }));
+  });
+
+  it('keeps numeric product names intact and resets the correction for the next entry', async () => {
+    render(<ShoppingAddItem state={state()} />);
+    const input = screen.getByLabelText('Item name');
+    fireEvent.change(input, { target: { value: '7 grain bread' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Keep as name' }));
+    expect(input).toHaveAccessibleDescription('Bakery · Reminder');
+    expect(input).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: 'Add item' }));
+    await waitFor(() => expect(input).toHaveValue(''));
+    expect(addItem.mutateAsync.mock.calls[0][0]).toEqual({ itemName: '7 grain bread', unit: '', rowId: expect.any(String) });
+    fireEvent.change(input, { target: { value: '2 bags of coffee' } });
+    expect(input).toHaveAccessibleDescription('Pantry · Extra 2 bags · coffee');
+  });
+
+  it('keeps explicit Details quantities visible when collapsed and stores their exact value', async () => {
+    render(<ShoppingAddItem state={state()} />);
+    const input = screen.getByLabelText('Item name');
+    fireEvent.change(input, { target: { value: '2% milk' } });
+    const details = screen.getByRole('button', { name: 'Details' });
+    fireEvent.click(details);
+    fireEvent.change(screen.getByLabelText('Extra amount'), { target: { value: '1/3' } });
+    fireEvent.change(screen.getByLabelText('Extra unit'), { target: { value: 'cup' } });
+    fireEvent.click(details);
+    expect(input).toHaveAccessibleDescription('Dairy · Extra 1/3 cup · 2% milk');
+    fireEvent.click(screen.getByRole('button', { name: 'Add item' }));
+    await waitFor(() => expect(input).toHaveValue(''));
+    expect(addItem.mutateAsync.mock.calls[0][0]).toMatchObject({
+      itemName: '2% milk', unit: 'cup', exactQuantityV1: parseQuantityV1('1/3'),
+    });
+  });
+
   it('retains precise extra quantities with a trailing comma', async () => {
     render(<ShoppingAddItem state={state()} />);
     fireEvent.change(screen.getByLabelText('Item name'), { target: { value: 'onions,' } });

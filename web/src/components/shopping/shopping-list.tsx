@@ -1466,16 +1466,12 @@ function ShoppingListContent() {
       ) : null}
       <header className="shopping-heading">
         <div><p className="shopping-eyebrow">Shopping</p><h1 className="font-display font-bold">Shopping List</h1>
-          <p className="shopping-subtitle" data-testid="shopping-progress-summary">{shoppingProgress.uncheckedCount} items to buy · {shoppingProgress.checkedCount} completed</p>
         </div>
         <div className="shopping-top-actions">
           <Button variant="ghost" onClick={() => setRecipesOpen(true)}>{selections.length} recipes ↗</Button>
           <span className="hidden md:inline-flex">{renderOrganizeMenu("flex min-h-11 items-center gap-2 px-3")}</span>
           <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" aria-label="List actions">•••</Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              {!isManageMode && <DropdownMenuItem onClick={() => setShoppingMode(inStore ? "shop" : "store")}>
-                {inStore ? "Exit store mode" : "Store mode"}
-              </DropdownMenuItem>}
               <DropdownMenuItem onClick={handleCopyList}>Copy list</DropdownMenuItem>
               <DropdownMenuItem onClick={handleEnterManageMode} disabled={documentUnavailable}>Organize items</DropdownMenuItem>
               <DropdownMenuItem onClick={() => setShowSettings(true)} disabled={documentUnavailable}>Shopping settings</DropdownMenuItem>
@@ -1485,12 +1481,22 @@ function ShoppingListContent() {
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
+        {!inStore && (
+          <div className="shopping-trip">
+            <p className="shopping-subtitle" data-testid="shopping-progress-summary">{shoppingProgress.uncheckedCount} items to buy · {shoppingProgress.checkedCount} completed</p>
+            {!isManageMode && filteredItems.length > 0 && (
+              <Button className="min-h-11 gap-2 rounded-full px-4" onClick={() => setShoppingMode("store")}>
+                <ShoppingCart aria-hidden className="size-4" />Store mode
+              </Button>
+            )}
+          </div>
+        )}
       </header>
       <div ref={stickyRef} className="shopping-sticky-add">
         {inStore && (
-          <div className="flex items-center gap-3 text-sm">
-            <strong className="shrink-0 tabular-nums" role="status">{shoppingProgress.uncheckedCount} left</strong>
-            <progress className="h-2 min-w-0 flex-1 accent-primary" aria-label="Items in cart"
+          <div className="shopping-cart-progress">
+            <strong className="shrink-0 tabular-nums" role="status">{shoppingProgress.uncheckedCount === 0 && filteredItems.length ? "All packed" : shoppingProgress.uncheckedCount + " left"}</strong>
+            <progress className="h-2 min-w-0 flex-1" aria-valuetext={shoppingProgress.checkedCount + " of " + filteredItems.length + " in cart"} aria-label="Items in cart"
               value={shoppingProgress.checkedCount} max={filteredItems.length || 1} />
             <Button variant="ghost" className="min-h-11 px-2" onClick={() => setShoppingMode("shop")}>
               Exit store mode

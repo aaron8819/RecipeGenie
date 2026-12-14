@@ -25,6 +25,7 @@ import {
   useUpdateIngredientExclusionSetting,
 } from "@/hooks/use-shopping"
 import { useUndoToast } from "@/hooks/use-undo-toast"
+import { parsePantryCandidates } from "@/lib/pantry"
 import { cn } from "@/lib/utils"
 
 type InlineFeedback = {
@@ -74,6 +75,70 @@ function summarizeOutcomes(
   return `${subject}: ${parts.join(". ")}.`
 }
 
+function IngredientEntry({
+  kind,
+  value,
+  onChange,
+  onSubmit,
+  inputRef,
+  pending,
+}: {
+  kind: "pantry" | "excluded"
+  value: string
+  onChange: (value: string) => void
+  onSubmit: (event: React.FormEvent) => void
+  inputRef: React.RefObject<HTMLInputElement | null>
+  pending: boolean
+}) {
+  const pantry = kind === "pantry"
+  const label = pantry ? "pantry item" : "excluded keyword"
+  const count = parsePantryCandidates(value).length
+  return (
+    <form onSubmit={onSubmit} className="mb-3">
+      <div className="flex items-center gap-2">
+        <Input
+          ref={inputRef}
+          aria-label={"Add " + label}
+          aria-describedby={kind + "-entry-help"}
+          placeholder={"Add " + label + "…"}
+          autoComplete="off"
+          enterKeyHint="done"
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          onPaste={(event) => {
+            const text = event.clipboardData.getData("text/plain")
+            if (!/[\r\n\t]/.test(text)) return
+            event.preventDefault()
+            const input = event.currentTarget
+            const list = text.split(/[\r\n\t]+/).map((item) => item.trim()).filter(Boolean)
+            if (!list.length) return
+            input.setRangeText(list.join(", "), input.selectionStart ?? 0, input.selectionEnd ?? 0, "end")
+            onChange(input.value)
+          }}
+          className="min-w-0 rounded-xl bg-white text-base"
+        />
+        <Button
+          type="submit"
+          disabled={pending || !count}
+          className="h-11 min-w-11 shrink-0 gap-1.5 rounded-xl px-3"
+          aria-label={"Submit " + label + "s"}
+          aria-busy={pending}
+        >
+          {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+          <span className={cn(count < 2 && "hidden sm:inline")}>
+            {count > 1 ? count : "Add"}
+          </span>
+        </Button>
+      </div>
+      <p id={kind + "-entry-help"} className="mt-2 text-xs leading-relaxed text-muted-foreground">
+        {pantry
+          ? "Paste a list or use commas. Duplicates are skipped and anything that fails stays in the field for retry."
+          : "Use exact keywords for ingredients that should stay out of shopping. Paste a list or use commas."}
+      </p>
+    </form>
+  )
+}
+
 interface PantryPanelProps {
   isActive: boolean
   items: PantryItem[]
@@ -121,46 +186,31 @@ function PantryPanel({
 
   return (
     <Card
-      className={cn(!isActive && "hidden md:block")}
+      className={cn("min-w-0 rounded-2xl border-stone-200/80 shadow-sm hover:shadow-sm", !isActive && "hidden md:block")}
       data-testid="pantry-panel"
     >
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Package className="h-5 w-5" />
+      <CardHeader className="space-y-2 p-4 sm:p-5 lg:p-6">
+        <CardTitle className="flex items-center gap-2 font-display text-xl">
+          <Package className="h-8 w-8 rounded-xl bg-sage-100 p-1.5 text-sage-700" />
           Pantry Items
           <span className="rounded-full bg-sage-100 px-2 py-0.5 text-xs font-medium text-sage-700">
             {hasData === false ? "—" : items.length}
           </span>
         </CardTitle>
         <p className="text-sm text-muted-foreground">
-          Pantry changes apply to matching recipe ingredients in your current
-          shopping list. Manual items and explicit row choices stay as set.
+          Shopping marks matching ingredients as already on hand. Manual items and explicit row choices stay as set.
         </p>
       </CardHeader>
-      <CardContent>
-        <form onSubmit={onSubmit} className="mb-4 flex gap-2">
-          <Input
-            ref={inputRef}
-            placeholder="Add pantry item (comma-separated)..."
-            value={newItem}
-            onChange={(event) => onNewItemChange(event.target.value)}
-            className="text-base sm:text-sm"
-          />
-          <Button
-            type="submit"
-            size="icon"
-            disabled={isAdding}
-            className="h-11 w-11 shrink-0"
-            aria-label="Submit pantry items"
-          >
-            <Plus className="h-4 w-4" />
-          </Button>
-        </form>
-        <p className="mb-4 text-xs text-muted-foreground">
-          Add one or several ingredients separated by commas. Duplicates are
-          skipped and anything that fails stays in the field for retry.
-        </p>
-        {items.length > 10 ? (
+      <CardContent className="px-4 pb-4 sm:px-5 sm:pb-5 lg:px-6 lg:pb-6">
+        <IngredientEntry
+          kind="pantry"
+          value={newItem}
+          onChange={onNewItemChange}
+          onSubmit={onSubmit}
+          inputRef={inputRef}
+          pending={isAdding}
+        />
+        {items.length > 10 || query ? (
           <div className="relative mb-4">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
@@ -169,7 +219,7 @@ function PantryPanel({
               placeholder="Search pantry items..."
               value={query}
               onChange={(event) => onQueryChange(event.target.value)}
-              className="pl-9 text-base md:text-sm"
+              className="rounded-xl bg-stone-50 pl-9 text-base md:text-sm"
             />
           </div>
         ) : null}
@@ -292,23 +342,22 @@ function ExcludedIngredientsPanel({
 
   return (
     <Card
-      className={cn(!isActive && "hidden md:block")}
+      className={cn("min-w-0 rounded-2xl border-stone-200/80 shadow-sm hover:shadow-sm", !isActive && "hidden md:block")}
       data-testid="excluded-ingredients-panel"
     >
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Ban className="h-5 w-5" />
+      <CardHeader className="space-y-2 p-4 sm:p-5 lg:p-6">
+        <CardTitle className="flex items-center gap-2 font-display text-xl">
+          <Ban className="h-8 w-8 rounded-xl bg-terracotta-100 p-1.5 text-terracotta-700" />
           Excluded Items
           <span className="rounded-full bg-terracotta-100 px-2 py-0.5 text-xs font-medium text-terracotta-700">
             {keywords.length}
           </span>
         </CardTitle>
         <p className="text-sm text-muted-foreground">
-          Keep common staples and matching recipe ingredients out of your
-          current shopping list.
+          Choose the staples Shopping should always skip.
         </p>
       </CardHeader>
-      <CardContent>
+      <CardContent className="px-4 pb-4 sm:px-5 sm:pb-5 lg:px-6 lg:pb-6">
         <section
           aria-labelledby="always-exclude-heading"
           className="space-y-3 rounded-xl border border-border-muted/70 bg-stone-50/60 p-3"
@@ -335,6 +384,7 @@ function ExcludedIngredientsPanel({
               <div className="flex items-start gap-3">
                 <Checkbox
                   id="exclude-salt-variants"
+                  className="mt-0.5 h-5 w-5 shrink-0 accent-sage-700"
                   checked={excludeSaltVariants}
                   onCheckedChange={(checked) =>
                     onFamilySettingChange("exclude_salt_variants", checked)
@@ -345,7 +395,7 @@ function ExcludedIngredientsPanel({
                 <div className="space-y-1">
                   <label
                     htmlFor="exclude-salt-variants"
-                    className="text-sm font-medium"
+                    className="cursor-pointer py-3 text-sm font-semibold"
                   >
                     Salt variants
                   </label>
@@ -361,6 +411,7 @@ function ExcludedIngredientsPanel({
               <div className="flex items-start gap-3">
                 <Checkbox
                   id="exclude-black-pepper-variants"
+                  className="mt-0.5 h-5 w-5 shrink-0 accent-sage-700"
                   checked={excludeBlackPepperVariants}
                   onCheckedChange={(checked) =>
                     onFamilySettingChange(
@@ -374,7 +425,7 @@ function ExcludedIngredientsPanel({
                 <div className="space-y-1">
                   <label
                     htmlFor="exclude-black-pepper-variants"
-                    className="text-sm font-medium"
+                    className="cursor-pointer py-3 text-sm font-semibold"
                   >
                     Black pepper variants
                   </label>
@@ -402,29 +453,15 @@ function ExcludedIngredientsPanel({
             Matches the same grocery item and a few safe common forms. It never
             uses substring matching.
           </p>
-          <form onSubmit={onSubmit} className="mb-4 flex gap-2">
-            <Input
-              ref={inputRef}
-              placeholder="Add excluded keyword (comma-separated)..."
-              value={newKeyword}
-              onChange={(event) => onNewKeywordChange(event.target.value)}
-              className="text-base sm:text-sm"
-            />
-            <Button
-              type="submit"
-              size="icon"
-              disabled={isAdding}
-              className="h-11 w-11 shrink-0"
-              aria-label="Submit excluded keywords"
-            >
-              <Plus className="h-4 w-4" />
-            </Button>
-          </form>
-          <p className="mb-4 text-xs text-muted-foreground">
-            Use exact keywords for ingredients that should stay out of shopping.
-            Add several at once with commas.
-          </p>
-          {keywords.length > 10 ? (
+          <IngredientEntry
+            kind="excluded"
+            value={newKeyword}
+            onChange={onNewKeywordChange}
+            onSubmit={onSubmit}
+            inputRef={inputRef}
+            pending={isAdding}
+          />
+          {keywords.length > 10 || query ? (
             <div className="relative mb-4">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
@@ -433,7 +470,7 @@ function ExcludedIngredientsPanel({
                 placeholder="Search excluded keywords..."
                 value={query}
                 onChange={(event) => onQueryChange(event.target.value)}
-                className="pl-9 text-base md:text-sm"
+                className="rounded-xl bg-stone-50 pl-9 text-base md:text-sm"
               />
             </div>
           ) : null}
@@ -627,17 +664,16 @@ export function PantryList() {
 
   const handleAddPantryItem = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (!newItem.trim()) return
+    if (addPantryItems.isPending || !parsePantryCandidates(newItem).length) return
 
     try {
       const result = await addPantryItems.mutateAsync(newItem)
-      setNewItem(result.unresolvedInput)
+      setNewItem((current) => current === newItem ? result.unresolvedInput : current)
       const message = summarizeOutcomes("Pantry items", result.outcomes)
       setPantryFeedback(message ? { message, tone: "neutral" } : null)
-    } catch (error) {
-      console.error("Failed to add pantry items:", error)
+    } catch {
       setPantryFeedback({
-        message: "Pantry items: failed to update.",
+        message: "Couldn’t add pantry items. Check your connection and try again.",
         tone: "error",
       })
     }
@@ -645,7 +681,7 @@ export function PantryList() {
 
   const handleAddKeyword = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (!newKeyword.trim()) return
+    if (addKeywords.isPending || !parsePantryCandidates(newKeyword).length) return
     const submittedInput = newKeyword
 
     try {
@@ -654,10 +690,9 @@ export function PantryList() {
         current === submittedInput ? result.unresolvedInput : current)
       const message = summarizeOutcomes("Excluded keywords", result.outcomes)
       setKeywordFeedback(message ? { message, tone: "neutral" } : null)
-    } catch (error) {
-      console.error("Failed to add keywords:", error)
+    } catch {
       setKeywordFeedback({
-        message: "Excluded keywords: failed to update.",
+        message: "Couldn’t save exclusions. Check your connection and try again.",
         tone: "error",
       })
     }
@@ -667,7 +702,7 @@ export function PantryList() {
   const keywordCount = displayedKeywords.length
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 md:space-y-6">
       {failedFamilyChange && (
         <div role="alert" className="rounded-lg border p-3 text-sm">
           {failedFamilyChange.setting === "exclude_salt_variants" ? "Salt variants" : "Black pepper variants"}
@@ -685,8 +720,7 @@ export function PantryList() {
               Pantry
             </h1>
             <p className="text-sm text-muted-foreground">
-              Keep ingredients you already have and the exclusions that should
-              stay out of shopping.
+              What’s on hand and what to skip when you shop.
             </p>
           </div>
           <div className="hidden flex-wrap gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground md:flex">
@@ -713,7 +747,7 @@ export function PantryList() {
             "min-h-11 rounded-xl px-3 text-sm font-semibold transition-all",
             activeSection === "pantry"
               ? "bg-white text-primary shadow-sm"
-              : "text-primary/60"
+              : "text-muted-foreground"
           )}
         >
           Pantry <span className="ml-1 text-xs">{pantryCount}</span>
@@ -727,14 +761,14 @@ export function PantryList() {
             "min-h-11 rounded-xl px-3 text-sm font-semibold transition-all",
             activeSection === "excluded"
               ? "bg-white text-primary shadow-sm"
-              : "text-primary/60"
+              : "text-muted-foreground"
           )}
         >
           Excluded <span className="ml-1 text-xs">{keywordCount}</span>
         </button>
       </nav>
 
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid items-start gap-5 md:grid-cols-2 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <PantryPanel
           isActive={activeSection === "pantry"}
           items={displayedPantryItems}

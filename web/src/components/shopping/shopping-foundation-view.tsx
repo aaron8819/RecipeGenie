@@ -12,7 +12,7 @@ import { parseQuantityV1, parseRationalLexeme, divideRationals, getScalingBasis,
 import { sumShoppingRequirements } from '@/lib/shopping-extra-quantities';
 import { initializedCategory, pinnedPurchaseDefault } from '@/lib/shopping-initialization';
 import { resolveShoppingIngredientSemantics } from '@/lib/shopping-ingredient-semantics';
-import { SHOPPING_CATEGORIES } from '@/lib/shopping-categories';
+import { getCategoryByKey, SHOPPING_CATEGORIES } from '@/lib/shopping-categories';
 import { shoppingPlacementRecoveryCandidates } from '@/lib/shopping-placement-recovery';
 import { isAlreadyInShoppingListError } from '@/lib/shopping-feedback';
 import { parseShoppingItem, pasteShoppingList, shoppingDraftItems } from '@/lib/shopping-quick-add';
@@ -198,7 +198,7 @@ export function SelectionYield({ recipe, state }: { recipe: Recipe; state: Shopp
 }
 
 /** The normal Add item flow for initialized lists uses the accepted extra command. */
-export function ShoppingAddItem({ inputRef }: {
+export function ShoppingAddItem({ state, inputRef }: {
   state: ShoppingDocumentStateV3;
   inputRef?: RefObject<HTMLInputElement | null>;
 }) {
@@ -213,18 +213,39 @@ export function ShoppingAddItem({ inputRef }: {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [amount, setAmount] = useState('');
   const [unit, setUnit] = useState('');
+  const [keepName, setKeepName] = useState(false);
+  const items = shoppingDraftItems(name);
+  const explicit = !!(amount.trim() || unit.trim());
+  const parsed = items.length === 1 && !explicit ? parseShoppingItem(items[0]) : undefined;
+  const single = !keepName && parsed ? parsed : { itemName: items[0], unit: unit.trim() };
+  const quantity = explicit ? [amount.trim(), unit.trim()].filter(Boolean).join(' ')
+    : !keepName && parsed?.exactQuantityV1 ? [parsed.exactQuantityV1.authored, parsed.unit].filter(Boolean).join(' ') : '';
+  let section: string | undefined;
+  if (items.length === 1) {
+    const { purchaseKey } = resolveShoppingIngredientSemantics({ item: single.itemName, unit: single.unit });
+    const saved = initializedCategory(state.document, purchaseKey);
+    const category = saved === 'legacy-placement' && !state.document.placementEvidence?.unresolved[purchaseKey]
+      ? pinnedPurchaseDefault(purchaseKey).categoryKey : saved;
+    section = getCategoryByKey(category, state.document.preferences.customCategories)?.name;
+  }
+
+  function editName(value: string) {
+    setName(value);
+    setKeepName(false);
+    setError('');
+  }
+
   return <form className="grid gap-2" aria-label="Add shopping item" onSubmit={async event => {
     event.preventDefault();
     if (submitting.current) return;
     submitting.current = true;
     setIsSubmitting(true);
     try {
-      const items = shoppingDraftItems(name);
       if (!items.length) { setError('Enter an item or paste a comma-separated list.'); input.current?.focus(); return; }
       const parsedAmount = amount.trim() ? parseRationalLexeme(amount) : null;
       if (amount.trim() && !parsedAmount) { setError('Enter a non-negative amount, such as 2 or 1/2.'); return; }
       if (items.length > 1 && (amount.trim() || unit.trim())) { setError('Add quantities one item at a time. Clear Amount and Unit to add a comma-separated list.'); return; }
-      if (name.includes(',') && !parsedAmount && !unit.trim()) {
+      if (items.length > 1) {
         const added: string[] = [];
         const duplicates: string[] = [];
         let failed: string | null = null;
@@ -249,13 +270,14 @@ export function ShoppingAddItem({ inputRef }: {
         input.current?.focus();
         return;
       }
+      const exact = parsedAmount ? parseQuantityV1(amount) : null;
       await addItem.mutateAsync({
-        ...(parsedAmount || unit.trim() ? { itemName: items[0] } : parseShoppingItem(items[0])),
+        ...single,
         rowId: createShoppingManualItemId(),
         ...(parsedAmount ? { amount: Number(parsedAmount.numerator) / Number(parsedAmount.denominator) } : {}),
-        ...(unit.trim() ? { unit: unit.trim() } : {}),
+        ...(exact?.kind === 'exact' ? { exactQuantityV1: exact } : {}),
       });
-      setName(''); setAmount(''); setUnit(''); setError(''); input.current?.focus();
+      editName(''); setAmount(''); setUnit(''); input.current?.focus();
     } catch (error) {
       setError(errorText(error));
     } finally {
@@ -264,10 +286,29 @@ export function ShoppingAddItem({ inputRef }: {
     }
   }}>
     <div className="flex gap-2">
-      <Input ref={input} aria-label="Item name" placeholder="2 apples, milk…" readOnly={isSubmitting} onPaste={event => pasteShoppingList(event, setName)} value={name} onChange={e => setName(e.target.value)} className="h-12 min-w-0 rounded-xl bg-white" />
+      <Input ref={input} aria-label="Item name" placeholder="2 apples, milk…" readOnly={isSubmitting}
+        aria-describedby={items.length && !error ? 'shopping-add-preview' : undefined}
+        onPaste={event => pasteShoppingList(event, editName)} value={name} onChange={e => editName(e.target.value)}
+        className="h-12 min-w-0 rounded-xl bg-white" />
       <Button variant="ghost" className="h-12 shrink-0 px-2" type="button" aria-expanded={detailsOpen} aria-controls="shopping-add-details" onClick={() => setDetailsOpen(open => !open)}>Details</Button>
       <Button className="h-12 shrink-0 rounded-lg px-3" aria-label="Add item" type="submit" disabled={isSubmitting || addItem.isPending || !name.trim() || !pantry.isSuccess}><span aria-hidden="true">＋</span><span className="hidden md:inline">Add</span></Button>
     </div>
+    {!!items.length && !error && (
+      <div className="flex min-w-0 items-center gap-2 px-1 text-sm">
+        <p id="shopping-add-preview" className="min-w-0 flex-1 line-clamp-2 break-words text-muted-foreground">
+          {items.length > 1 ? items.length + ' items' : <>
+            <strong className="font-medium text-primary">{section ?? 'Check section'}</strong>
+            {quantity ? ' · Extra ' + quantity + ' · ' + single.itemName : ' · Reminder'}
+          </>}
+        </p>
+        {parsed?.exactQuantityV1 && (
+          <button type="button" className="min-h-11 shrink-0 px-1 text-sm font-medium text-primary underline underline-offset-4"
+            disabled={isSubmitting} onClick={() => { setKeepName(!keepName); input.current?.focus(); }}>
+            {keepName ? 'Use amount' : 'Keep as name'}
+          </button>
+        )}
+      </div>
+    )}
     {detailsOpen && <div id="shopping-add-details" className="grid grid-cols-2 gap-2 text-sm">
       <label>Amount<Input aria-label="Extra amount" readOnly={isSubmitting} value={amount} onChange={event => setAmount(event.target.value)} placeholder="e.g. 2 or 1/2" inputMode="decimal" /></label>
       <label>Unit<Input aria-label="Extra unit" readOnly={isSubmitting} value={unit} onChange={event => setUnit(event.target.value)} placeholder="e.g. bags" /></label>

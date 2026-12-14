@@ -33,9 +33,15 @@ Treat event-specific Undo as separate work. [Migration 032](../supabase/migratio
 Branch codex/rg-evolution starts from 995ef1c. This is the V1-based candidate. The separate codex/genie-v2 worktree and its read-only deployment remain intact.
 
 - In Recipes, open Kitchen Journal under the title. Pick a week, then a dish. Tapping an instruction keeps your place until you tap again or leave the recipe.
-- In Shopping, open List actions and choose Store mode. A sticky counter tracks remaining items. Exit without changing the trip. Checkoffs remain in place until explicitly hidden.
+- In Shopping, tap Store mode below the title. A sticky counter tracks remaining items. Exit without changing the trip. Checkoffs remain in place until explicitly hidden.
 - Type quantities or paste a grocery list on Dashboard or Shopping. Dashboard skips duplicate purchases and directs extra quantities to Shopping. Explicit Details take precedence.
 
 The new preview inherits V1 authentication and write behavior. It is not the read-only standalone preview. Avoid live edits during review. The owner waived a new database backup. No restore rehearsal or live write qualification has taken place. A fallback to V1 shares the same data. It cannot reverse an accidental edit.
 
 Local checks use synthetic data only. The loopback production-build browser check used a test-only HTTPS bridge and stubbed unrelated RPCs. It does not certify production writes. Review the draft PR checks separately. The pilot clock has not started.
+
+## Next milestones
+
+Shopping and Pantry now include quantity and aisle previews, per-recipe selection review, and bulk Pantry entry. Retain existing default aisles because changing them can duplicate saved purchases. Next come recipe entry, meal planning, the personal dashboard and cleanup. Before the pilot, dedicate a full design pass to the original prototype. Compare the same kitchen tasks side by side on phone and desktop. Carry its typography, photography, spacing and interaction details through navigation, recipes, the Journal and everyday shopping. Check keyboard focus, touch targets, contrast, loading, empty and recovery states. Keep V1 workflows that are easier to use.
+
+Qualify the protected preview before starting the seven days. Record friction and any trips back to V1. Promotion remains an owner decision.

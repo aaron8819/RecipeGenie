@@ -250,7 +250,7 @@ test.describe('Responsive contracts @extended', () => {
       expect(box!.height).toBeLessThanOrEqual(280)
       expect(box!.x).toBeGreaterThanOrEqual(0)
       expect(box!.x + box!.width).toBeLessThanOrEqual(VIEWPORTS.mobile.width)
-      await expect(summary.getByRole('button', { name: /^Jump to / }).first()).toBeVisible()
+      await expect(page.getByRole('combobox', { name: 'Jump to' })).toBeVisible()
     }
   })
 })
