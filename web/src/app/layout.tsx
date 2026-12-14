@@ -61,7 +61,7 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: "#2F4B34",
+  themeColor: "#214D3A",
 }
 
 // PERF TRADEOFF: force-dynamic prevents edge/CDN caching of the page shell.
