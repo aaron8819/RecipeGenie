@@ -168,7 +168,7 @@ describe('Shopping presentation and relocated controls', () => {
     await waitFor(() => expect(input).toHaveValue(''));
     expect(addItem.mutateAsync.mock.calls[0][0]).toEqual({ itemName: '7 grain bread', unit: '', rowId: expect.any(String) });
     fireEvent.change(input, { target: { value: '2 bags of coffee' } });
-    expect(input).toHaveAccessibleDescription('Pantry · Extra 2 bags · coffee');
+    expect(input).toHaveAccessibleDescription('Miscellaneous · Extra 2 bags · coffee');
   });
 
   it('keeps explicit Details quantities visible when collapsed and stores their exact value', async () => {
