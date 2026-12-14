@@ -1,5 +1,6 @@
 "use client"
 
+import { searchRecipes } from "@/lib/recipe-search"
 import { useMemo } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import type { Recipe, RecipeInsert, RecipeUpdate } from "@/types/database"
@@ -52,7 +53,6 @@ const RECIPE_SELECT = [
 
 function buildRecipesKey(userId: string, options?: {
   category?: string | null
-  search?: string | null
   favoritesOnly?: boolean
   tags?: string[]
   limit?: number
@@ -60,7 +60,7 @@ function buildRecipesKey(userId: string, options?: {
   const normalizedTags = options?.tags ? [...options.tags].sort() : []
   return recipeKeys.list(userId, {
       category: options?.category ?? null,
-      search: options?.search ?? null,
+      search: null,
       favoritesOnly: options?.favoritesOnly ?? false,
       tags: normalizedTags,
       limit: options?.limit ?? null,
@@ -139,61 +139,36 @@ export function useRecipes(options?: {
   const ownerUserId = principalId(user?.id)
 
   return useQuery({
-    queryKey: buildRecipesKey(ownerUserId, options),
-    queryFn: async () => {
-      const supabase = getSupabase()
-
-      // When tags are present, push the OR filter to the DB via RPC.
-      // Supabase .contains() is AND-only; the RPC uses && (array overlap) for OR.
-      if (options?.tags && options.tags.length > 0) {
-        if (!user) return []
-        const { data, error } = await supabase.rpc('filter_recipes_by_tags', {
-          p_tags: options.tags,
-        })
-        if (error) throw error
-        let result = mapRecipeRows(data as RecipeRow[] | null)
-        // Apply any additional filters that the RPC does not handle.
-        if (options.category) result = result.filter((r) => r.category === options.category)
-        if (options.search) {
-          const q = options.search.toLowerCase()
-          result = result.filter(
-            (r) => r.name.toLowerCase().includes(q) || r.category.toLowerCase().includes(q)
-          )
-        }
-        if (options.favoritesOnly) result = result.filter((r) => r.favorite)
-        if (options.limit !== undefined) result = result.slice(0, options.limit)
-        return result
-      }
-
-      // Default path: no tag filter — standard Supabase query with server-side filters.
-      let query = supabase
-        .from("recipes")
-        .select(RECIPE_SELECT)
-        .order("name", { ascending: true })
-
-      if (options?.category) {
-        query = query.eq("category", options.category)
-      }
-
-      if (options?.search) {
-        query = query.or(`name.ilike.%${options.search}%,category.ilike.%${options.search}%`)
-      }
-
-      if (options?.favoritesOnly) {
-        query = query.eq("favorite", true)
-      }
-
-      if (options?.limit !== undefined) {
-        query = query.limit(options.limit)
-      }
-
-      const { data, error } = await query
-      if (error) throw error
-      // JSON recipe fields are normalized by the write path and database schema.
-      return mapRecipeRows(data as unknown as RecipeRow[] | null)
+    queryKey: buildRecipesKey(ownerUserId, options?.search ? { ...options, limit: undefined } : options),
+    select: (rows) => {
+      const matches = searchRecipes(rows, options?.search)
+      return options?.limit === undefined ? matches : matches.slice(0, options.limit)
     },
-    // Show cached data immediately while refetching (stale-while-revalidate)
-    placeholderData: (previousData) => previousData,
+    queryFn: async () => {
+      if (!user) return []
+      const supabase = getSupabase()
+      const rows: Recipe[] = []
+      const tags = options?.tags
+      const limit = options?.search ? undefined : options?.limit
+      const pageSize = 500
+      while (limit === undefined || rows.length < limit) {
+        // The tags RPC uses array overlap (any selected tag).
+        let query = tags?.length
+          ? supabase.rpc("filter_recipes_by_tags", { p_tags: tags })
+          : supabase.from("recipes").select(RECIPE_SELECT)
+        if (options?.category) query = query.eq("category", options.category)
+        if (options?.favoritesOnly) query = query.eq("favorite", true)
+        const size = limit === undefined ? pageSize : Math.min(pageSize, limit - rows.length)
+        const { data, error } = await query
+          .order("name").order("recipe_uuid")
+          .range(rows.length, rows.length + size - 1)
+        if (error) throw error
+        const page = mapRecipeRows(data as unknown as RecipeRow[] | null)
+        rows.push(...page)
+        if (page.length < size) break
+      }
+      return rows
+    },
     staleTime: 30 * 1000, // Consider data fresh for 30 seconds
     enabled: !loading && !!user,
   })
@@ -377,30 +352,23 @@ export function useUpdateRecipe() {
   const recipesKey = recipeKeys.all(ownerUserId)
 
   return useMutation({
-    mutationFn: async ({ id, updates }: { id: string; updates: RecipeUpdate }) => {
-      const normalizedUpdates = normalizeRecipeUpdates(updates)
-
-      const supabase = getSupabase()
-      const recipeUpdate = supabase.from("recipes") as unknown as {
-        update: (values: RecipeUpdate) => {
-          eq: (column: string, value: string) => {
-            eq: (column: string, value: string) => {
-              select: (columns?: string) => {
-            single: () => Promise<{ data: RecipeRow | null; error: { message: string } | null }>
-              }
-            }
-          }
-        }
-      }
-      const { data, error } = await recipeUpdate
-        .update(normalizedUpdates)
+    mutationFn: async ({ id, updates, expectedUpdatedAt }: {
+      id: string
+      updates: RecipeUpdate
+      expectedUpdatedAt: string | null
+    }) => {
+      if (!user || expectedUpdatedAt === undefined) throw new Error("Missing recipe version")
+      const update = getSupabase().from("recipes")
+        .update(normalizeRecipeUpdates(updates))
         .eq("recipe_uuid", id)
-        .eq("user_id", user!.id)
-        .select(RECIPE_SELECT)
-        .single()
-
+        .eq("user_id", user.id)
+      const guarded = expectedUpdatedAt === null
+        ? update.is("updated_at", null)
+        : update.eq("updated_at", expectedUpdatedAt)
+      const { data, error } = await guarded.select(RECIPE_SELECT).maybeSingle()
       if (error) throw error
-      return mapRecipeRow(data as RecipeRow)
+      if (!data) throw new Error("RECIPE_EDIT_CONFLICT")
+      return mapRecipeRow(data as unknown as RecipeRow)
     },
     // Optimistic update
     onMutate: async ({ id, updates }) => {

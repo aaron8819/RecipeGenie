@@ -31,6 +31,7 @@ it("opens on demand, preserves repeat cooks and missing recipes, then follows th
   fireEvent.click(screen.getByRole("button", { name: "Kitchen Journal" }))
   expect(history).toHaveBeenCalledWith(new Date(2026, 11, 13), 0, true)
   expect(screen.getByText("3 meals")).toBeInTheDocument()
+  expect(screen.getByText(/1 dish/)).toBeInTheDocument()
   expect(screen.getByText(/1 day cooking/)).toBeInTheDocument()
   expect(screen.getByRole("button", { name: /Recipe unavailable/ })).toBeDisabled()
   expect(screen.getAllByText("Apple tart")).toHaveLength(2)

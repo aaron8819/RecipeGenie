@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { Plus, Loader2 } from 'lucide-react';
+import { ArrowLeftRight, Loader2 } from 'lucide-react';
 import { useRecipes } from '@/hooks/use-recipes';
 import {
   Dialog,
@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input';
 import { getSwapRecipe } from '@/lib/meal-planner';
 import { getErrorMessage } from '@/lib/utils';
 import type { Recipe } from '@/types/database';
+import { scheduleDayLabel } from './meal-planner.utils';
 
 interface SwapMealDialogProps {
   open: boolean;
@@ -23,6 +24,8 @@ interface SwapMealDialogProps {
   plannedRecipeIds: string[];
   days: { date: Date; dayName: string }[];
   initialDayOfWeek: number;
+  dayAssignments?: Record<string, number>;
+  shoppingRecipeIds?: ReadonlySet<string>;
   onSubmit: (replacementRecipeId: string, dayOfWeek: number) => Promise<void>;
   onCloseAutoFocus?: (event: Event) => void;
 }
@@ -37,6 +40,8 @@ function OpenSwapMealDialog({
   plannedRecipeIds,
   days,
   initialDayOfWeek,
+  dayAssignments,
+  shoppingRecipeIds,
   onSubmit,
   onCloseAutoFocus,
 }: SwapMealDialogProps) {
@@ -47,11 +52,15 @@ function OpenSwapMealDialog({
   const [error, setError] = useState<string | null>(null);
   const lock = useRef(false);
   const planned = new Set(plannedRecipeIds);
+  const otherDays = plannedRecipeIds
+    .filter((id) => id !== recipe.id)
+    .map((id) => dayAssignments?.[id]);
+  const outgoingInShopping = shoppingRecipeIds?.has(recipe.id);
   const matches = (recipes || []).filter((candidate) =>
     `${candidate.name} ${candidate.category}`
       .toLowerCase()
       .includes(search.trim().toLowerCase()),
-  );
+  ).sort((a, b) => Number(planned.has(a.id)) - Number(planned.has(b.id)));
   const randomAvailable = (recipes || []).some(
     (candidate) =>
       candidate.category === recipe.category && !planned.has(candidate.id),
@@ -83,15 +92,18 @@ function OpenSwapMealDialog({
       }}
     >
       <DialogContent
-        className="max-w-xl max-h-[90dvh] flex flex-col overflow-hidden bg-shell p-6 sm:p-8"
+        className="max-w-xl max-h-[90dvh] flex flex-col overflow-y-auto bg-shell p-4 sm:p-8"
         onCloseAutoFocus={onCloseAutoFocus}
       >
         <DialogHeader className="shrink-0 pr-10">
           <DialogTitle className="font-display text-3xl font-semibold">
             Swap meal
           </DialogTitle>
-          <DialogDescription className="text-foreground/80">
-            Choose a recipe to replace {recipe.name}.
+          <DialogDescription className="break-words text-foreground/80">
+            Choose a recipe to replace <strong>{recipe.name}</strong>.{' '}
+            {outgoingInShopping
+              ? 'Its ingredients stay in Shopping. Review them under “Recipes in list” after the swap.'
+              : 'Swapping changes the plan only. Your shopping list stays the same.'}
           </DialogDescription>
         </DialogHeader>
         <label className="shrink-0 space-y-2 text-sm">
@@ -103,13 +115,10 @@ function OpenSwapMealDialog({
             disabled={pending !== null}
             className="h-11 w-full rounded-lg border border-border-warm bg-card px-3 text-foreground"
           >
-            {days.map(({ date, dayName }) => (
+            {days.map(({ date }) => (
               <option key={date.getDay()} value={date.getDay()}>
-                {dayName},{' '}
-                {date.toLocaleDateString('en-US', {
-                  month: 'short',
-                  day: 'numeric',
-                })}
+                {scheduleDayLabel(date, otherDays, true)}
+                {date.getDay() === dayAssignments?.[recipe.id] && ' · Same day'}
               </option>
             ))}
           </select>
@@ -128,7 +137,7 @@ function OpenSwapMealDialog({
           </p>
         )}
         <div
-          className="min-h-0 flex-1 overflow-y-auto"
+          className="min-h-24 flex-1 overflow-y-auto"
           data-testid="swap-meal-results"
         >
           {isLoading ? (
@@ -155,9 +164,11 @@ function OpenSwapMealDialog({
                   className="flex min-h-16 w-full items-center gap-3 py-3 text-left hover:bg-muted disabled:opacity-50"
                 >
                   <span className="min-w-0 flex-1">
-                    <span className="block font-medium">{candidate.name}</span>
+                    <span className="block break-words font-medium">{candidate.name}</span>
                     <span className="block text-xs text-foreground/80">
                       {candidate.servings} servings · {candidate.category}
+                      {candidate.total_time_minutes ? ` · ${candidate.total_time_minutes} min` : ''}
+                      {shoppingRecipeIds?.has(candidate.id) && ' · In Shopping'}
                       {planned.has(candidate.id)
                         ? ' · Already planned this week'
                         : ''}
@@ -166,7 +177,7 @@ function OpenSwapMealDialog({
                   {pending === candidate.id ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (
-                    <Plus className="h-4 w-4" />
+                    <ArrowLeftRight className="h-4 w-4 shrink-0" aria-hidden />
                   )}
                 </button>
               ))}

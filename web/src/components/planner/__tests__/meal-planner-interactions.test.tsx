@@ -665,6 +665,28 @@ describe("MealPlanner interactions", () => {
     expect(swapRecipeMutateAsync).not.toHaveBeenCalled()
   })
 
+  it("confirms the new day after a swap without changing Shopping or replacing Undo", async () => {
+    currentShoppingSourceRecipes = ['recipe-1']
+    currentRecipes = [...currentRecipes, { ...currentRecipes[0], id: 'replacement', name: 'Replacement Recipe' }]
+    swapRecipeMutateAsync.mockResolvedValueOnce(undefined)
+    render(<MealPlanner routeWeek="2026-08-10" />)
+    fireEvent.click(screen.getByTitle("Swap recipe"))
+    expect(screen.getByText(/Its ingredients stay in Shopping/)).toBeVisible()
+    fireEvent.change(screen.getByLabelText('Scheduled day'), { target: { value: '3' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Swap with Replacement Recipe' }))
+    await waitFor(() => expect(undoToastShow).toHaveBeenCalledWith({
+      message: "Meal swapped for Wed. Shopping is unchanged.",
+      queueBehavior: "enqueue",
+    }))
+    expect(swapRecipeMutateAsync).toHaveBeenCalledWith({
+      weekDate: '2026-08-10', oldRecipeId: 'recipe-1', replacementRecipeId: 'replacement',
+      dayOfWeek: 3, expectedDayOfWeek: 1,
+    })
+    expect(addToShoppingListMutateAsync).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Review Shopping' }))
+    expect(routerPush).toHaveBeenCalledWith('/shopping')
+  })
+
   it("shows remove undo only after confirmed success", async () => {
     let pendingCallbacks:
       | {

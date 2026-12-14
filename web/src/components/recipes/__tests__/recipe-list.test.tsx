@@ -1,3 +1,4 @@
+import { searchRecipes } from "@/lib/recipe-search"
 import React from "react"
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
@@ -76,12 +77,7 @@ vi.mock("@/hooks/use-recipes", () => ({
       data = data.filter((recipe) => recipe.category === options.category)
     }
 
-    if (options?.search) {
-      const query = options.search.toLowerCase()
-      data = data.filter((recipe) =>
-        recipe.name.toLowerCase().includes(query) || recipe.category.toLowerCase().includes(query)
-      )
-    }
+    data = searchRecipes(data, options?.search)
 
     if (options?.favoritesOnly) {
       data = data.filter((recipe) => recipe.favorite)
@@ -522,6 +518,14 @@ describe("RecipeList", () => {
     expect(search).toHaveValue("chicken soup")
   })
 
+  it("combines accented names, ingredients and tags without treating punctuation as a wildcard", () => {
+    baseRecipes = [recipeFixture({ name: "Crème soup", tags: ["Weeknight"] }), recipeFixture({ id: "recipe-2" })]
+    const view = render(<RecipeList routeState={{ ...DEFAULT_ROUTE_STATE, query: "onion creme WEEKnight" }} />)
+    expect(screen.getByText("1 recipe shown")).toBeInTheDocument()
+    view.rerender(<RecipeList routeState={{ ...DEFAULT_ROUTE_STATE, query: "%" }} />)
+    expect(screen.getByText("0 recipes shown")).toBeInTheDocument()
+  })
+
   it("uses filtered empty-state copy that explains what search actually matches", () => {
     render(
       <RecipeList
@@ -532,7 +536,7 @@ describe("RecipeList", () => {
     expect(screen.getByText("No recipes match the current search and filters")).toBeInTheDocument()
     expect(
       screen.getByText(
-        "Search only checks recipe names and categories. Try adjusting the filters above or clear them to broaden results."
+        "Try fewer words, an ingredient or a tag. Clear filters to search your whole collection."
       )
     ).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Clear Filters" })).toBeInTheDocument()

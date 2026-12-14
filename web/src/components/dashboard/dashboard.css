@@ -3,14 +3,58 @@
   margin: 0 auto;
 }
 .dashboard-heading {
-  margin: 8px 0 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 8px 0 28px;
 }
-.dashboard-eyebrow {
-  display: block;
-  font-size: 10px;
-  letter-spacing: 2.2px;
-  color: #6c7564;
-  margin-bottom: 10px;
+.dashboard-calendar {
+  width: min(100%, 390px);
+  color: #35503d;
+}
+.dashboard-calendar > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+.dashboard-calendar ol {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+}
+.dashboard-calendar a {
+  display: grid;
+  grid-template-rows: 16px 22px 14px;
+  justify-items: center;
+  align-items: center;
+  padding: 5px 0 3px;
+  border-radius: 12px;
+  background: #eef1e8;
+  font-size: 12px;
+}
+.dashboard-calendar a:hover {
+  background: #dbe5d3;
+}
+.dashboard-calendar a[aria-current] {
+  color: white;
+  background: #20442e;
+}
+.dashboard-calendar strong {
+  font-weight: 600;
+}
+.dashboard-calendar a strong {
+  font-size: 16px;
+}
+.dashboard-calendar i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
 }
 .dashboard-heading h1 {
   font-family: var(--font-cormorant-garamond), serif;
@@ -108,7 +152,7 @@
   margin-bottom: 7px;
 }
 .dashboard-card-top > span {
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 1px;
   color: #59634f;
 }
@@ -138,24 +182,76 @@
   overflow-wrap: anywhere;
 }
 .dashboard-meal-card > p {
+  overflow-wrap: anywhere;
   font-size: 13px;
   color: #655f57;
   margin: 8px 0 15px;
 }
-.dashboard-plan-card {
-  grid-column: auto;
-  min-height: 110px;
-  height: auto;
-  border: 1px dashed #d4bfb2;
-  background: #f5e2d9;
-  gap: 14px;
-  padding: 20px;
-  white-space: normal;
+.dashboard-favorite {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #994935;
+  margin-left: 12px;
 }
-.dashboard-plan-card small {
+.dashboard-cook-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.dashboard-cook-actions > * {
+  flex: 1 1 8rem;
+  padding-inline: 10px;
+}
+.dashboard-next-meal {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  background: #e9eee3;
+  color: #254534;
+  margin-top: 12px;
+  padding: 12px 18px;
+  border-radius: 16px;
+  overflow-wrap: anywhere;
+}
+.dashboard-next-meal small {
   display: block;
-  margin-top: 5px;
-  font-weight: 400;
+  font-size: 12px;
+}
+.dashboard-next-meal strong {
+  font-family: var(--font-cormorant-garamond), serif;
+  font-size: 24px;
+  line-height: 1.15;
+}
+.dashboard-next-meal:hover strong,
+.dashboard-card-title:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.dashboard-meal-card:only-child {
+  grid-column: 1 / -1;
+}
+@media (min-width: 700px) {
+  .dashboard-meal-card:only-child:not(.dashboard-no-photo) {
+    display: grid;
+    grid-template-columns: minmax(0, 42%) minmax(0, 1fr);
+    gap: 0 20px;
+  }
+  .dashboard-meal-card:only-child .dashboard-recipe-image {
+    grid-column: 1;
+    grid-row: 1 / 5;
+    height: 100%;
+    min-height: 210px;
+  }
+  .dashboard-meal-card:only-child:not(.dashboard-no-photo) .dashboard-recipe-heading {
+    display: contents;
+  }
+  .dashboard-meal-card:only-child .dashboard-card-title {
+    min-height: auto;
+    padding: 0;
+    font-size: clamp(30px, 3vw, 39px);
+  }
 }
 .dashboard-quick-add {
   display: flex;
@@ -300,6 +396,7 @@
   border-top: 1px solid #e4ddd4;
 }
 .dashboard-day-row {
+  scroll-margin-top: 100px;
   display: flex;
   align-items: flex-start;
   gap: 14px;
@@ -407,9 +504,6 @@
   .dashboard-card-title {
     min-height: auto;
     font-size: 29px;
-  }
-  .dashboard-plan-card {
-    display: none;
   }
   .dashboard-week-actions {
     justify-content: flex-start;

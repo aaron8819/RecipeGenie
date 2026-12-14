@@ -2,7 +2,7 @@
 
 import { memo, useRef, useState } from "react"
 import Image from "next/image"
-import { Heart, Clock, UtensilsCrossed, CalendarPlus, Loader2, ShoppingCart, MoreHorizontal, Share2, Pencil, Check, Printer, Trash2 } from "lucide-react"
+import { Heart, Clock, CookingPot, Beef, Drumstick, Salad, CakeSlice, Croissant, Soup, Coffee, Fish, CalendarPlus, Loader2, ShoppingCart, MoreHorizontal, Share2, Pencil, Check, Printer, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import type { Recipe } from "@/types/database"
@@ -36,7 +36,23 @@ interface RecipeCardProps {
   isSharing?: boolean
 }
 
-function RecipeCard({ recipe, viewMode = "grid", onToggleFavorite, onAddToPlan, onTagClick,
+function RecipeCover({ category }: { category: string }) {
+  const Icon = /dessert|sweet|cake/i.test(category) ? CakeSlice
+    : /salad|vegetable|vegetarian|side/i.test(category) ? Salad
+    : /bread|baking|pastry/i.test(category) ? Croissant
+    : /breakfast|drink/i.test(category) ? Coffee
+    : /soup|stew/i.test(category) ? Soup
+    : /beef|steak/i.test(category) ? Beef
+    : /chicken|poultry/i.test(category) ? Drumstick
+    : /fish|seafood/i.test(category) ? Fish : CookingPot
+  return (
+    <div className="recipe-collection-photo-fallback" aria-hidden>
+      <Icon strokeWidth={1.4} />
+    </div>
+  )
+}
+
+function RecipeCard({ recipe, timesMade, viewMode = "grid", onToggleFavorite, onAddToPlan, onTagClick,
   onAddToShoppingList, onShare, onEdit, onMarkMade, onPrint, onDelete, onClick, isFavoritePending = false, isMarkingMade = false, isDeleting = false, isAddingToPlan = false,
   isAddingToShoppingList = false, isSharing = false }: RecipeCardProps) {
   const imageUrl = getRecipeImageUrl(recipe.image_url)
@@ -60,7 +76,7 @@ function RecipeCard({ recipe, viewMode = "grid", onToggleFavorite, onAddToPlan, 
             <Image src={imageUrl} alt="" fill sizes={viewMode === "list" ? "96px" : "(max-width: 639px) 50vw, (min-width: 1360px) 25vw, 33vw"}
               className="object-cover" unoptimized={!imageUrl.includes("supabase.co")} onError={() => setFailedImageUrl(imageUrl)} />
           ) : (
-            <div className="recipe-collection-photo-fallback" aria-hidden="true"><UtensilsCrossed /><span>Recipe</span></div>
+            <RecipeCover category={recipe.category} />
           )}
         </div>
         <div className="recipe-collection-copy">
@@ -74,6 +90,7 @@ function RecipeCard({ recipe, viewMode = "grid", onToggleFavorite, onAddToPlan, 
         </div>
       </a>
       <div className="recipe-collection-card-actions">
+        {viewMode === "grid" && !!timesMade && <span className="recipe-cook-count">Made {timesMade}×</span>}
         {onToggleFavorite && <Button type="button" variant="ghost" size="icon" className="h-11 w-11"
           aria-label={`${recipe.favorite ? "Remove" : "Add"} ${recipe.name} ${recipe.favorite ? "from" : "to"} favorites`}
           aria-pressed={!!recipe.favorite} disabled={isFavoritePending} onClick={() => onToggleFavorite(recipe)}>

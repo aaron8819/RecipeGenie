@@ -35,7 +35,7 @@ import { useRecipeImageStorage } from "@/hooks/use-recipe-image-storage";
 import { useUndoToast } from "@/hooks/use-undo-toast";
 import { useDebouncedCallback } from "@/hooks/use-debounce";
 import { useIsDesktop } from "@/hooks/use-is-desktop";
-import { parseIngredientLine, type ParsedRecipe } from "@/lib/recipe-parser";
+import type { ParsedRecipe } from "@/lib/recipe-parser";
 import { useImportRecipeFromUrl } from "@/hooks/use-recipe-import";
 import type {
   Recipe,
@@ -62,6 +62,7 @@ import {
   getRecipeCreationPreviewError,
   isEditingRecipeDialogDirty,
   isNewRecipeDialogDirty,
+  insertPastedIngredients,
   normalizeRecipeIngredientsForEditing,
   updateRecipeIngredientAlternatives,
   updateRecipeIngredientField,
@@ -184,7 +185,7 @@ export function RecipeDialog({
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const wasOpenRef = useRef(false);
-  const hydratedRecipeIdRef = useRef<string | null>(null);
+  const editBaseline = useRef<Recipe | null>(null);
   const pendingCreateUuidRef = useRef<string | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const submitInFlightRef = useRef(false);
@@ -285,7 +286,7 @@ export function RecipeDialog({
   useEffect(() => {
     if (!open) {
       wasOpenRef.current = false;
-      hydratedRecipeIdRef.current = null;
+      editBaseline.current = null;
       pendingCreateUuidRef.current = null;
       return;
     }
@@ -298,9 +299,9 @@ export function RecipeDialog({
         return;
       }
 
-      if (justOpened || hydratedRecipeIdRef.current !== resolvedRecipeId) {
+      if (justOpened || editBaseline.current?.id !== resolvedRecipeId) {
         applyFormValues(buildEditingRecipeDialogFormValues(editingRecipe));
-        hydratedRecipeIdRef.current = resolvedRecipeId;
+        editBaseline.current = editingRecipe;
       }
       return;
     }
@@ -458,41 +459,23 @@ export function RecipeDialog({
     [],
   );
 
-  const handleBulkPasteIngredients = useCallback(
-    (sectionIndex: number, startIndex: number, text: string) => {
-      const parsedLines = text
-        .split(/\r?\n/)
-        .map((line) => line.trim())
-        .filter(Boolean)
-        .map((line) => parseIngredientLine(line))
-        .filter((ingredient) => ingredient.item);
-
-      if (parsedLines.length === 0) {
-        return;
-      }
-
-      updateIngredientSection(sectionIndex, (section) => {
-        const nextIngredients = [...section.ingredients];
-
-        while (nextIngredients.length < startIndex + parsedLines.length) {
-          nextIngredients.push({ item: "", amount: null, unit: "" });
-        }
-
-        parsedLines.forEach((ingredient, offset) => {
-          nextIngredients[startIndex + offset] = {
-            ...nextIngredients[startIndex + offset],
-            ...ingredient,
-          };
-        });
-
-        return {
-          ...section,
-          ingredients: normalizeRecipeIngredientsForEditing(nextIngredients),
-        };
+  const handleBulkPasteIngredients = (
+    sectionIndex: number,
+    startIndex: number,
+    text: string,
+  ) => {
+    const section = ingredientSections[sectionIndex];
+    if (!section) return;
+    const next = insertPastedIngredients(section, startIndex, text);
+    if (!next) {
+      undoToast.show({
+        message: "Nothing pasted. Check for incomplete or unusually long ingredient lines.",
+        duration: 5000,
       });
-    },
-    [updateIngredientSection],
-  );
+      return;
+    }
+    updateIngredientSection(sectionIndex, () => next);
+  };
 
   const handleIngredientSectionLabelChange = (
     sectionIndex: number,
@@ -548,8 +531,8 @@ export function RecipeDialog({
     300,
   );
 
-  const handleUrlImport = async () => {
-    const validation = validateRecipeImportUrl(importUrl);
+  const handleUrlImport = async (url: string) => {
+    const validation = validateRecipeImportUrl(url);
 
     if (!validation.normalizedUrl) {
       setParseError(validation.error);
@@ -967,6 +950,11 @@ export function RecipeDialog({
     submitInFlightRef.current = true;
     setIsSubmitLocked(true);
     try {
+      const original = editBaseline.current;
+      if (isEditing && (!original || original.id !== resolvedRecipeId ||
+        original.updated_at !== editingRecipe?.updated_at)) {
+        throw new Error("RECIPE_EDIT_CONFLICT");
+      }
       let finalImageUrl = imageUrl;
       const nextRecipeId =
         editingRecipe?.id ??
@@ -990,16 +978,6 @@ export function RecipeDialog({
         }
       }
 
-      // Delete old image if it was removed
-      if (editingRecipe?.image_url && !imageFile && !imageUrl) {
-        try {
-          await deleteImage(editingRecipe.image_url);
-        } catch (error) {
-          console.error("Failed to delete old image:", error);
-          // Continue anyway - image deletion failure shouldn't block recipe save
-        }
-      }
-
       const recipeData = buildRecipeSubmissionData({
         name,
         category,
@@ -1016,10 +994,29 @@ export function RecipeDialog({
       });
 
       if (isEditing) {
-        await updateRecipe.mutateAsync({
-          id: editingRecipe!.id,
-          updates: recipeData,
-        });
+        // Compare editor values, never the raw stored JSON. Older records can
+        // normalize differently even when the cook only changes the title.
+        const baseline = buildRecipeSubmissionData(
+          buildEditingRecipeDialogFormValues(original!),
+        );
+        const updates = Object.fromEntries(
+          Object.entries(recipeData).filter(([key, value]) =>
+            JSON.stringify(value) !== JSON.stringify(baseline[key as keyof typeof baseline]),
+          ),
+        );
+        if (Object.keys(updates).length) {
+          await updateRecipe.mutateAsync({
+            id: original!.id,
+            expectedUpdatedAt: original!.updated_at,
+            updates,
+          });
+        }
+        // Only remove a photo after the version-checked recipe save succeeds.
+        if (original?.image_url && !imageFile && !imageUrl) {
+          await deleteImage(original.image_url).catch(() => {
+            console.warn("Recipe saved but the previous photo could not be removed.");
+          });
+        }
       } else {
         const created = await createRecipe.mutateAsync({
           ...recipeData,
@@ -1030,7 +1027,10 @@ export function RecipeDialog({
       }
       onOpenChange(false);
     } catch (error) {
-      console.error("Failed to save recipe:", error);
+      if (error instanceof Error && error.message === "RECIPE_EDIT_CONFLICT") {
+        setSaveError("This recipe changed or was removed elsewhere. Your edits are still here. Copy them before reopening the latest version.");
+        return;
+      }
       setSaveError(
         "Could not save changes. Your edits are still here. Try again.",
       );
@@ -1133,6 +1133,25 @@ export function RecipeDialog({
   const isMobileImportInput =
     !isEditing && mode !== "manual" && mobileImportPhase === "input";
   const isMobileImportReview = !isEditing && mobileImportPhase === "review";
+  // A pasted link is only fetched on explicit request. Preserve independent URL drafts.
+  const pastedLink =
+    isMobileImportInput && mode === "import" &&
+    /^https?:\/\/\S+$/i.test(rawSource.trim()) &&
+    (!importUrl.trim() || importUrl.trim() === rawSource.trim())
+      ? validateRecipeImportUrl(rawSource).normalizedUrl
+      : null;
+
+  const importPastedLink = () => {
+    if (!pastedLink) return;
+    activeMethodRef.current = "url";
+    setMode("url");
+    setIsParsing(false);
+    setParsedCandidate(null);
+    setParsedCandidateKey(null);
+    importUrlRef.current = pastedLink;
+    setImportUrl(pastedLink);
+    void handleUrlImport(pastedLink);
+  };
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen && submitInFlightRef.current) return;
     if (!nextOpen && confirmationGuardRef.current) {
@@ -1350,6 +1369,7 @@ export function RecipeDialog({
                   setMode(v as "manual" | "import" | "url");
                   activeMethodRef.current = v as "manual" | "import" | "url";
                   urlRequestRef.current += 1;
+                  setParseError(null);
                   setIsParsing(false);
                   if (v === "import" && rawSource.trim()) {
                     setIsParsing(true);
@@ -1414,6 +1434,7 @@ export function RecipeDialog({
                     compactMobile
                     showUrlImport={mode === "url"}
                     showTextImport={mode !== "url"}
+                    pastedLink={!!pastedLink}
                     isParsing={isParsing}
                     onImportUrlChange={(value) => {
                       importUrlRef.current = value;
@@ -1437,7 +1458,7 @@ export function RecipeDialog({
                         setIsParsing(false);
                       }
                     }}
-                    onImportUrl={handleUrlImport}
+                    onImportUrl={() => handleUrlImport(importUrl)}
                     onApplyLivePreview={() => {
                       if (!parsedCandidate) return;
                       handleReviewCandidate();
@@ -1906,7 +1927,7 @@ export function RecipeDialog({
                         setIsParsing(!!value.trim());
                         if (value.trim()) debouncedParse(value);
                       }}
-                      onImportUrl={handleUrlImport}
+                      onImportUrl={() => handleUrlImport(importUrl)}
                       onApplyLivePreview={handleApplyReplacementPreview}
                       onBackToInput={handleBackToInput}
                       onApplyPreview={handleApplyPreview}
@@ -1983,6 +2004,16 @@ export function RecipeDialog({
                     Nothing changes until you save.
                   </p>
                 </div>
+              ) : pastedLink ? (
+                <Button
+                  type="button"
+                  className="w-full"
+                  size="lg"
+                  disabled={importFromUrl.isPending}
+                  onClick={importPastedLink}
+                >
+                  Import from link
+                </Button>
               ) : isMobileImportInput ? (
                 <Button
                   type="button"

@@ -483,7 +483,7 @@ export function RecipeList({ routeState }: { routeState: RecipeRouteState }) {
       <div className="recipe-collection-browse">
         <div className="recipe-collection-search">
           <Search aria-hidden="true" className="h-5 w-5 shrink-0 text-muted-foreground" />
-          <Input placeholder="Search recipes…" aria-label="Search recipes by name or category" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <Input placeholder="Recipe, ingredient or tag…" aria-description="Also searches ingredients and tags. Combine words to narrow results." aria-label="Search recipes by name or category" value={search} onChange={(e) => setSearch(e.target.value)} />
           {search && <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0" aria-label="Clear search" onClick={() => setSearch("")}><X className="h-4 w-4" /></Button>}
         </div>
         <Popover open={filtersOpen} onOpenChange={setFiltersOpen}>
@@ -582,7 +582,7 @@ export function RecipeList({ routeState }: { routeState: RecipeRouteState }) {
             }
             description={
               isFiltered
-                ? "Search only checks recipe names and categories. Try adjusting the filters above or clear them to broaden results."
+                ? "Try fewer words, an ingredient or a tag. Clear filters to search your whole collection."
                 : "Start building your recipe collection by adding your first recipe!"
             }
             action={

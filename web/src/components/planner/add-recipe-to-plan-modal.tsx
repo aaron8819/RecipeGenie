@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/select"
 import { useRecipes, useCategories } from "@/hooks/use-recipes"
 import { useAddRecipeToPlan, useWeeklyPlan } from "@/hooks/use-planner"
-import { getWeekDays } from "./meal-planner.utils"
+import { getWeekDays, scheduleDayLabel } from "./meal-planner.utils"
 import { useAsyncSubmit } from "@/hooks/use-async-submit"
 import type { Recipe } from "@/types/database"
 import { cn, getErrorMessage } from "@/lib/utils"
@@ -51,6 +51,7 @@ export function AddRecipeToPlanModal({
   const [search, setSearch] = useState("")
   const [category, setCategory] = useState<string | null>(null)
   const [selectedRecipeId, setSelectedRecipeId] = useState<string | null>(null)
+  const [dayChoice, setDayChoice] = useState<number | null>(null)
 
   const { data: recipes } = useRecipes({
     search: search || null,
@@ -60,7 +61,9 @@ export function AddRecipeToPlanModal({
   const addToPlan = useAddRecipeToPlan()
   const { data: plan } = useWeeklyPlan(weekDate)
   const days = weekDate ? getWeekDays(weekDate) : []
-  const selectedDate = targetDayIndex != null ? days[targetDayIndex]?.date : undefined
+  const assignedDays = plan?.recipe_ids.map(id => plan.day_assignments?.[id]) ?? []
+  const selectedIndex = dayChoice ?? targetDayIndex
+  const selectedDate = selectedIndex != null ? days[selectedIndex]?.date : undefined
   const formatDate = (date: Date) => date.toLocaleDateString('en-US', {
     weekday: 'long', month: 'short', day: 'numeric', year: 'numeric',
   })
@@ -80,6 +83,7 @@ export function AddRecipeToPlanModal({
       setSearch("")
       setCategory(null)
       setSelectedRecipeId(null)
+      setDayChoice(null)
       resetSubmissionState()
     }
     onOpenChange(open)
@@ -92,7 +96,7 @@ export function AddRecipeToPlanModal({
       await addToPlan.mutateAsync({
         weekDate,
         recipeId: selectedRecipeId,
-        dayOfWeek: targetDayIndex != null ? (weekStartDay + targetDayIndex) % 7 : undefined,
+        dayOfWeek: selectedDate && selectedIndex != null ? (weekStartDay + selectedIndex) % 7 : undefined,
       })
       onAdded?.()
       handleOpenChange(false)
@@ -105,7 +109,7 @@ export function AddRecipeToPlanModal({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-w-xl max-h-[90dvh] flex flex-col overflow-hidden bg-shell p-6 sm:p-8" onCloseAutoFocus={onCloseAutoFocus}>
+      <DialogContent className="max-w-xl max-h-[90dvh] flex flex-col overflow-y-auto bg-shell p-4 sm:p-8" onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader className="shrink-0 pr-10">
           <DialogTitle className="font-display text-3xl font-semibold">
             Add Recipe to Plan
@@ -116,8 +120,27 @@ export function AddRecipeToPlanModal({
           </DialogDescription>
         </DialogHeader>
 
+        <label className="flex shrink-0 items-center gap-3 text-sm">
+          <span>Schedule</span>
+          <select
+            className="h-11 min-w-0 flex-1 rounded-lg border border-border-warm bg-card px-2 text-foreground"
+            aria-label="Schedule meal"
+            value={selectedIndex ?? -1}
+            disabled={isSubmitting}
+            onChange={event => {
+              setDayChoice(Number(event.target.value))
+              clearSubmissionError()
+            }}
+          >
+            <option value={-1}>Choose day later</option>
+            {days.map(({ date }, index) => (
+              <option key={date.getDay()} value={index}>{scheduleDayLabel(date, assignedDays)}</option>
+            ))}
+          </select>
+        </label>
+
         {/* Search and Filter */}
-        <div className="flex shrink-0 flex-col gap-2 mt-2 sm:flex-row">
+        <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
@@ -126,6 +149,7 @@ export function AddRecipeToPlanModal({
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value)
+                setSelectedRecipeId(null)
                 if (submissionError) clearSubmissionError()
               }}
               className="h-11 pl-9"
@@ -135,6 +159,7 @@ export function AddRecipeToPlanModal({
             value={category || "all"}
             onValueChange={(v) => {
               setCategory(v === "all" ? null : v)
+              setSelectedRecipeId(null)
               if (submissionError) clearSubmissionError()
             }}
           >
@@ -153,7 +178,7 @@ export function AddRecipeToPlanModal({
         </div>
 
         {/* Recipe List */}
-        <div className="flex-1 overflow-y-auto min-h-0 max-h-[400px] border rounded-lg mt-2" data-testid="add-meal-results">
+        <div className="flex-1 overflow-y-auto min-h-24 max-h-[400px] border rounded-lg" data-testid="add-meal-results">
           {!recipes || recipes.length === 0 ? (
             <p className="text-muted-foreground text-center py-8 text-sm">
               {search || category ? "No recipes match your search." : "No recipes available."}
@@ -166,12 +191,13 @@ export function AddRecipeToPlanModal({
                   <li key={recipe.id}>
                     <button
                       type="button"
+                      aria-pressed={selectedRecipeId === recipe.id}
                       onClick={() => {
                         setSelectedRecipeId(recipe.id)
                         if (submissionError) clearSubmissionError()
                       }}
                       className={cn(
-                        "w-full px-4 py-3 text-left transition-colors hover:bg-accent",
+                        "w-full px-4 py-3 text-left transition-colors hover:bg-primary/5",
                         selectedRecipeId === recipe.id && "bg-primary/10"
                       )}
                     >
@@ -220,14 +246,14 @@ export function AddRecipeToPlanModal({
           </p>
         ) : null}
 
-        <DialogFooter className="shrink-0 gap-2 mt-2">
+        <DialogFooter className="shrink-0 flex-row justify-end gap-2">
           <Button className="h-11" variant="outline" onClick={() => handleOpenChange(false)}>
             Cancel
           </Button>
           <Button
             className="h-11"
             onClick={handleAddToPlan}
-            disabled={!selectedRecipeId || addToPlan.isPending || isSubmitting}
+            disabled={!selectedRecipe || addToPlan.isPending || isSubmitting}
           >
             {addToPlan.isPending || isSubmitting ? "Adding..." : "Add to Plan"}
           </Button>

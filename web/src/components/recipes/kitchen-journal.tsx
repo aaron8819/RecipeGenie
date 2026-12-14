@@ -52,6 +52,7 @@ function JournalEntries({ onRecipe }: JournalProps) {
   const byId = new Map(recipes.data.map(recipe => [recipe.id, recipe]))
   const weeks = history.data
   const entries = weeks.flatMap(w => w.items)
+  const dishes = new Set(entries.map(entry => entry.recipe).filter(Boolean)).size
   const days = new Set(entries.map(meal => midnight(new Date(meal.at)).getTime())).size
   const peak = Math.max(1, ...weeks.map(w => w.items.length))
   const week = weeks[selected]
@@ -61,6 +62,7 @@ function JournalEntries({ onRecipe }: JournalProps) {
       <div className="bg-primary/5 px-4 pb-4 pt-3 sm:px-6">
         <p className="mb-3 text-sm text-muted-foreground">
           <strong className="text-foreground">{entries.length} {entries.length === 1 ? "meal" : "meals"}</strong>
+          {" · "}{dishes} {dishes === 1 ? "dish" : "dishes"}
           {" · "}{days} {days === 1 ? "day" : "days"} cooking
         </p>
         <div className="grid grid-cols-7 gap-0.5" role="group" aria-label="Choose a week">
@@ -115,10 +117,10 @@ export function KitchenJournal({ onRecipe }: JournalProps) {
       <DialogTrigger className="inline-flex min-h-11 items-center gap-1.5 rounded-md text-sm font-medium text-primary hover:underline">
         <BookOpen size={16} aria-hidden />Kitchen Journal
       </DialogTrigger>
-      <DialogContent className="block max-h-[88dvh] w-[calc(100%-1rem)] overflow-x-hidden p-0">
-        <div className="px-5 pb-4 pt-6">
+      <DialogContent className="block max-h-[88dvh] w-[calc(100%-1rem)] overflow-x-hidden rounded-2xl p-0 [&>button]:text-primary-foreground">
+        <div className="bg-primary px-5 pb-5 pt-6 text-primary-foreground">
           <DialogTitle className="pr-10 text-2xl" style={{ fontFamily: "var(--font-playfair), Georgia, serif" }}>Kitchen Journal</DialogTitle>
-          <DialogDescription className="mt-1">Your last seven weeks of cooking</DialogDescription>
+          <DialogDescription className="mt-1 text-primary-foreground/90">Your last seven weeks of cooking</DialogDescription>
         </div>
         <JournalEntries onRecipe={recipe => { setOpen(false); onRecipe(recipe) }} />
       </DialogContent>

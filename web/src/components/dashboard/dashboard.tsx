@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react';
 import { DashboardMealImage } from './dashboard-meal-image';
 import Link from 'next/link';
-import { Check, MoreHorizontal, Plus, UtensilsCrossed } from 'lucide-react';
+import { Check, Heart, MoreHorizontal, Plus, UtensilsCrossed } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -24,6 +24,7 @@ import { SwapMealDialog } from '@/components/planner/swap-meal-dialog';
 import { ShoppingSelectionDialog } from '@/components/shopping/shopping-selection-dialog';
 import { DashboardShoppingRow } from './dashboard-shopping-row';
 import {
+  derivePlannerProgress,
   groupRecipesByPlannerDay,
   isRecipeMadeForWeek,
   normalizeStoredDayAssignments,
@@ -56,6 +57,7 @@ import {
   parseLocalDate,
   toLocalNoonISOString,
 } from '@/lib/planner-utils';
+import { getAuthoredYieldText } from '@/lib/recipe-quantity';
 import { buildPlannerHref } from '@/lib/planner-route-state';
 import { buildRecipeDetailHref } from '@/lib/recipe-detail-navigation';
 import { getRecipeImageUrl } from '@/lib/supabase/storage';
@@ -427,6 +429,16 @@ function DashboardWeek({
       recipes.isLoading ||
       history.isLoading);
   const ready = !failed && !loading;
+  const progress = derivePlannerProgress({
+    recipes: recipes.data,
+    currentWeekDate: week,
+    madeRecipeIds: plan.data?.made_recipe_ids,
+    lastMadeMap: lastMade,
+  });
+  const nextDay = grouped.findIndex((meals, index) =>
+    index > todayIndex && meals.some((recipe) => !cooked(recipe)),
+  );
+  const nextMeal = grouped[nextDay]?.find((recipe) => !cooked(recipe));
   const range = days.length
     ? `${days[0].date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} – ${days[6].date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`
     : '';
@@ -558,18 +570,49 @@ function DashboardWeek({
   return (
     <div className="dashboard">
       <header className="dashboard-heading">
-        <span className="dashboard-eyebrow">YOUR KITCHEN, AT A GLANCE</span>
-        <h1 ref={heading} tabIndex={-1}>
-          Today
-        </h1>
-        <p>
-          {parseLocalDate(today).toLocaleDateString('en-US', {
-            weekday: 'long',
-            month: 'long',
-            day: 'numeric',
-            year: 'numeric',
-          })}
-        </p>
+        <div>
+          <h1 ref={heading} tabIndex={-1}>Today</h1>
+          <p>
+            {parseLocalDate(today).toLocaleDateString('en-US', {
+              weekday: 'long',
+              month: 'long',
+              day: 'numeric',
+              year: 'numeric',
+            })}
+          </p>
+        </div>
+        {ready && (
+          <nav className="dashboard-calendar" aria-label="Jump to a day this week">
+            <div>
+              <strong>This week</strong>
+              <span>{progress.total ? `${progress.made} of ${progress.total} ${progress.total === 1 ? 'meal' : 'meals'} cooked` : 'Open for planning'}</span>
+            </div>
+            <ol>
+              {days.map((day, index) => {
+                const meals = grouped[index];
+                const done = meals.filter(cooked).length;
+                const label = day.date.toLocaleDateString('en-US', {
+                  weekday: 'long', month: 'short', day: 'numeric',
+                });
+                return (
+                  <li key={day.dayName}>
+                    <a
+                      href={`#dashboard-day-${index}`}
+                      aria-current={index === todayIndex ? 'date' : undefined}
+                      aria-label={`${label}, ${meals.length ? `${done} of ${meals.length} cooked` : 'no meals planned'}`}
+                    >
+                      <span>{day.dayName}</span>
+                      <strong>{day.dayNumber}</strong>
+                      {meals.length > 0 && (done === meals.length
+                        ? <Check size={13} strokeWidth={3} aria-hidden />
+                        : <i aria-hidden />)}
+                    </a>
+                  </li>
+                );
+              })}
+            </ol>
+          </nav>
+        )}
       </header>
       <div className="dashboard-grid">
         <section
@@ -639,33 +682,43 @@ function DashboardWeek({
                       {recipe.total_time_minutes
                         ? `${recipe.total_time_minutes} min · `
                         : ''}
-                      {recipe.servings} servings
+                      {getAuthoredYieldText(recipe.yield_metadata, recipe.servings)}
+                      {recipe.favorite && <span className="dashboard-favorite">
+                        <Heart size={13} fill="currentColor" aria-hidden /> Favorite
+                      </span>}
                     </p>
-                    <Button
-                      className="min-h-11 w-full"
-                      variant={cooked(recipe) ? 'secondary' : 'default'}
-                      disabled={cooked(recipe) || pending.has(recipe.id)}
-                      onClick={() => markCooked(recipe)}
-                    >
-                      <Check className="mr-2 h-4 w-4" />
-                      {cooked(recipe) ? 'Cooked' : 'Mark as cooked'}
-                    </Button>
+                    <div className="dashboard-cook-actions">
+                      <Button asChild className="min-h-11">
+                        <Link href={buildRecipeDetailHref(recipe.id, 'dashboard')}>
+                          {cooked(recipe) ? 'View recipe' : 'Start cooking'} →
+                        </Link>
+                      </Button>
+                      <Button
+                        className="min-h-11"
+                        variant="outline"
+                        disabled={cooked(recipe) || pending.has(recipe.id)}
+                        onClick={() => markCooked(recipe)}
+                      >
+                        <Check className="mr-1 h-4 w-4" />
+                        {cooked(recipe) ? 'Cooked' : 'Mark as cooked'}
+                      </Button>
+                    </div>
                   </article>
                 );
               })}
-              {todayMeals.length % 2 === 1 && (
-                <Button
-                  variant="outline"
-                  className="dashboard-plan-card"
-                  onClick={(event) => openAdd(todayIndex, event.currentTarget)}
-                >
-                  <Plus className="h-6 w-6" />
-                  <span>
-                    Plan a meal<small>Add a recipe to today’s plan</small>
-                  </span>
-                </Button>
-              )}
             </div>
+          )}
+          {ready && nextMeal && todayMeals.every(cooked) && (
+            <Link
+              className="dashboard-next-meal"
+              href={buildRecipeDetailHref(nextMeal.id, 'dashboard')}
+            >
+              <span>
+                <small>Next up · {days[nextDay].date.toLocaleDateString('en-US', { weekday: 'long' })}</small>{' '}
+                <strong>{nextMeal.name}</strong>
+              </span>
+              <span aria-hidden>→</span>
+            </Link>
           )}
         </section>
         <ShoppingPreview />
@@ -720,6 +773,8 @@ function DashboardWeek({
                   <div
                     className={`dashboard-day-row ${index === todayIndex ? 'dashboard-is-today' : ''}`}
                     key={index}
+                    id={`dashboard-day-${index}`}
+                    tabIndex={-1}
                   >
                     <div className="dashboard-day-date">
                       <span>{day.dayName.slice(0, 3)}</span>
@@ -741,11 +796,11 @@ function DashboardWeek({
                             className="dashboard-meal-title"
                             href={buildRecipeDetailHref(recipe.id, 'dashboard')}
                           >
-                            {recipe.name}
+                            {recipe.name}{' '}
                             <small>
                               {cooked(recipe)
                                 ? '✓ Cooked'
-                                : `${recipe.servings} servings`}
+                                : getAuthoredYieldText(recipe.yield_metadata, recipe.servings)}
                             </small>
                           </Link>
                           {!cooked(recipe) && (

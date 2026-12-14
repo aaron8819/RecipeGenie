@@ -39,7 +39,7 @@ function BottomNavItem({
       />
       <span
         className={cn(
-          "text-xs font-medium transition-colors",
+          "text-xs max-[360px]:text-[10px] font-medium transition-colors",
           isHighlighted ? "text-primary" : "text-muted-foreground"
         )}
       >
@@ -85,7 +85,7 @@ export function BottomNav() {
                 "min-h-11 min-w-0 flex-1 rounded-lg",
                 "active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset",
                 isSelected
-                  ? "text-primary"
+                  ? "text-primary bg-primary/[0.08]"
                   : "text-muted-foreground hover:text-foreground"
               )}
             >
