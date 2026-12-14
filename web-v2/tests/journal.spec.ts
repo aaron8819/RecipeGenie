@@ -51,16 +51,18 @@ test('separate history and title retries preserve truthful totals', async ({ pag
   await page.route('**/recipes/journal?read=events*', (route) => route.fulfill({ status: 503 }), {
     times: 1,
   })
-  await page.route('**/recipes/journal?read=titles*', (route) => route.fulfill({ status: 503 }), {
-    times: 1,
-  })
+  // A development Strict Mode remount may cancel the first title request.
+  const titles = '**/recipes/journal?read=titles*'
+  await page.route(titles, (route) => route.fulfill({ status: 503 }))
   await page.goto('/recipes')
+  await page.waitForLoadState('networkidle')
   await page.getByRole('button', { name: 'Kitchen Journal', exact: true }).click()
   const modal = page.getByRole('dialog')
   await expect(modal.getByText(/load cooking history/)).toBeVisible()
   await expect(modal.locator('.journal-total')).toHaveCount(0)
   await modal.getByText('Retry').click()
   await expect(modal.getByText(/load recipe titles/)).toBeVisible()
+  await page.unroute(titles)
   await expect(modal.locator('.journal-total b')).toHaveText('22')
   await modal.getByText('Retry').click()
   await expect(modal.getByRole('link')).toHaveCount(2)
@@ -69,6 +71,7 @@ test('separate history and title retries preserve truthful totals', async ({ pag
 test('recomputes the window at local midnight across a week boundary', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-03-08T23:55:00-05:00') })
   await page.goto('/recipes')
+  await page.waitForLoadState('networkidle')
   await page.getByRole('button', { name: 'Kitchen Journal', exact: true }).click()
   const current = page.getByRole('button', { pressed: true, name: /Week of/ })
   await expect(current).toHaveAccessibleName(/Mar 2, 2026/)

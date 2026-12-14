@@ -106,3 +106,23 @@ test('recovers from a malformed ingredient without losing the URL', async ({ pag
   await expect(page.getByRole('heading', { name: 'Ingredients' })).toBeVisible()
   await expect(page).toHaveURL(/q=salmon/)
 })
+
+test.describe('following the method', () => {
+  test.use({ viewport: { width: 320, height: 640 }, hasTouch: true })
+
+  test('move the active step without losing prep progress', async ({ page }) => {
+    await page.goto(salmon)
+    await page.waitForLoadState('networkidle')
+    const ingredient = page.getByRole('checkbox').first()
+    await ingredient.check()
+    const steps = page.locator('.method-step')
+    await steps.first().tap()
+    await expect(steps.first()).toHaveAttribute('aria-pressed', 'true')
+    await steps.nth(1).tap()
+    await expect(steps.first()).toHaveAttribute('aria-pressed', 'false')
+    await expect(steps.nth(1)).toHaveAttribute('aria-pressed', 'true')
+    await steps.nth(1).press('Enter')
+    await expect(steps.nth(1)).toHaveAttribute('aria-pressed', 'false')
+    await expect(ingredient).toBeChecked()
+  })
+})

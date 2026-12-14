@@ -197,3 +197,10 @@ body:has(.journal[open]) {
     font-size: 14px;
   }
 }
+.journal-total em {
+  display: block;
+  color: var(--muted);
+  font-size: 14px;
+  font-style: normal;
+  margin-top: 3px;
+}

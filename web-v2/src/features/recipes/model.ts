@@ -12,8 +12,14 @@ export type Summary = {
   lastMade: string | null
   timesMade: number
 }
-export type Ingredient = { name: string; measure: Measure; alternatives?: string[] }
+export type Ingredient = {
+  name: string
+  measure: Measure
+  alternatives?: string[]
+  stored?: Record<string, unknown>
+}
 export type Recipe = Summary & {
+  authoredYield?: boolean
   source?: string
   revision: string
   description: string

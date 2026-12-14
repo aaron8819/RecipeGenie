@@ -28,7 +28,7 @@ export function validateSummary(r: Recipe): Summary {
     yield: r.yield,
   }
 }
-export function findRecipe(recipes: Recipe[], id: string) {
+export function findRecipe(recipes: Recipe[], id: string, allowMissingMethod = false) {
   if (!uuid.test(id)) return null
   const r = recipes.find((row) => row.id === id.toLowerCase())
   if (!r) return null
@@ -36,7 +36,7 @@ export function findRecipe(recipes: Recipe[], id: string) {
   if (
     !r.revision ||
     !r.ingredients.length ||
-    !r.method.length ||
+    (!allowMissingMethod && !r.method.length) ||
     r.method.some((g) => !g.steps.length || g.steps.some((step) => !step.trim())) ||
     r.ingredients.some((g) => !g.items.length || g.items.some((i) => !i.name.trim()))
   )

@@ -2,8 +2,7 @@
 import { persist } from './persist'
 import { useRouter } from 'next/navigation'
 import { dateKey } from '../../lib/planner-utils'
-import { useTransition } from 'react'
-import { useState } from 'react'
+import { useTransition, useState } from 'react'
 import { useBook, type Box } from './book'
 import { Editor } from './editor'
 import { Notice } from './notice'
@@ -178,10 +177,10 @@ export function Article({
       <div className={!box && r.photo === null ? 'hero text-hero' : 'hero'}>
         <div>
           <small>
-            {r.category} · {r.tags.join(' · ')}
+            {[r.category, ...r.tags].join(' · ')}
           </small>
           <h1>{r.name}</h1>
-          <p>{r.description}</p>
+          {r.description && <p>{r.description}</p>}
           <Meta r={r} />
           {r.source && (
             <a className="recipe-source" href={r.source} target="_blank" rel="noreferrer">
@@ -203,17 +202,7 @@ export function Article({
           kind={r.kind}
         />
         <div>
-          <h2>Method</h2>
-          {r.method.map((g, i) => (
-            <section key={i}>
-              {g.label && <h3>{g.label}</h3>}
-              <ol>
-                {g.steps.map((step, j) => (
-                  <li key={j}>{step}</li>
-                ))}
-              </ol>
-            </section>
-          ))}
+          <Method key={r.id + r.revision} groups={r.method} />
           {!!r.notes.length && (
             <div className="notes">
               <h3>Kitchen notes</h3>
@@ -225,5 +214,42 @@ export function Article({
         </div>
       </div>
     </article>
+  )
+}
+
+function Method({ groups }: { groups: Recipe['method'] }) {
+  const [current, select] = useState<number | null>(null)
+  let offset = 0
+  return (
+    <>
+      <h2>Method</h2>
+      <p className="method-hint">
+        {groups.some((group) => group.steps.length)
+          ? 'Tap a step to keep your place.'
+          : 'No instructions saved for this recipe.'}
+      </p>
+      {groups.map((group, i) => (
+        <section key={i}>
+          {group.label && <h3>{group.label}</h3>}
+          <ol>
+            {group.steps.map((text) => {
+              const step = ++offset
+              return (
+                <li key={step}>
+                  <button
+                    className="method-step"
+                    aria-pressed={step === current}
+                    onClick={() => select(step === current ? null : step)}
+                  >
+                    <span>{step}</span>
+                    {text}
+                  </button>
+                </li>
+              )
+            })}
+          </ol>
+        </section>
+      ))}
+    </>
   )
 }

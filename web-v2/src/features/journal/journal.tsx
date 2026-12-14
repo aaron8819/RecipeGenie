@@ -134,6 +134,9 @@ function Timeline({ today, owner, retry }: { today: number; owner: string; retry
     )
   if (!weeks) return <p role="status">Opening your journal…</p>
   const total = weeks.reduce((n, w) => n + w.items.length, 0)
+  const days = new Set(
+    weeks.flatMap((w) => w.items.map((m) => midnight(new Date(m.at)).getTime()))
+  ).size
   const peak = Math.max(1, ...weeks.map((w) => w.items.length))
   const week = weeks[selected]
   return (
@@ -141,7 +144,10 @@ function Timeline({ today, owner, retry }: { today: number; owner: string; retry
       <div className="journal-panel">
         <div className="journal-total">
           <b>{total}</b>
-          <span>Meals in the last seven weeks</span>
+          <span>
+            {total === 1 ? 'Meal' : 'Meals'} in the last seven weeks
+            {days > 0 && <em>Cooked on {days} {days === 1 ? 'day' : 'days'}</em>}
+          </span>
         </div>
         <div className="journal-chart" role="group" aria-label="Cooking by week">
           {weeks.map((w, i) => (

@@ -60,7 +60,7 @@ function shopping(row: Row | undefined, pantry: string[]) {
   // Inventory checks do not establish full compatibility. V1's authoritative reader still owns document validation.
   return 'v' + d.schemaVersion + '-needs-validation'
 }
-export function meals(row: Row) {
+export function meals(row: Row, strict = false) {
   const ids = row.recipe_uuids
   const days = record(row.day_assignment_recipe_uuids)
   const made = row.made_recipe_uuids === undefined ? [] : row.made_recipe_uuids
@@ -71,7 +71,8 @@ export function meals(row: Row) {
     !Array.isArray(made) ||
     !made.every((id) => ids.includes(id)) ||
     new Set(made).size !== made.length ||
-    Object.keys(days).some((id) => !ids.includes(id))
+    // V1 can retain assignments after removal. Only membership creates a meal.
+    Object.keys(days).some((id) => !validId(id) || (strict && !ids.includes(id)))
   )
     throw Error('Invalid membership')
   return ids.map((id) => {
@@ -141,7 +142,7 @@ export async function inspectKitchen(owner: string, get: (path: string) => Promi
   for (const row of recipes) {
     try {
       const r = mapRecipe(row, true)
-      if (!findRecipe([r], r.id)) throw Error('Invalid recipe')
+      if (!findRecipe([r], r.id, true)) throw Error('Invalid recipe')
       try {
         scaleAll(
           r.ingredients.flatMap((g) => g.items.map((i) => i.measure)),
@@ -171,7 +172,7 @@ export async function inspectKitchen(owner: string, get: (path: string) => Promi
   const saved = plans.map(accountWeek)
   const weeks = saved.map((week) => week.entries)
   const planned = weeks.flat()
-  const reused = templates.flatMap(meals)
+  const reused = templates.flatMap((row) => meals(row))
   const pantry = await read('pantry_items')
   if (pantry.some((r) => typeof r.item !== 'string' || !r.item.trim()))
     throw Error('Invalid pantry entry')

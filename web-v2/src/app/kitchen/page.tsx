@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { localMode } from '@/features/recipes/local'
+import { accountMode } from '@/features/recipes/local'
 import { Photo } from '@/photo'
 import { slots } from '@/features/planner/plan'
 import { dayOf } from '@/lib/planner-utils'
@@ -20,7 +20,7 @@ export default async function Page({
 }: {
   searchParams: Promise<{ view?: string; recipe?: string }>
 }) {
-  if (localMode()) notFound()
+  if (accountMode()) notFound()
   const { view = 'Today', recipe } = await searchParams
   const { recipes, days, week, history, today, pantry, purchases } = kitchen()
   const selected = recipes.find((r) => r.id === recipe)

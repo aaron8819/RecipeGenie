@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation'
-import { localMode } from '@/features/recipes/local'
+import { accountMode } from '@/features/recipes/local'
 import { Shopping } from '@/features/shopping/shopping'
 export const metadata = { title: 'Shopping' }
 export default async function Page({
@@ -7,7 +7,7 @@ export default async function Page({
 }: {
   searchParams: Promise<{ recipe?: string; servings?: string; week?: string | string[] }>
 }) {
-  if (localMode()) notFound()
+  if (accountMode()) notFound()
   const { week, recipe, servings } = await searchParams
   return (
     <Shopping

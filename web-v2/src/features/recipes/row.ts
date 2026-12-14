@@ -98,12 +98,19 @@ export function mapRecipe(row: Record<string, unknown>, detail: boolean): Recipe
     lastMade: null,
     timesMade: 0,
     revision: text(row.updated_at ?? id),
+    authoredYield: !!yieldInfo,
     description: yieldInfo ? text(yieldInfo.authoredText) : '',
     notes: detail ? strings(row.notes) : [],
     ingredients: sections.map((s) => {
       const g = record(s)
       if (!Array.isArray(g.ingredients)) invalid()
-      return { label: label(g.label), items: g.ingredients.map(ingredient) }
+      return {
+        label: label(g.label),
+        items: g.ingredients.map((item) => {
+          const parsed = ingredient(item)
+          return detail ? { ...parsed, stored: record(item) } : parsed
+        }),
+      }
     }),
     method: steps.map((s) => {
       const g = record(s)

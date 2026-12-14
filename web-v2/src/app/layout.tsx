@@ -1,6 +1,6 @@
 import { KitchenSwitch } from './kitchen-switch'
 import '@/styles/editor.css'
-import { localMode } from '@/features/recipes/local'
+import { accountMode } from '@/features/recipes/local'
 import { KitchenBadge } from '@/features/recipes/session'
 import { headers } from 'next/headers'
 import Link from 'next/link'
@@ -24,7 +24,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
               Recipe Genie
             </Link>
             <KitchenSwitch>
-              {!localMode() && (
+              {!accountMode() && (
                 <nav aria-label="Kitchen" className="kitchen-nav">
                   <Link href="/recipes">Recipes</Link>
                   <Link href="/today">Today</Link>

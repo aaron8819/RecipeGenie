@@ -236,3 +236,8 @@ it.each([1, 2, 3, 4])(
     expect(document).toEqual(before)
   }
 )
+it('ignores stale V1 assignments when viewing but refuses a lossy rewrite', () => {
+  const legacy = { ...week, recipe_uuids: [b] }
+  expect(meals(legacy)).toEqual([{ id: b, day: 2, cooked: true }])
+  expect(() => meals(legacy, true)).toThrow('Invalid membership')
+})

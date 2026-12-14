@@ -83,7 +83,7 @@ export function accountReads(owner: string, get: (path: string) => Promise<Respo
       if (data.length > 1) throw Error('Ambiguous recipe')
       return findRecipe(
         data.map((row) => mapRecipe(row, true)),
-        id
+        id, true
       )
     },
   }

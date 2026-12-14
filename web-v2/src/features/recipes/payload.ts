@@ -3,6 +3,8 @@ import { draftFor, type Draft } from './draft'
 import type { Ingredient, Recipe } from './model'
 
 function encode(i: Ingredient) {
+  // The server re-reads original ingredients before parsing the submitted draft.
+  if (i.stored) return i.stored
   const base = { item: i.name, alternatives: i.alternatives }
   const m = i.measure
   if ('wording' in m) return { ...base, unit: '', amount: m.wording || null }
@@ -44,13 +46,19 @@ function encode(i: Ingredient) {
 }
 export function recipePayload(draft: Draft, original: Recipe | undefined, r: Recipe) {
   const before = draftFor(original)
-  if (r.kind !== 'servings' || r.source || r.description)
+  if (original?.authoredYield) {
+    // V1 authored yield can differ from the legacy servings projection.
+    if (r.kind !== original.kind || r.yield !== original.yield || r.description !== original.description)
+      throw Error('Edit this recipe’s original yield in the original kitchen.')
+  } else if (r.kind !== 'servings' || r.description)
+    throw Error('Use servings and put descriptions in Kitchen notes.')
+  if (r.source)
     throw Error('This kitchen supports servings, with links and descriptions in Kitchen notes.')
   return {
-    name: r.name,
-    category: r.category,
-    servings: r.yield,
-    total_time_minutes: r.minutes,
+    ...(original && draft.name === before.name ? {} : { name: r.name }),
+    ...(original && draft.category === before.category ? {} : { category: r.category }),
+    ...(original && r.yield === original.yield ? {} : { servings: r.yield }),
+    ...(original && draft.minutes === before.minutes ? {} : { total_time_minutes: r.minutes }),
     ...(original && draft.tags === before.tags ? {} : { tags: r.tags }),
     ...(original && draft.notes === before.notes ? {} : { notes: r.notes }),
     ...(original && draft.method === before.method ? {} : { instruction_sections: r.method }),

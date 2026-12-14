@@ -38,3 +38,30 @@ it('prevents dropping unsupported recipe fields on save', () => {
     expect(() => recipePayload(draft, undefined, parseDraft(draft))).toThrow()
   }
 })
+it('keeps V1 yield metadata and the separate servings projection on a rename', () => {
+  const original = mapRecipe({
+    ...row, recipe_uuid: r.id, favorite: false, servings: 4,
+    yield_metadata: {
+      version: 1, kind: 'items', authoredText: 'Makes a dozen',
+      scalingBasis: { numerator: '12', denominator: '1' },
+    },
+  }, true)
+  const draft = { ...draftFor(original), name: 'Breakfast' }
+  expect(recipePayload(draft, original, parseDraft(draft, original))).toEqual({ name: 'Breakfast' })
+  const changed = { ...draft, count: '10' }
+  expect(() => recipePayload(changed, original, parseDraft(changed, original))).toThrow('yield')
+})
+it('preserves distinct original rows when adding to identically worded ingredients', () => {
+  const ingredients = [
+    { item: 'beans', modifier: 'drained', unit: 'cup', amount: '1' },
+    { item: 'beans, drained', unit: 'cup', amount: 1 },
+  ]
+  const original = mapRecipe({
+    ...row, recipe_uuid: r.id, favorite: false,
+    ingredient_sections: [{ label: null, ingredients }],
+  }, true)
+  const draft = draftFor(original)
+  draft.ingredients += '\n1 lemon'
+  const patch = recipePayload(draft, original, parseDraft(draft, original))
+  expect(patch.ingredient_sections?.[0].ingredients.slice(0, 2)).toEqual(ingredients)
+})

@@ -267,7 +267,6 @@ article .meta {
   gap: 6%;
   margin-top: 38px;
   align-items: start;
-  counter-reset: step;
 }
 aside {
   padding: 26px;
@@ -320,15 +319,21 @@ aside em {
   text-decoration: line-through;
   color: var(--muted);
 }
-.prep li {
-  font: 20px/1.6 Georgia, serif;
-  margin: 20px 0;
-  display: flex;
-  gap: 18px;
+.method-hint {
+  color: var(--muted);
+  font-size: 14px;
+  margin: 6px 0 14px;
 }
-.prep li:before {
-  counter-increment: step;
-  content: counter(step);
+.method-step {
+  font: 20px/1.6 Georgia, serif;
+  text-align: left;
+  display: flex;
+  gap: 14px;
+  padding: 12px;
+  border-radius: 16px;
+  width: 100%;
+}
+.method-step span {
   background: var(--sage);
   width: 34px;
   height: 34px;
@@ -337,6 +342,18 @@ aside em {
   text-align: center;
   font-size: 17px;
   line-height: 34px;
+}
+.method-step[aria-pressed='true'] {
+  background: var(--sage);
+}
+.method-step[aria-pressed='true'] span {
+  background: var(--forest);
+  color: white;
+}
+@media print {
+  .method-hint {
+    display: none;
+  }
 }
 .notes {
   background: #f4eddc;
@@ -486,7 +503,7 @@ aside em {
   .prep {
     margin-top: 24px;
   }
-  .prep li {
+  .method-step {
     font-size: 18px;
   }
 }

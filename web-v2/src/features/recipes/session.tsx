@@ -3,14 +3,38 @@ import { AccountNav } from '@/app/kitchen-switch'
 import 'server-only'
 import { cookies, headers } from 'next/headers'
 import { redirect } from 'next/navigation'
-import { localMode, ownerReads, passwordLogin } from './local'
+import { cache } from 'react'
+import {
+  hostedReadOnly,
+  logout,
+  SessionRejected,
+  verifiedLogin,
+  verifyCode,
+  type LoginResult,
+} from './hosted-readonly'
+import { hostedConfig, hostedCookie, hostedOptions, open, seal } from './hosted-session'
+import { hostedMode, localMode, ownerReads, passwordLogin } from './local'
 import { issue, lookup, revoke } from './pilot-session'
 import { SessionWatch } from './session-watch'
 const cookie = 'rg-v2-local'
 function pilot() {
   return process.env.RG_V2_SOURCE === 'local-readonly'
 }
+const preview = cache(async () => {
+  const config = hostedConfig(await headers())
+  const session = open(config, (await cookies()).get(hostedCookie)?.value)
+  if (!session || session.factor) return null
+  try {
+    const source = await hostedReadOnly(config.target, session.token, fetch)
+    return { session, source }
+  } catch (error) {
+    if (error instanceof SessionRejected) return null
+    throw error
+  }
+})
+
 export async function pilotStatus() {
+  if (hostedMode()) return (await preview())?.session.version ?? null
   if (!pilot()) return null
   await checkHost()
   const entry = lookup((await cookies()).get(cookie)?.value)
@@ -22,6 +46,7 @@ async function checkHost() {
     throw Error('Local cookbook requires loopback port 3107')
 }
 export async function cookbook() {
+  if (hostedMode()) return (await preview())?.source ?? null
   if (!localMode()) return import('./read')
   await checkHost()
   const id = (await cookies()).get(cookie)?.value
@@ -32,15 +57,49 @@ export async function cookbook() {
   if (!source) revoke(id)
   return lookup(id) === session ? source : null
 }
+async function signInPreview(data: FormData) {
+  const config = hostedConfig(await headers(), true)
+  const jar = await cookies()
+  const pending = open(config, jar.get(hostedCookie)?.value)
+  const verifying = data.has('code')
+  if (verifying && !pending?.factor) redirect('/recipes?login=expired')
+  let result: LoginResult | null
+  try {
+    result =
+      verifying && pending?.factor
+        ? await verifyCode(
+            config.target,
+            pending.token,
+            pending.factor,
+            String(data.get('code')).trim(),
+            fetch,
+          )
+        : await verifiedLogin(
+            config.target,
+            String(data.get('email')).trim(),
+            String(data.get('password')),
+            fetch,
+          )
+    if (result) {
+      const session = seal(config, result)
+      jar.set(hostedCookie, session.value, { ...hostedOptions, maxAge: session.lifetime })
+    }
+  } catch {
+    redirect('/recipes?login=offline')
+  }
+  if (!result) redirect('/recipes?login=failed')
+  redirect('/recipes')
+}
 async function signIn(data: FormData) {
   'use server'
+  if (hostedMode()) return signInPreview(data)
   await checkHost()
   const jar = await cookies()
   let token
   try {
     token = await (rehearsal()?.login ?? passwordLogin)(
       String(data.get('email')).trim(),
-      String(data.get('password'))
+      String(data.get('password')),
     )
   } catch {
     redirect('/recipes?login=offline')
@@ -59,6 +118,20 @@ async function signIn(data: FormData) {
 }
 async function signOut() {
   'use server'
+  if (hostedMode()) {
+    const config = hostedConfig(await headers(), true)
+    const jar = await cookies()
+    const session = open(config, jar.get(hostedCookie)?.value)
+    jar.set(hostedCookie, '', { ...hostedOptions, maxAge: 0 })
+    if (session) {
+      try {
+        await logout(config.target, session.token, fetch)
+      } catch {
+        redirect('/recipes?login=logout-offline')
+      }
+    }
+    redirect('/recipes')
+  }
   await checkHost()
   const jar = await cookies()
   if (pilot()) revoke(jar.get(cookie)?.value)
@@ -71,7 +144,7 @@ async function signOut() {
   redirect('/recipes')
 }
 export async function KitchenBadge() {
-  if (!localMode())
+  if (!hostedMode() && !localMode())
     return (
       <span className="sample">
         <i />
@@ -79,13 +152,22 @@ export async function KitchenBadge() {
       </span>
     )
   const id = (await cookies()).get(cookie)?.value
-  const session = pilot() ? lookup(id) : undefined
-  const signedIn = pilot() ? !!session : !!id
+  const session = hostedMode()
+    ? (await preview().catch(() => null))?.session
+    : pilot()
+      ? lookup(id)
+      : undefined
+  const signedIn = hostedMode() || pilot() ? !!session : !!id
   const enabled = process.env.RG_V2_SOURCE === 'local' && !!process.env.RG_V2_WRITE_OWNERS
   return (
     <>
       {session && (
-        <SessionWatch key={session.version} version={session.version} expires={session.expires} />
+        <SessionWatch
+          key={session.version}
+          version={session.version}
+          expires={session.expires}
+          intervalMs={hostedMode() ? 30000 : 3000}
+        />
       )}
       {signedIn && <AccountNav />}
       <div className="localBadge">
@@ -99,7 +181,55 @@ export async function KitchenBadge() {
     </>
   )
 }
-export function Login({ status }: { status?: string | string[] }) {
+export async function Login({ status }: { status?: string | string[] }) {
+  if (hostedMode()) {
+    const config = hostedConfig(await headers())
+    const pending = open(config, (await cookies()).get(hostedCookie)?.value)?.factor
+    return (
+      <form className="login" action={signIn}>
+        <small>Private preview · Read only</small>
+        <h1>{pending ? 'Check your authenticator' : 'Open your cookbook'}</h1>
+        <p>
+          {pending
+            ? 'Enter the six-digit code for Recipe Genie.'
+            : 'Sign in with your existing Recipe Genie account. For privacy, sign in again after an hour.'}
+        </p>
+        {status && (
+          <p role="alert">
+            {status === 'offline'
+              ? 'Your kitchen is unavailable. Please try again.'
+              : status === 'logout-offline'
+                ? 'Signed out on this device. We couldn’t confirm sign-out with the server.'
+                : status === 'expired'
+                  ? 'The code window has expired. Please sign in again.'
+                  : pending
+                    ? 'Check the latest code and try again.'
+                    : 'Check your email and password and try again.'}
+          </p>
+        )}
+        {pending ? (
+          <>
+            <label>
+              Verification code
+              <input
+                name="code"
+                inputMode="numeric"
+                pattern="[0-9]{6}"
+                autoComplete="one-time-code"
+                required
+              />
+            </label>
+            <button>Verify</button>
+            <button formAction={signOut} formNoValidate>
+              Cancel
+            </button>
+          </>
+        ) : (
+          <Credentials />
+        )}
+      </form>
+    )
+  }
   return (
     <form className="login" action={signIn}>
       <small>
@@ -117,6 +247,14 @@ export function Login({ status }: { status?: string | string[] }) {
             : 'Check your email and password and try again.'}
         </p>
       )}
+      <Credentials />
+    </form>
+  )
+}
+
+function Credentials() {
+  return (
+    <>
       <label>
         Email
         <input name="email" type="email" autoComplete="username" required />
@@ -126,6 +264,6 @@ export function Login({ status }: { status?: string | string[] }) {
         <input name="password" type="password" autoComplete="current-password" required />
       </label>
       <button>Sign in</button>
-    </form>
+    </>
   )
 }

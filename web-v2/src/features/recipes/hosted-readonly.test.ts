@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { hostedReadOnly, validateRead, verifiedLogin } from './hosted-readonly'
+import { hostedReadOnly, logout, validateRead, verifiedLogin, verifyCode } from './hosted-readonly'
 import { parseFilters } from './route-state'
 import { localMode } from './local'
 vi.mock('server-only', () => ({}))
@@ -70,11 +70,11 @@ it('reads all seven table families through a verified owner with no command surf
         'shopping_list',
         'pantry_items',
         'user_config',
-      ].map((t) => '/rest/v1/' + t)
-    )
+      ].map((t) => '/rest/v1/' + t),
+    ),
   )
 })
-it('keeps hosted access unreachable from the existing runtime switch', () => {
+it('never routes hosted credentials to the local gateway', () => {
   vi.stubEnv('RG_V2_SOURCE', 'hosted-readonly')
   expect(localMode).toThrow()
 })
@@ -152,8 +152,8 @@ it('checks the destination before handing a password to the transport', async ()
       { ...target, origin: origin + '.invalid' },
       'owner@example.test',
       'test-only',
-      send
-    )
+      send,
+    ),
   ).rejects.toThrow()
   expect(send).not.toHaveBeenCalled()
 })
@@ -191,12 +191,105 @@ it('limits the session to the shorter of the provider lifetime and verified toke
         credentials: 'omit',
         redirect: 'error',
         cache: 'no-store',
-      })
+      }),
     )
     expect(send).toHaveBeenNthCalledWith(
       2,
       origin + '/auth/v1/user',
-      expect.objectContaining({ method: 'GET' })
+      expect.objectContaining({ method: 'GET' }),
     )
   }
+})
+
+const email = 'owner@example.test'
+const approved = { ...target, ownerEmail: email }
+const factor = 'cccccccc-cccc-4000-8000-cccccccccccc'
+const identity = {
+  id: owner,
+  email,
+  email_confirmed_at: new Date().toISOString(),
+  factors: [{ id: factor, status: 'verified', factor_type: 'totp' }],
+}
+it('requires a confirmed email and the pinned owner before MFA', async () => {
+  const send = vi.fn()
+  expect(await verifiedLogin(approved, 'other@example.test', 'test-only', send)).toBeNull()
+  expect(send).not.toHaveBeenCalled()
+  for (const invalid of [
+    { email_confirmed_at: null },
+    { email: 'other@example.test' },
+    { id: other },
+    { factors: [{ status: 'verified', factor_type: 'phone' }] },
+  ]) {
+    send.mockResolvedValueOnce(Response.json({ ...identity, ...invalid }))
+    await expect(hostedReadOnly(approved, token(), send)).rejects.toThrow()
+  }
+})
+it('requires AAL2 for every read when an authenticator is enrolled', async () => {
+  const jwt = token({ aal: 'aal1' })
+  const send = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ access_token: jwt, expires_in: 60 }))
+    .mockResolvedValueOnce(Response.json(identity))
+    .mockResolvedValueOnce(Response.json(identity))
+  const pending = await verifiedLogin(approved, email, 'test-only', send)
+  expect(pending?.factor).toBe(factor)
+  await expect(hostedReadOnly(approved, jwt, send)).rejects.toThrow('Second factor')
+  expect(send).toHaveBeenCalledTimes(3)
+})
+it('challenges the saved factor and re-verifies the upgraded session', async () => {
+  const jwt = token({ aal: 'aal1' })
+  const challenge = 'dddddddd-dddd-4000-8000-dddddddddddd'
+  for (const aal of ['aal1', 'aal2']) {
+    const elevated = token({ aal })
+    const send = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ id: challenge }))
+      .mockResolvedValueOnce(Response.json({ access_token: elevated, expires_in: 60 }))
+      .mockResolvedValueOnce(Response.json(identity))
+    const result = await verifyCode(approved, jwt, factor, '123456', send)
+    expect(send).toHaveBeenNthCalledWith(
+      1,
+      origin + '/auth/v1/factors/' + factor + '/challenge',
+      expect.objectContaining({ method: 'POST', redirect: 'error' }),
+    )
+    expect(send).toHaveBeenNthCalledWith(
+      2,
+      origin + '/auth/v1/factors/' + factor + '/verify',
+      expect.objectContaining({
+        body: JSON.stringify({ code: '123456', challenge_id: challenge }),
+      }),
+    )
+    expect(send).toHaveBeenNthCalledWith(
+      3,
+      origin + '/auth/v1/user',
+      expect.objectContaining({
+        headers: expect.objectContaining({ Authorization: 'Bearer ' + elevated }),
+      }),
+    )
+    if (aal === 'aal1') expect(result).toBeNull()
+    else expect(result?.token).toBe(elevated)
+  }
+})
+it('handles wrong codes and expired challenges without opening the kitchen', async () => {
+  const send = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ id: owner }))
+    .mockResolvedValueOnce(new Response(null, { status: 422 }))
+  expect(await verifyCode(approved, token(), factor, 'invalid', send)).toBeNull()
+  expect(await verifyCode(approved, token({ exp: 0 }), factor, '123456', send)).toBeNull()
+  expect(send).not.toHaveBeenCalled()
+  expect(await verifyCode(approved, token(), factor, '123456', send)).toBeNull()
+  expect(send).toHaveBeenCalledTimes(2)
+})
+it('signs out only this session and leaves V1 active', async () => {
+  const jwt = token()
+  const send = vi.fn().mockResolvedValueOnce(new Response(null, { status: 204 }))
+  await logout(approved, jwt, send)
+  expect(send).toHaveBeenCalledWith(
+    origin + '/auth/v1/logout?scope=local',
+    expect.objectContaining({
+      method: 'POST',
+      headers: expect.objectContaining({ Authorization: 'Bearer ' + jwt }),
+    }),
+  )
 })

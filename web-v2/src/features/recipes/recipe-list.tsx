@@ -11,6 +11,7 @@ import { Controls, Entry, Restore } from './navigation'
 import { listUrl, type Filters } from './route-state'
 
 import { Photo } from '../../photo'
+import { Feedback } from './feedback'
 import { Journal } from '../journal/journal'
 export function Meta({ r }: { r: Summary }) {
   return (
@@ -111,6 +112,7 @@ export function RecipeList({
           {items.length} {items.length === 1 ? 'recipe' : 'recipes'}
         </span>
         <Journal owner={owner} key={owner} />
+        <Feedback />
         {(create || writable) && !archive && (
           <button className="recipe-primary" onClick={create ?? (() => setAdding(true))}>
             ＋ Add recipe

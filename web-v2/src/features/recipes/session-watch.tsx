@@ -1,6 +1,14 @@
 'use client'
 import { useEffect } from 'react'
-export function SessionWatch({ version, expires }: { version: string; expires: number }) {
+export function SessionWatch({
+  version,
+  expires,
+  intervalMs,
+}: {
+  version: string
+  expires: number
+  intervalMs: number
+}) {
   useEffect(() => {
     let active = true
     let checking = false
@@ -36,7 +44,7 @@ export function SessionWatch({ version, expires }: { version: string; expires: n
       else void check()
     }
     const timer = setTimeout(leave, Math.max(0, expires - Date.now()))
-    const interval = setInterval(check, 3000)
+    const interval = setInterval(check, intervalMs)
     window.addEventListener('pagehide', hide)
     window.addEventListener('pageshow', check)
     document.addEventListener('visibilitychange', visibility)
@@ -49,6 +57,6 @@ export function SessionWatch({ version, expires }: { version: string; expires: n
       document.removeEventListener('visibilitychange', visibility)
       document.body.hidden = false
     }
-  }, [expires, version])
+  }, [expires, version, intervalMs])
   return null
 }

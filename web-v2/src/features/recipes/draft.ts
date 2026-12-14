@@ -94,6 +94,11 @@ export function parseDraft(d: Draft, r?: Recipe) {
   if (d.minutes && (!Number.isInteger(+d.minutes) || +d.minutes < 1))
     throw Error('Enter total time in whole minutes.')
   const old = r?.ingredients.flatMap((g) => g.items) ?? []
+  function parseLine(line: string) {
+    // Match repeated lines in order. Identical wording can hide different V1 metadata.
+    const index = old.findIndex((i) => lineFor(i) === line)
+    return index < 0 ? ingredient(line) : old.splice(index, 1)[0]
+  }
   const recipe: Recipe = {
     id: r?.id ?? crypto.randomUUID(),
     photo: r?.photo ?? null,
@@ -122,7 +127,7 @@ export function parseDraft(d: Draft, r?: Recipe) {
     notes: lines(d.notes),
     ingredients: groups(d.ingredients).map((g) => ({
       label: g.label,
-      items: g.rows.map((s) => old.find((i) => lineFor(i) === s) ?? ingredient(s)),
+      items: g.rows.map(parseLine),
     })),
     method: groups(d.method).map((g) => ({
       label: g.label,

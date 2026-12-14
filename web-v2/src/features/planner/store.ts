@@ -39,7 +39,7 @@ export function plannerStore(
       if (!rows.length) return { entries: [] as Meal[], version: 'new', scale: 1 }
       const row = rows[0]
       if (rows.length !== 1 || row.week_date !== start) throw Error('Invalid week')
-      const entries: Meal[] = meals(row)
+      const entries: Meal[] = meals(row, !!write)
       if (write && entries.some((m) => m.cooked)) {
         const events = await readPages(
           (offset) =>
@@ -78,7 +78,7 @@ export function plannerStore(
       return rows.map((row) => ({
         id: String(row.id),
         name: String(row.name),
-        entries: meals(row),
+        entries: meals(row, !!write),
       }))
     },
     async saveTemplate(name: string, entries: Meal[]) {

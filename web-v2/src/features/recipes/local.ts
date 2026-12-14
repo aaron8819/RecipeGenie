@@ -3,7 +3,14 @@ import { record } from './row'
 import { uuid } from './collection'
 import { plannerStore } from '../planner/store'
 const api = 'http://127.0.0.1:54321'
+export function hostedMode() {
+  return process.env.RG_V2_SOURCE === 'hosted-readonly'
+}
+export function accountMode() {
+  return hostedMode() || localMode()
+}
 export function localMode() {
+  if (process.env.VERCEL_ENV) throw Error('Local mode unavailable on Vercel')
   const mode = process.env.RG_V2_SOURCE
   if (mode === 'local' || mode === 'local-readonly') return true
   if (mode !== undefined || process.env.RG_V2_LOCAL_KEY !== undefined)
