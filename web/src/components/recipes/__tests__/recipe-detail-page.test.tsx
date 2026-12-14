@@ -361,6 +361,23 @@ describe("RecipeDetailContent", () => {
     expect(groups[1]).toHaveTextContent("As neededSalt")
   })
 
+  it("keeps one current step across groups and yield changes without marking made", () => {
+    const { onMarkMade } = renderDetail()
+    const first = screen.getByRole("button", { name: /Step 1 Build the salad/ })
+    const second = screen.getByRole("button", { name: /Step 2 Add the dressing/ })
+    expect(first).toHaveAttribute("aria-pressed", "false")
+    fireEvent.click(first)
+    expect(first).toHaveAttribute("aria-pressed", "true")
+    changeYield("Increase")
+    expect(first).toHaveAttribute("aria-pressed", "true")
+    fireEvent.click(second)
+    expect(first).toHaveAttribute("aria-pressed", "false")
+    expect(second).toHaveAttribute("aria-pressed", "true")
+    fireEvent.click(second)
+    expect(second).toHaveAttribute("aria-pressed", "false")
+    expect(onMarkMade).not.toHaveBeenCalled()
+  })
+
   it("renders groups, metadata, instructions, and notes in stored order", () => {
     renderDetail()
 
@@ -512,6 +529,7 @@ describe("RecipeDetailContent", () => {
     expect(screen.queryByRole("img")).not.toBeInTheDocument()
     expect(screen.getByText("No ingredients available.")).toBeInTheDocument()
     expect(screen.getByText("No instructions available.")).toBeInTheDocument()
+    expect(screen.queryByText(/Tap a step/)).not.toBeInTheDocument()
     expect(screen.queryByRole("link", { name: "Notes" })).not.toBeInTheDocument()
   })
   it("shows saved tags and notes without inventing nutrition or related recipes", () => {

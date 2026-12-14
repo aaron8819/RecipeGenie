@@ -245,6 +245,7 @@ export function RecipeDetailContent({
     }
   }
   const [scaleError, setScaleError] = useState<string | null>(null)
+  const [currentStep, setCurrentStep] = useState<number | null>(null)
   const [activeSection, setActiveSection] = useState("ingredients")
   const articleRef = useRef<HTMLElement>(null)
   const sectionNavRef = useRef<HTMLElement>(null)
@@ -766,6 +767,11 @@ export function RecipeDetailContent({
           aria-labelledby="instructions-heading"
         >
           <h2 id="instructions-heading">Instructions</h2>
+          {instructionGroups.length > 0 && (
+            <p className="detail-step-hint recipe-detail-print-hidden">
+              Tap a step to keep your place. Tap again to clear.
+            </p>
+          )}
           {instructionGroups.length ? (
             instructionGroups.map((group, groupIndex) => {
               const start = instructionNumber + 1
@@ -774,14 +780,24 @@ export function RecipeDetailContent({
                 <section key={groupIndex} className="detail-instruction-group">
                   {group.label ? <h3>{group.label}</h3> : null}
                   <ol start={start}>
-                    {group.steps.map((step, stepIndex) => (
-                      <li key={stepIndex} value={start + stepIndex}>
-                        <span className="detail-step-number" aria-hidden="true">
-                          {start + stepIndex}
-                        </span>
-                        <p>{step}</p>
-                      </li>
-                    ))}
+                    {group.steps.map((step, stepIndex) => {
+                      const number = start + stepIndex
+                      const selected = currentStep === number
+                      return (
+                        <li key={number} value={number}>
+                          <button
+                            type="button"
+                            className="detail-step"
+                            aria-label={`Step ${number} ${step}`}
+                            aria-pressed={selected}
+                            onClick={() => setCurrentStep(selected ? null : number)}
+                          >
+                            <span className="detail-step-number">{number}</span>
+                            <span className="detail-step-text">{step}</span>
+                          </button>
+                        </li>
+                      )
+                    })}
                   </ol>
                 </section>
               )

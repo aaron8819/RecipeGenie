@@ -87,6 +87,7 @@ import {
   getWeekDayIndexForDate,
   getWeekStartDate,
   navigateWeek,
+  scheduleDayLabel,
   resolveWeekDateForMobileTab,
   type MobileWeekTab,
 } from "./meal-planner.utils"
@@ -613,6 +614,9 @@ function StitchRecipeCard({
 }) {
   const recipeImageUrl = getRecipeImageUrl(recipe.image_url)
   const unoptimizedImage = recipeImageUrl ? !recipeImageUrl.includes(".supabase.co") : false
+  const otherDays = Object.entries(currentDayIndex ?? {})
+    .filter(([id]) => id !== recipe.id)
+    .map(([, day]) => day)
   return (
     <article className={cn("planner-meal-card", isMade && "planner-meal-cooked", isToday && "planner-meal-today")}>
       <div className="planner-meal-photo">
@@ -650,7 +654,7 @@ function StitchRecipeCard({
               <DropdownMenuSubTrigger className="min-h-11"><CalendarIcon className="h-4 w-4 mr-2" />Move meal</DropdownMenuSubTrigger>
               <DropdownMenuSubContent>
             {weekDays.map((d, idx) => <DropdownMenuItem key={idx} className="min-h-11" onClick={() => onMoveToDay(idx)} disabled={currentDayIndex?.[recipe.id] === d.date.getDay()}>
-              <CalendarIcon className="h-4 w-4 mr-2" />{d.dayName}, {d.date.toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+              <CalendarIcon className="h-4 w-4 mr-2" />{scheduleDayLabel(d.date, otherDays, true)}
             </DropdownMenuItem>)}
               </DropdownMenuSubContent>
             </DropdownMenuSub>}
@@ -927,6 +931,11 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
         replacementRecipeId,
         dayOfWeek,
         expectedDayOfWeek: swapRequest.expectedDayOfWeek,
+      })
+      const scheduled = weekDays.find(day => day.date.getDay() === dayOfWeek)
+      undoToast.show({
+        message: `Meal swapped${scheduled ? " for " + scheduled.dayName : ""}. Shopping is unchanged.`,
+        queueBehavior: "enqueue",
       })
     } finally {
       setSwappingRecipeId(null)
@@ -1205,6 +1214,10 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
   }, [shoppingRecipeIds])
 
   const plannedRecipeCount = displayedRecipes?.length || 0
+  // Older weeks may retain day assignments for recipes already removed.
+  const visibleAssignments = Object.fromEntries(
+    Object.entries(recipeDayAssignments).filter(([id]) => weeklyPlan?.recipe_ids.includes(id))
+  )
   const plannedRecipesInShoppingCount = useMemo(
     () => (displayedRecipes || []).filter((recipe) => shoppingRecipeIds.has(recipe.id)).length,
     [displayedRecipes, shoppingRecipeIds]
@@ -1217,13 +1230,14 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
   const plannerShoppingSummary = useMemo(() => {
     if (plannedRecipeCount === 0) return null
     if (plannedRecipesInShoppingCount === 0) {
-      return null
+      return shoppingRecipeIds.size ? "Shopping still includes recipes outside this week." : null
     }
     if (plannedRecipesRemainingForShopping === 0) {
       return "All planned recipes are already in Shopping. Re-adding merges any ingredient changes."
     }
-    return `${plannedRecipesInShoppingCount} of ${plannedRecipeCount} planned recipes are already in Shopping. Add to Shopping sends the rest and merges duplicates.`
+    return `${plannedRecipesInShoppingCount} of ${plannedRecipeCount} planned recipes are already in Shopping. Review the full week to choose which selections to update.`
   }, [
+    shoppingRecipeIds,
     plannedRecipeCount,
     plannedRecipesInShoppingCount,
     plannedRecipesRemainingForShopping,
@@ -1399,8 +1413,11 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
       </PlannerActionBar>
 
       {plannerShoppingSummary ? (
-        <div className="planner-shopping-summary text-xs text-muted-foreground">
+        <div className="planner-shopping-summary flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
           <p>{plannerShoppingSummary}</p>
+          <Button variant="link" className="min-h-11 px-0" onClick={() => router.push("/shopping")}>
+            Review Shopping
+          </Button>
           <p className="sr-only">
             Shopping rows keep recipe source labels, so you can trace each item back to this plan.
           </p>
@@ -1498,7 +1515,7 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
                         onMoveToDay={handleMoveToDay}
                         onAddMeal={(d) => { rememberDialogTrigger(); setAddRecipeTargetDayIndex(d ?? null); setIsAddRecipeModalOpen(true); }}
                         weekDays={weekDays}
-                        currentDayIndex={recipeDayAssignments}
+                        currentDayIndex={visibleAssignments}
                         isToday={isToday}
                         statsMap={statsMap}
                       />
@@ -1538,7 +1555,7 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
                       onMoveToDay={handleMoveToDay}
                       onAddMeal={(dayIndex) => { rememberDialogTrigger(); setAddRecipeTargetDayIndex(dayIndex ?? null); setIsAddRecipeModalOpen(true); }}
                       weekDays={weekDays}
-                      currentDayIndex={recipeDayAssignments}
+                      currentDayIndex={visibleAssignments}
                       isToday={isToday}
                       statsMap={statsMap}
                     />
@@ -1576,7 +1593,7 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
                 onMoveToDay={handleMoveToDay}
                 onAddMeal={(dayIndex) => { rememberDialogTrigger(); setAddRecipeTargetDayIndex(dayIndex ?? null); setIsAddRecipeModalOpen(true); }}
                 weekDays={weekDays}
-                currentDayIndex={recipeDayAssignments}
+                currentDayIndex={visibleAssignments}
                 statsMap={statsMap}
               />
             )
@@ -1648,6 +1665,8 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
         onOpenChange={open => { if (!open) setSwapRequest(null) }}
         recipe={swapRequest.recipe}
         plannedRecipeIds={weeklyPlan?.recipe_ids || []}
+        dayAssignments={recipeDayAssignments}
+        shoppingRecipeIds={shoppingRecipeIds}
         days={weekDays}
         initialDayOfWeek={swapRequest.dayOfWeek}
         onSubmit={handleExplicitSwap}

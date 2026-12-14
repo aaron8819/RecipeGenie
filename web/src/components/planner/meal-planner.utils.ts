@@ -8,6 +8,13 @@ export type PlannerWeekDay = {
   dayNumber: number
 }
 
+export function scheduleDayLabel(date: Date, assignedDays: (number | undefined)[], moving = false) {
+  const label = date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })
+  const count = assignedDays.filter(day => day === date.getDay()).length
+  if (!moving && count === 0) return `${label} · Open`
+  return `${label} · ${count} ${moving ? "other " : ""}${count === 1 ? "meal" : "meals"}`
+}
+
 function toLocalDateString(d: Date): string {
   const y = d.getFullYear()
   const m = String(d.getMonth() + 1).padStart(2, "0")

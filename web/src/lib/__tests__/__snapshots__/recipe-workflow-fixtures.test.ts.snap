@@ -3570,6 +3570,30 @@ exports[`recipe workflow fixture corpus v1 > 'whole-count-variations' 1`] = `
     "items": [
       {
         "additionalAmounts": undefined,
+        "amount": 1,
+        "exactQuantity": {
+          "kind": "exact",
+          "lexeme": "1",
+          "value": {
+            "denominator": "1",
+            "numerator": "1",
+          },
+        },
+        "excludedBy": undefined,
+        "item": "jalapeño",
+        "sources": [
+          {
+            "originalAmount": 1,
+            "originalItem": "jalapeño",
+            "originalUnit": "piece",
+            "preparationModifiers": undefined,
+            "recipeId": "whole-count-variations",
+          },
+        ],
+        "unit": "piece",
+      },
+      {
+        "additionalAmounts": undefined,
         "amount": 2,
         "exactQuantity": {
           "kind": "exact",
@@ -3639,30 +3663,6 @@ exports[`recipe workflow fixture corpus v1 > 'whole-count-variations' 1`] = `
           },
         ],
         "unit": "count",
-      },
-      {
-        "additionalAmounts": undefined,
-        "amount": 1,
-        "exactQuantity": {
-          "kind": "exact",
-          "lexeme": "1",
-          "value": {
-            "denominator": "1",
-            "numerator": "1",
-          },
-        },
-        "excludedBy": undefined,
-        "item": "jalapeño",
-        "sources": [
-          {
-            "originalAmount": 1,
-            "originalItem": "jalapeño",
-            "originalUnit": "piece",
-            "preparationModifiers": undefined,
-            "recipeId": "whole-count-variations",
-          },
-        ],
-        "unit": "piece",
       },
     ],
     "scale": 1,

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
+import { KitchenJournal } from "./kitchen-journal"
 import { RecipeCard } from "./recipe-card"
 import { RecipeDialog } from "./recipe-dialog"
 import { AddToPlanDialog } from "./add-to-plan-dialog"
@@ -454,7 +455,7 @@ export function RecipeList({ routeState }: { routeState: RecipeRouteState }) {
         <div>
           <p className="recipe-collection-eyebrow">Your kitchen, collected</p>
           <h1 ref={collectionHeadingRef} tabIndex={-1}>Recipes</h1>
-          <p>Find something good to cook.</p>
+          <KitchenJournal onRecipe={handleOpenRecipe} />
         </div>
         <div className="recipe-collection-heading-actions">
           <Button data-testid="recipes-add-button" onClick={(event) => { dialogReturnFocusRef.current = event.currentTarget; setIsAddDialogOpen(true) }} className="recipe-collection-add min-h-11 gap-2 rounded-lg">
@@ -482,7 +483,7 @@ export function RecipeList({ routeState }: { routeState: RecipeRouteState }) {
       <div className="recipe-collection-browse">
         <div className="recipe-collection-search">
           <Search aria-hidden="true" className="h-5 w-5 shrink-0 text-muted-foreground" />
-          <Input placeholder="Search recipes…" aria-label="Search recipes by name or category" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <Input placeholder="Recipe, ingredient or tag…" aria-description="Also searches ingredients and tags. Combine words to narrow results." aria-label="Search recipes by name or category" value={search} onChange={(e) => setSearch(e.target.value)} />
           {search && <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0" aria-label="Clear search" onClick={() => setSearch("")}><X className="h-4 w-4" /></Button>}
         </div>
         <Popover open={filtersOpen} onOpenChange={setFiltersOpen}>
@@ -581,7 +582,7 @@ export function RecipeList({ routeState }: { routeState: RecipeRouteState }) {
             }
             description={
               isFiltered
-                ? "Search only checks recipe names and categories. Try adjusting the filters above or clear them to broaden results."
+                ? "Try fewer words, an ingredient or a tag. Clear filters to search your whole collection."
                 : "Start building your recipe collection by adding your first recipe!"
             }
             action={

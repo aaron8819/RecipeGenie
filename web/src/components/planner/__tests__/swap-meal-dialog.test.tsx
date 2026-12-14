@@ -22,13 +22,15 @@ vi.mock('@/hooks/use-recipes', () => ({
 }));
 const submit = vi.fn();
 const close = vi.fn();
-function renderDialog() {
+function renderDialog(shoppingRecipeIds?: ReadonlySet<string>) {
   return render(
     <SwapMealDialog
       open
       onOpenChange={close}
       recipe={recipes[0]}
-      plannedRecipeIds={[recipes[0].id]}
+      plannedRecipeIds={[recipes[0].id, 'another']}
+      shoppingRecipeIds={shoppingRecipeIds}
+      dayAssignments={{ [recipes[0].id]: 1, another: 3, removed: 3 }}
       initialDayOfWeek={1}
       days={[
         { date: new Date(2026, 8, 28), dayName: 'Monday' },
@@ -45,6 +47,14 @@ beforeEach(() => {
   query.isError = false;
 });
 describe('Swap meal dialog', () => {
+  it('explains grocery consequences and counts only other meals still in the plan', () => {
+    renderDialog(new Set([recipes[0].id, recipes[2].id]));
+    expect(screen.getByText(/Its ingredients stay in Shopping/)).toBeVisible();
+    expect(screen.getByRole('option', { name: 'Mon, Sep 28 · 0 other meals · Same day' })).toBeVisible();
+    expect(screen.getByRole('option', { name: 'Wed, Sep 30 · 1 other meal' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Swap with Pasta' })).toHaveTextContent('In Shopping');
+    expect(submit).not.toHaveBeenCalled();
+  });
   it('disables planned recipes and searches across categories, submitting the chosen day', async () => {
     renderDialog();
     expect(

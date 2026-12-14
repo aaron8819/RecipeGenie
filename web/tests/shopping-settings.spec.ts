@@ -81,7 +81,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     };
     const reload = async (page: Page) => { await page.reload(); await showExclusions(page); };
     const add = async (page: Page, keyword: string) => {
-      await page.getByPlaceholder('Add excluded keyword (comma-separated)...').fill(keyword);
+      await page.getByRole('textbox', { name: 'Add excluded keyword', exact: true }).fill(keyword);
       await page.getByRole('button', { name: 'Submit excluded keywords', exact: true }).click();
     };
     const capture = async (page: Page, name: string) => {
@@ -172,7 +172,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
       await commit(exclusion('pepper', false));
       await add(a, 'pepper');
       await expect(a.getByText('Shopping settings changed in another session. Your change was not saved. Review the latest settings and try again.', { exact: true })).toBeVisible();
-      await expect(a.getByPlaceholder('Add excluded keyword (comma-separated)...')).toHaveValue('pepper');
+      await expect(a.getByRole('textbox', { name: 'Add excluded keyword', exact: true })).toHaveValue('pepper');
       expect((await read()).document.preferences.excludedIngredientKeys).not.toContain('pepper');
       await capture(a, 'retained-exclusion-input');
       evidence.push('Cached duplicate versus remote removal conflicts without a write; input retained and current settings refreshed.');

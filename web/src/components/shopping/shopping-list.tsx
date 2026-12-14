@@ -70,7 +70,7 @@ import { ShoppingSettingsModal } from "./shopping-settings-modal"
 import type { Recipe, ShoppingItem } from "@/types/database"
 import { cn } from "@/lib/utils"
 import { useShoppingCheckIntents } from "@/hooks/use-shopping-check-intents"
-import { addShoppingDraft } from "@/lib/shopping-quick-add"
+import { addShoppingDraft, pasteShoppingList } from "@/lib/shopping-quick-add"
 import { useUndoToast } from "@/hooks/use-undo-toast"
 import { EmptyState } from "@/components/ui/empty-state"
 import { ShoppingCart } from "lucide-react"
@@ -112,7 +112,7 @@ import {
   type CategoryIntentByKey,
 } from "./shopping-category-intent"
 
-type ShoppingMode = "shop" | "manage"
+type ShoppingMode = "shop" | "manage" | "store"
 type AddFeedbackTone = "neutral" | "success" | "warning" | "error"
 
 type AddFeedback = {
@@ -720,6 +720,7 @@ function ShoppingListContent() {
   const quickAddLock = useRef(false)
   const [addFeedback, setAddFeedback] = useState<AddFeedback | null>(null)
   const { showSwipeHint } = useSwipeHint()
+  const inStore = shoppingMode === "store"
   const isManageMode = shoppingMode === "manage"
   const categorySectionRefs = useRef<Record<string, HTMLDivElement | null>>({})
   const previousCategoryContentRef = useRef(deriveCategoryContent([]))
@@ -1452,7 +1453,7 @@ function ShoppingListContent() {
 
   return (
     <>
-    <div ref={workspaceRef} className="shopping-workspace mx-auto flex min-h-0 w-full flex-1 flex-col">
+    <div ref={workspaceRef} data-store={inStore} className="shopping-workspace mx-auto flex min-h-0 w-full flex-1 flex-col">
       {foundationState && <ShoppingDormantRecovery state={foundationState} items={[...(shoppingList?.items ?? []), ...(shoppingList?.already_have ?? []), ...(shoppingList?.excluded ?? [])]} />}
       {recoveryNotice}
       {shoppingQuery.pantryError ? (
@@ -1465,7 +1466,6 @@ function ShoppingListContent() {
       ) : null}
       <header className="shopping-heading">
         <div><p className="shopping-eyebrow">Shopping</p><h1 className="font-display font-bold">Shopping List</h1>
-          <p className="shopping-subtitle" data-testid="shopping-progress-summary">{shoppingProgress.uncheckedCount} items to buy · {shoppingProgress.checkedCount} completed</p>
         </div>
         <div className="shopping-top-actions">
           <Button variant="ghost" onClick={() => setRecipesOpen(true)}>{selections.length} recipes ↗</Button>
@@ -1481,12 +1481,33 @@ function ShoppingListContent() {
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
+        {!inStore && (
+          <div className="shopping-trip">
+            <p className="shopping-subtitle" data-testid="shopping-progress-summary">{shoppingProgress.uncheckedCount} items to buy · {shoppingProgress.checkedCount} completed</p>
+            {!isManageMode && filteredItems.length > 0 && (
+              <Button className="min-h-11 gap-2 rounded-full px-4" onClick={() => setShoppingMode("store")}>
+                <ShoppingCart aria-hidden className="size-4" />Store mode
+              </Button>
+            )}
+          </div>
+        )}
       </header>
       <div ref={stickyRef} className="shopping-sticky-add">
+        {inStore && (
+          <div className="shopping-cart-progress">
+            <strong className="shrink-0 tabular-nums" role="status">{shoppingProgress.uncheckedCount === 0 && filteredItems.length ? "All packed" : shoppingProgress.uncheckedCount + " left"}</strong>
+            <progress className="h-2 min-w-0 flex-1" aria-valuetext={shoppingProgress.checkedCount + " of " + filteredItems.length + " in cart"} aria-label="Items in cart"
+              value={shoppingProgress.checkedCount} max={filteredItems.length || 1} />
+            <Button variant="ghost" className="min-h-11 px-2" onClick={() => setShoppingMode("shop")}>
+              Exit store mode
+            </Button>
+          </div>
+        )}
         {foundationState ? <ShoppingAddItem state={foundationState} inputRef={addItemInputRef} /> : <form onSubmit={handleAddItem} className="relative">
           <Input
             ref={addItemInputRef}
             placeholder="Add milk, apples, basil..."
+            onPaste={event => pasteShoppingList(event, setNewItem)}
             value={newItem}
             onChange={(e) => {
               setNewItem(e.target.value)

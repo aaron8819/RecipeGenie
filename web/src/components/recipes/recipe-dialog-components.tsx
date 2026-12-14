@@ -244,6 +244,7 @@ type RecipeImportSectionProps = {
   isImportingFromUrl: boolean;
   variant?: "create" | "replace";
   showTextImport?: boolean;
+  pastedLink?: boolean;
   showUrlImport?: boolean;
   currentRecipeName?: string;
   requireInstructions?: boolean;
@@ -306,6 +307,7 @@ export function RecipeImportSection({
   variant = "create",
   showUrlImport = true,
   showTextImport = true,
+  pastedLink = false,
   currentRecipeName,
   requireInstructions = true,
   compactMobile = false,
@@ -482,6 +484,11 @@ export function RecipeImportSection({
                   )}
                 </Button>
               </div>
+              {parseError && !showTextImport && (
+                <p className="text-sm text-destructive" role="alert">
+                  {parseError}
+                </p>
+              )}
             </div>
             {showTextImport && (
               <div className="relative flex items-center gap-4 py-1">
@@ -514,7 +521,7 @@ export function RecipeImportSection({
               id="import-text"
               value={importText}
               onChange={(event) => onImportTextChange(event.target.value)}
-              placeholder="Paste the recipe title, ingredients, and instructions"
+              placeholder={"Paste a recipe or a link…\n\nTomato toast\nServes 2\n\nIngredients\n2 slices of bread\n1 tomato\n\nInstructions\nToast the bread and top with sliced tomato."}
               className="h-52 min-h-52 resize-y !text-base leading-relaxed lg:h-80"
             />
             {parseError ? (
@@ -524,19 +531,20 @@ export function RecipeImportSection({
             ) : null}
 
             <p role="status" className="text-sm text-muted-foreground">
-              {pasteHint ||
-                "Include the title, ingredients, instructions, and any notes."}
+              {pastedLink
+                ? "Recipe link found. Choose Import from link to fetch the recipe."
+                : pasteHint || "Include the title, ingredients, instructions, and any notes."}
             </p>
           </div>
         )}
 
         <div className="sr-only" aria-live="polite" aria-atomic="true">
-          {livePreview && !isParsing
+          {livePreview && !isParsing && !pastedLink
             ? `Recipe parsed: ${livePreview.name}, ${liveIngredientCount} ingredients, ${liveInstructionCount} instructions.`
             : ""}
         </div>
 
-        {isParsing ? (
+        {pastedLink ? null : isParsing ? (
           <div
             className="flex items-center gap-2 text-sm text-muted-foreground"
             role="status"
@@ -608,7 +616,7 @@ export function RecipeImportSection({
               </div>
             ) : null}
           </section>
-        ) : importText.trim() ? (
+        ) : showTextImport && importText.trim() ? (
           <p className="text-sm text-muted-foreground">
             Add ingredients and instructions to review this recipe.
           </p>
@@ -1783,9 +1791,8 @@ export function RecipeIngredientsSection({
       <div className="space-y-2">
         <h3 className={addLabelClass}>Ingredients</h3>
         <p className="text-xs text-muted-foreground">
-          Enter one ingredient per row. You can paste full lines like `1 cup
-          flour` or paste multiple lines into an ingredient field to fill
-          several rows.
+          Paste full lines like “1 cup flour”. A list fills a blank row or
+          inserts after an existing ingredient.
         </p>
       </div>
       {ingredientIssueCount > 0 ? (

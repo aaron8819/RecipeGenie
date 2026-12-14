@@ -1,4 +1,5 @@
-import { hasIngredientAmount, type ParsedRecipe } from "@/lib/recipe-parser";
+import { isIngredientSectionEmpty } from "@/lib/recipe-ingredient-editor";
+import { hasIngredientAmount, parseIngredientLine, type ParsedRecipe } from "@/lib/recipe-parser";
 import type {
   Ingredient,
   IngredientSection,
@@ -394,6 +395,36 @@ export function normalizeRecipeIngredientsForEditing(
   return (normalizeIngredients(ingredients, "hydrate") || []).map(
     (ingredient) => normalizeRecipeIngredient(ingredient, true),
   );
+}
+
+// A paste fills the selected blank row or inserts after an occupied one.
+// Never overlay new fields onto existing ingredient quantities or packages.
+export function insertPastedIngredients(
+  section: IngredientSection,
+  index: number,
+  text: string,
+): IngredientSection | null {
+  const target = section.ingredients[index];
+  if (!target) return null;
+  const lines = text
+    .split(/[\r\n]+/)
+    .map((line) => line.trim().replace(/^(?:[-*]\s+)?(?:[☐□]|\[ \])\s+/, ""))
+    .filter((line) => line && !/^#{0,6}\s*ingredients?:?$/i.test(line));
+  const pasted = lines.map((line) => parseIngredientLine(line));
+  if (!pasted.length || pasted.some((ingredient) => !ingredient.item)) return null;
+
+  const rows = normalizeRecipeIngredientsForEditing(pasted);
+  if (rows.length !== pasted.length) return null;
+  const empty = isIngredientSectionEmpty({ label: null, ingredients: [target] })
+    && !target.originalText && !target.quantityV1 && !target.packageV1 && !target.shoppingCategory;
+  return {
+    ...section,
+    ingredients: [
+      ...section.ingredients.slice(0, empty ? index : index + 1),
+      ...rows,
+      ...section.ingredients.slice(index + 1),
+    ],
+  };
 }
 
 export function normalizeIngredientSectionsForEditing(

@@ -136,7 +136,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
       await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click()
 
       await page.goto('/pantry')
-      await page.getByPlaceholder('Add pantry item (comma-separated)...').fill(pantryName)
+      await page.getByRole('textbox', { name: 'Add pantry item', exact: true }).fill(pantryName)
       await page.getByRole('button', { name: 'Submit pantry items', exact: true }).click()
       await expect(page.getByRole('button', { name: `Actions for ${pantryName}`, exact: true })).toBeVisible()
       await page.goto('/shopping')
@@ -153,7 +153,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
       await expect(page.getByRole('button', { name: `Check off ${pantryName}`, exact: true })).toBeVisible()
       await page.goto('/pantry')
       if (viewport.width < 768) await page.getByRole('button', { name: /^Excluded \d+$/ }).click()
-      await page.getByPlaceholder('Add excluded keyword (comma-separated)...').fill(pantryName)
+      await page.getByRole('textbox', { name: 'Add excluded keyword', exact: true }).fill(pantryName)
       await page.getByRole('button', { name: 'Submit excluded keywords', exact: true }).click()
       await expect(page.getByRole('button', { name: `Actions for ${pantryName}`, exact: true })).toBeVisible()
       await page.getByRole('checkbox', { name: 'Salt variants', exact: true }).click()
