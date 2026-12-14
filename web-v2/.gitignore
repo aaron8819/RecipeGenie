@@ -1,0 +1,9 @@
+node_modules/
+.next/
+*.tsbuildinfo
+next-env.d.ts
+.env*
+test-results/
+playwright-report/
+playwright/.auth/
+coverage/

@@ -1,0 +1,730 @@
+.planner {
+  padding-bottom: 60px;
+}
+.plan-line,
+.plan-recipe,
+.plan-actions,
+.plan-manage,
+.plan-primary,
+.plan-notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.plan-line {
+  justify-content: space-between;
+}
+.plan-head {
+  margin: 6px 0 28px;
+}
+.plan-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 30px;
+  align-items: start;
+}
+.plan-calendar,
+.plan-pick,
+.plan-fill {
+  border: 1px solid var(--line);
+  background: #fffef9;
+  border-radius: 22px;
+  overflow: hidden;
+}
+.plan-dates {
+  padding: 18px 24px;
+  justify-content: start;
+}
+.plan-dates h2,
+.plan-pick h2 {
+  font-size: 26px;
+}
+.plan-dates a:not(.plan-text),
+.plan-close {
+  display: grid;
+  place-items: center;
+  width: 41px;
+  height: 41px;
+  border-radius: 50%;
+  background: var(--sage);
+  flex: none;
+}
+.plan-dates a:first-child {
+  transform: rotate(180deg);
+}
+.plan-dates .plan-text {
+  margin-left: auto;
+}
+.plan-row {
+  display: grid;
+  grid-template-columns: 66px minmax(0, 1fr) auto;
+  gap: 18px;
+  border-top: 1px solid var(--line);
+  align-items: center;
+  padding: 14px 20px;
+  min-height: 96px;
+}
+.plan-row[aria-current='date'] {
+  background: #f1f5eb;
+  box-shadow: inset 4px 0 var(--forest);
+}
+.plan-row time {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
+.plan-row time small {
+  font-size: 11px;
+}
+.plan-row time b {
+  font: 27px Georgia, serif;
+}
+.plan-recipe {
+  text-align: left;
+  min-width: 0;
+}
+.plan-recipe strong {
+  display: block;
+  font: 21px/1.18 Georgia, serif;
+  letter-spacing: -0.02em;
+}
+.plan-recipe span,
+.plan-pick span,
+.plan-fill p,
+.plan-hint {
+  font-size: 14px;
+  color: var(--muted);
+}
+.plan-recipe .photo {
+  width: 92px;
+  flex: none;
+  border-radius: 12px;
+}
+.plan-empty {
+  border: 1px dashed #bfcbba;
+  grid-column: 2/-1;
+  text-align: left;
+  border-radius: 12px;
+  padding: 15px 18px;
+  font-weight: 500;
+  color: var(--forest);
+  background: #fafbf6;
+}
+.plan-actions {
+  gap: 6px;
+}
+.plan-actions button,
+.plan-primary {
+  font-weight: 600;
+  font-size: 14px;
+  border: 1px solid #cbd8cb;
+  border-radius: 24px;
+  padding: 10px 14px;
+}
+.plan-primary,
+.plan-actions button[aria-pressed='true'] {
+  background: var(--forest);
+  color: #fff;
+  justify-content: center;
+}
+.plan-primary {
+  margin-top: 18px;
+  padding: 13px 19px;
+}
+.plan-pick > button {
+  margin: 0 20px 20px;
+}
+.plan-text,
+.plan-notice button {
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  font-size: 14px;
+}
+.plan-fill {
+  background: #e7eedf;
+  padding: 23px;
+}
+.plan-fill h2 {
+  font-size: 32px;
+  margin: 16px 0;
+}
+.plan-progress {
+  display: flex;
+  gap: 5px;
+  margin: 10px 0;
+}
+.plan-progress i {
+  width: 100%;
+  height: 8px;
+  background: #fffefa;
+  border-radius: 7px;
+}
+.plan-progress .booked {
+  background: #89a780;
+}
+.plan-progress .done {
+  background: var(--forest);
+}
+.plan-fill .plan-primary {
+  width: 100%;
+  margin: 10px 0;
+}
+.plan-rail {
+  display: grid;
+  gap: 18px;
+}
+.plan-pick a > div:last-child {
+  padding: 20px;
+}
+.plan-pick h2 {
+  margin: 8px 0;
+}
+.plan-hint {
+  text-align: center;
+}
+.plan-dialog {
+  width: min(95vw, 490px);
+  margin: auto;
+  color: var(--ink);
+  background: var(--paper);
+  max-height: 82dvh;
+  border-radius: 20px;
+  padding: 24px;
+  overscroll-behavior: contain;
+}
+.plan-dialog::backdrop {
+  background: #142f28aa;
+  backdrop-filter: blur(4px);
+}
+body:has(.plan-dialog[open]) {
+  overflow: hidden;
+}
+.plan-dialog h2 {
+  font-size: 28px;
+}
+.plan-dialog label {
+  display: block;
+  margin: 18px 0 10px;
+  font-weight: 600;
+}
+.plan-dialog input,
+.plan-dialog select,
+.plan-fill select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  background: white;
+  border: 1px solid #c7d3c3;
+  border-radius: 11px;
+  padding: 12px;
+  margin-top: 12px;
+  font-size: 16px;
+  font-weight: 400;
+}
+.plan-dialog .plan-recipe {
+  width: 100%;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.plan-dialog .plan-close {
+  font-size: 26px;
+}
+.plan-manage {
+  margin-top: 15px;
+}
+.plan-manage select {
+  margin: 0;
+}
+.plan-notice {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--ink);
+  color: white;
+  border-radius: 16px;
+  padding: 13px 20px;
+  z-index: 3;
+  justify-content: space-between;
+  width: max-content;
+  max-width: 94vw;
+  box-shadow: 0 4px 16px #13291e30;
+}
+.plan-notice button {
+  padding: 4px 8px;
+}
+.plan-recipe:hover strong,
+.plan-pick a:hover h2 {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.plan-empty:hover,
+.plan-actions button:hover {
+  border-color: var(--forest);
+}
+.plan-primary:hover {
+  background: #143e2f;
+}
+@media (max-width: 995px) {
+  .plan-layout {
+    grid-template-columns: minmax(0, 1fr) 265px;
+    gap: 16px;
+  }
+  .plan-row {
+    grid-template-columns: 54px minmax(0, 1fr);
+    gap: 10px;
+    padding: 12px;
+  }
+  .plan-actions {
+    grid-column: 2;
+  }
+  .plan-actions button {
+    padding: 8px 12px;
+  }
+  .plan-recipe .photo {
+    width: 75px;
+  }
+  .plan-dates {
+    padding: 14px;
+    gap: 7px;
+  }
+  .plan-dates h2 {
+    font-size: 21px;
+  }
+}
+@media (max-width: 760px) {
+  .plan-head {
+    margin: 0 0 18px;
+    flex-wrap: wrap;
+  }
+  .plan-head h1 {
+    font-size: 28px;
+  }
+  .plan-head .journal-open {
+    font-size: 13px;
+    padding: 8px 11px;
+    gap: 5px;
+  }
+  .plan-layout,
+  .plan-rail {
+    display: contents;
+  }
+  .planner {
+    display: flex;
+    flex-direction: column;
+  }
+  .plan-fill {
+    order: 1;
+    padding: 15px 17px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  .plan-fill small,
+  .plan-fill h2 {
+    display: none;
+  }
+  .plan-fill p,
+  .plan-progress {
+    grid-column: 1/-1;
+    margin: 0;
+  }
+  .plan-fill p:first-of-type:before {
+    content: attr(data-count);
+  }
+  .plan-fill .plan-primary,
+  .plan-fill select {
+    margin: 0;
+    padding: 10px;
+    font-size: 14px;
+    gap: 4px;
+  }
+  .plan-calendar {
+    order: 2;
+    margin: 14px 0;
+  }
+  .plan-pick {
+    order: 3;
+  }
+  .plan-hint {
+    order: 4;
+    margin-top: 15px;
+  }
+  .plan-actions {
+    flex-wrap: wrap;
+  }
+  .plan-row {
+    min-height: 82px;
+  }
+  .plan-recipe strong {
+    font-size: 18px;
+  }
+  .plan-recipe span {
+    font-size: 13px;
+  }
+  .plan-dialog {
+    padding: 16px;
+  }
+  .plan-dates h2 {
+    font-size: 19px;
+  }
+  .plan-dates {
+    flex-wrap: wrap;
+  }
+  .plan-recipe .photo {
+    width: 63px;
+    aspect-ratio: 1;
+  }
+  .plan-recipe .photo svg {
+    width: 30px;
+  }
+  .plan-empty {
+    padding: 12px;
+  }
+}
+.plan-row.past-empty {
+  min-height: 64px;
+  padding-block: 8px;
+}
+.past-empty time {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+}
+.past-empty time b {
+  font: 16px Georgia, serif;
+}
+.past-empty .plan-empty {
+  background: transparent;
+  border: 0;
+  color: var(--muted);
+  padding: 10px 0;
+  text-align: left;
+}
+.past-empty .plan-empty:hover {
+  text-decoration: underline;
+}
+.plan-notice button[aria-label] {
+  font-size: 20px;
+  text-decoration: none;
+}
+@media (max-width: 450px) {
+  .plan-notice {
+    font-size: 14px;
+    gap: 4px;
+    padding: 9px 12px;
+  }
+  .past-empty time {
+    gap: 3px;
+  }
+}
+.plan-shop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  border: 1px solid #b5c7b4;
+  border-radius: 30px;
+  background: #fffef9;
+  padding: 13px;
+  color: var(--forest);
+  font-weight: 600;
+}
+.plan-shop:hover {
+  background: var(--sage);
+}
+@media (max-width: 760px) {
+  .plan-shop {
+    order: 2;
+    margin: 0 0 16px;
+  }
+}
+.plan-plus {
+  background: var(--sage);
+  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+  color: var(--forest);
+  font-size: 20px;
+  margin-top: 3px;
+}
+.plan-plus:hover {
+  background: var(--forest);
+  color: white;
+}
+.plan-options,
+.template-open {
+  grid-column: 1/-1;
+  font-size: 14px;
+  margin-top: 14px;
+}
+.plan-options summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.plan-options label,
+.template-dialog label {
+  display: grid;
+  gap: 6px;
+  margin: 14px 0;
+  min-width: 0;
+}
+.plan-options select,
+.template-dialog select,
+.template-dialog input {
+  margin: 0;
+  padding: 11px;
+  max-width: 100%;
+  width: 100%;
+  background: white;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  font-size: 16px;
+}
+.template-dialog .plan-primary {
+  margin: 14px 0;
+}
+.template-dialog p {
+  margin: 12px 0;
+}
+.template-dialog [role='status'] {
+  color: var(--forest);
+  background: var(--sage);
+  padding: 10px;
+  border-radius: 12px;
+}
+.template-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  padding: 12px 0;
+  font-size: 15px;
+}
+.template-row b {
+  min-width: 36px;
+}
+.template-row span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.template-row em {
+  color: var(--muted);
+  font-size: 13px;
+}
+.plan-recipe div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.plan-manage select {
+  min-width: 0;
+}
+.plan-fill .template-open {
+  width: 100%;
+  text-align: center;
+  padding: 10px 0 0;
+}
+.today-banner {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  align-items: stretch;
+  background: var(--forest);
+  color: #fffef8;
+  border-radius: 24px;
+  overflow: hidden;
+  margin-bottom: 24px;
+}
+.today-banner > div:first-child {
+  padding: clamp(22px, 3.5vw, 52px);
+  align-self: center;
+  overflow-wrap: anywhere;
+}
+.today-banner h2 {
+  font-size: clamp(32px, 4vw, 54px);
+  line-height: 1.05;
+  margin: 16px 0;
+}
+.today-banner small,
+.today-banner p {
+  color: #e1ead8;
+}
+.today-banner a,
+.today-banner button {
+  display: inline-block;
+  font-weight: 600;
+  margin: 20px 14px 0 0;
+  font-size: 15px;
+}
+.today-banner button {
+  background: #fffef9;
+  color: var(--forest);
+  border-radius: 28px;
+  padding: 11px 16px;
+}
+.today-banner .photo {
+  height: 100%;
+  width: 100%;
+  aspect-ratio: 1.85;
+}
+.daily .plan-layout {
+  grid-template-columns: minmax(0, 1.55fr) minmax(325px, 1fr);
+}
+.daily-title,
+.shopping.daily-cart {
+  padding: 22px;
+}
+.daily-title h2,
+.shopping.daily-cart h2 {
+  font-size: 26px;
+}
+.daily-title a,
+.daily-cart a,
+.daily-feedback button {
+  font-weight: 600;
+  color: var(--forest);
+  font-size: 15px;
+}
+.shopping.daily-cart {
+  background: #fffef9;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  min-width: 0;
+}
+.daily-cart .quick-add span {
+  margin: 8px 0;
+}
+.daily-cart label {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.daily-cart label span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.daily-cart label b {
+  font-size: 14px;
+}
+.daily-feedback {
+  background: var(--sage);
+  padding: 10px;
+  margin-top: 12px;
+  border-radius: 12px;
+}
+.daily-cart .quick-field button {
+  padding-inline: 12px;
+}
+@media (max-width: 760px) {
+  .plan-options {
+    order: 2;
+    margin-top: 3px;
+  }
+  .plan-fill .template-open {
+    order: 3;
+    margin: 0;
+    text-align: left;
+  }
+  .plan-fill .plan-primary {
+    grid-column: 2;
+    grid-row: 3;
+  }
+  .plan-options label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .plan-options select {
+    width: 54%;
+  }
+  .shopping.daily-cart {
+    order: 3;
+    padding: 16px;
+  }
+  .daily-title {
+    padding: 16px;
+  }
+  .today-banner {
+    margin-bottom: 0;
+  }
+  .today-banner .photo {
+    aspect-ratio: auto;
+  }
+}
+@media (max-width: 540px) {
+  .today-banner {
+    display: flex;
+    flex-direction: column-reverse;
+  }
+  .today-banner .photo {
+    aspect-ratio: 2.65;
+    height: auto;
+  }
+  .today-banner h2 {
+    margin: 8px 0;
+    font-size: 30px;
+  }
+  .today-banner a,
+  .today-banner button {
+    margin-top: 10px;
+    font-size: 14px;
+  }
+  .today-banner p {
+    font-size: 14px;
+  }
+  .today-banner > div:first-child {
+    padding: 18px;
+    width: 100%;
+  }
+  .daily-title h2,
+  .shopping.daily-cart h2 {
+    font-size: 22px;
+  }
+}
+.plan-days {
+  display: flex;
+  justify-content: space-between;
+  gap: 3px;
+  margin: 8px 0;
+}
+.plan-days button {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  min-height: 36px;
+  border-radius: 12px;
+  border: 1px solid var(--forest);
+}
+.plan-days button[aria-pressed='true'] {
+  color: white;
+  background: var(--forest);
+}
+.plan-days button:disabled {
+  opacity: 0.45;
+  border-color: var(--line);
+}
+.plan-row time:empty {
+  display: block;
+}
+.plan-plus {
+  width: 40px;
+  height: 40px;
+}
+.template-dialog {
+  overflow-wrap: anywhere;
+}
+.plan-fill .template-dialog h2 {
+  display: block;
+  margin: 0;
+  font-size: 26px;
+}
+.plan-fill .template-dialog .plan-primary {
+  margin-block: 14px;
+}
+.plan-fill .template-dialog p:first-of-type:before {
+  content: none;
+}

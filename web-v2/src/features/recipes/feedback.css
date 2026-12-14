@@ -1,0 +1,40 @@
+.feedback-link {
+  min-height: 44px;
+  color: var(--forest);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.pilot-note textarea {
+  display: block;
+  margin-top: 10px;
+  width: 100%;
+  min-height: min(160px, 30dvh);
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid #829984;
+  font-size: 16px;
+}
+.journal.pilot-note p,
+.pilot-note [role='status'] {
+  font-size: 14px;
+  color: var(--muted);
+  padding: 12px 0;
+}
+.pilot-note [role='status']:empty {
+  display: none;
+}
+.note-actions {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.note-actions button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.heading .feedback-link {
+  align-self: center;
+}
