@@ -72,7 +72,7 @@ describe("AddRecipeToPlanModal", () => {
     const planned = screen.getByRole('button', { name: /^Planner Recipe/ })
     expect(planned).toBeEnabled()
     fireEvent.click(planned)
-    expect(screen.getByRole('button', { name: 'Add to Plan' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Add to plan' })).toBeEnabled()
   })
 
   it('shows a selected date across a Sunday week and year boundary', () => {
@@ -92,7 +92,7 @@ describe("AddRecipeToPlanModal", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Second Recipe/ }))
     fireEvent.change(schedule, { target: { value: "5" } })
     expect(screen.getByText("Choose a recipe for Friday, Jan 1, 2027.")).toBeVisible()
-    fireEvent.click(screen.getByRole("button", { name: "Add to Plan" }))
+    fireEvent.click(screen.getByRole("button", { name: "Add to plan" }))
     await waitFor(() => expect(addToPlanMutateAsync).toHaveBeenCalledExactlyOnceWith({
       weekDate: "2026-12-27", recipeId: "recipe-2", dayOfWeek: 5,
     }))
@@ -104,10 +104,10 @@ describe("AddRecipeToPlanModal", () => {
       weekDate="2026-03-09" targetDayIndex={2} weekStartDay={1} />)
     fireEvent.click(screen.getByRole("button", { name: /^Second Recipe/ }))
     fireEvent.change(screen.getByLabelText("Search recipes to add"), { target: { value: "Second" } })
-    expect(screen.getByRole("button", { name: "Add to Plan" })).toBeDisabled()
+    expect(screen.getByRole("button", { name: "Add to plan" })).toBeDisabled()
     fireEvent.click(screen.getByRole("button", { name: /^Second Recipe/ }))
     fireEvent.change(screen.getByLabelText("Schedule meal"), { target: { value: "-1" } })
-    fireEvent.click(screen.getByRole("button", { name: "Add to Plan" }))
+    fireEvent.click(screen.getByRole("button", { name: "Add to plan" }))
     await waitFor(() => expect(addToPlanMutateAsync).toHaveBeenCalledExactlyOnceWith({
       weekDate: "2026-03-09", recipeId: "recipe-2", dayOfWeek: undefined,
     }))
@@ -126,7 +126,7 @@ describe("AddRecipeToPlanModal", () => {
     )
 
     fireEvent.click(screen.getByRole("button", { name: /^Planner Recipe/ }))
-    fireEvent.click(screen.getByRole("button", { name: "Add to Plan" }))
+    fireEvent.click(screen.getByRole("button", { name: "Add to plan" }))
 
     await waitFor(() => {
       expect(screen.getByRole("alert")).toHaveTextContent("Recipe is already in this week's meal plan")
@@ -155,7 +155,7 @@ describe("AddRecipeToPlanModal", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /^Planner Recipe/ }))
 
-    const submitButton = screen.getByRole("button", { name: "Add to Plan" })
+    const submitButton = screen.getByRole("button", { name: "Add to plan" })
     fireEvent.click(submitButton)
 
     await waitFor(() => {

@@ -27,3 +27,9 @@ export function groupMeals(range: ReturnType<typeof calendar>, meals: Meal[]) {
     week.items.sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || b.id - a.id)
   return groups
 }
+
+/** Weeks run oldest first for the chart, but each week's meals are newest first. */
+export function monthlyMeals(weeks: ReturnType<typeof groupMeals>, start: Date) {
+  return weeks.slice().reverse().flatMap(week => week.items)
+    .filter(meal => new Date(meal.at) >= start)
+}

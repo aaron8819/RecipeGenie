@@ -709,7 +709,7 @@ export function RecipeDetailContent({
               ) : (
                 <ShoppingCart className="h-4 w-4" />
               )}
-              Add to Shopping
+              Add to shopping
             </Button>
             <Button
               type="button"

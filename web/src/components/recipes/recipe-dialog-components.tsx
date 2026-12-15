@@ -166,7 +166,7 @@ export function RecipeImageField({
       </div>
     ) : (
       <div className="space-y-3 order-last lg:order-first">
-        <h3 className="text-[10px] font-bold uppercase tracking-widest text-primary dark:text-accent">
+        <h3 className="text-sm font-semibold text-primary dark:text-accent">
           Recipe Image
         </h3>
         {hasImage ? (
@@ -1209,7 +1209,7 @@ export function RecipeMetadataSection({
   showTags = true,
 }: RecipeMetadataSectionProps) {
   const addLabelClass =
-    "text-[10px] font-bold uppercase tracking-widest text-primary dark:text-accent";
+    "text-sm font-semibold text-primary dark:text-accent";
   const nameInputId = variant === "edit" ? "name-edit" : "name-add";
   const categoryInputId = React.useId();
   const tagsInputId = React.useId();
@@ -1616,7 +1616,7 @@ export function RecipeNotesSection({
   mobileCollapsible = false,
 }: RecipeNotesSectionProps) {
   const addLabelClass =
-    "text-[10px] font-bold uppercase tracking-widest text-primary dark:text-accent";
+    "text-sm font-semibold text-primary dark:text-accent";
   const notesId = variant === "edit" ? "notes-edit" : "notes-add";
 
   if (variant === "edit") {
@@ -1700,7 +1700,7 @@ export function RecipeIngredientsSection({
   children,
 }: RecipeIngredientsSectionProps) {
   const addLabelClass =
-    "text-[10px] font-bold uppercase tracking-widest text-primary dark:text-accent";
+    "text-sm font-semibold text-primary dark:text-accent";
 
   if (variant === "edit") {
     return (
@@ -1884,7 +1884,7 @@ export function RecipeInstructionsSection({
   onInstructionGroupsChange,
 }: RecipeInstructionsSectionProps) {
   const addLabelClass =
-    "text-[10px] font-bold uppercase tracking-widest text-primary dark:text-accent";
+    "text-sm font-semibold text-primary dark:text-accent";
   const groups = normalizeInstructionGroupsForEditor(instructionGroups);
 
   const updateGroups = (nextGroups: RecipeInstructionGroup[]) => {

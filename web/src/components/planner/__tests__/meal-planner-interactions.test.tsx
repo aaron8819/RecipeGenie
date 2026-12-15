@@ -545,7 +545,7 @@ describe("MealPlanner interactions", () => {
     expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
   })
 
-  it.each(['Add Planner Recipe ingredients to Shopping', 'Add planned meal ingredients to Shopping'])(
+  it.each(['Add Planner Recipe ingredients to Shopping', 'Shop week: add planned meal ingredients to shopping'])(
     'returns focus to the actual pointer trigger: %s', (name) => {
       render(<MealPlanner />)
       const previous = screen.getAllByRole('button', { name: 'Next week' })[0]
@@ -743,7 +743,7 @@ describe("MealPlanner interactions", () => {
     expect(
       screen.queryByText("Shopping rows keep recipe source labels, so you can trace each item back to this plan.")
     ).not.toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Add planned meal ingredients to Shopping" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Shop week: add planned meal ingredients to shopping" })).toBeInTheDocument()
     expect(screen.getByText("Planner Recipe")).toBeInTheDocument()
   })
 
@@ -755,7 +755,7 @@ describe("MealPlanner interactions", () => {
 
     render(<MealPlanner />)
 
-    const cartButton = screen.getByRole("button", { name: "Add planned meal ingredients to Shopping" })
+    const cartButton = screen.getByRole("button", { name: "Shop week: add planned meal ingredients to shopping" })
     fireEvent.click(cartButton)
     expect(addToShoppingListMutateAsync).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Add selected ingredients' }))
@@ -767,7 +767,7 @@ describe("MealPlanner interactions", () => {
       })
     })
 
-    expect(screen.getByRole("button", { name: "Add planned meal ingredients to Shopping" })).toBeEnabled()
+    expect(screen.getByRole("button", { name: "Shop week: add planned meal ingredients to shopping" })).toBeEnabled()
     expect(screen.queryByRole("button", { name: "Plan Added" })).not.toBeInTheDocument()
   })
 

@@ -44,7 +44,7 @@ export function ShoppingInitializationNotice() {
   if (recovery && !Object.keys(shoppingPlacementRecoveryCandidates(query.data.document)).length) return null;
   return <section className="mb-4 rounded-xl border bg-card p-4" aria-label="Shopping update">
     <h2 className="font-semibold">{recovery ? 'Review remembered shopping locations' : 'Keep recipe amounts and extras together'}</h2>
-    <p className="my-2 text-sm">{recovery ? 'Some original locations differ from the saved defaults. Recover verified locations and choose a destination where later changes cannot be distinguished.' : 'Update this list to remember purchase positions and combine new extras. Existing manual amounts stay separate until you choose their meaning. Saved checks remain previous-check evidence.'}</p>
+    <p className="my-2 text-sm">{recovery ? 'Some original locations differ from the saved defaults. Recover verified locations and choose a destination where later changes cannot be distinguished.' : 'Remember item locations and combine new extras. Existing manual amounts stay separate until you review them. Past checkmarks are kept for reference.'}</p>
     <Button disabled={command.isPending} onClick={async () => {
       try { await command.mutateAsync({ mutation: { type: 'initialize' }, observedRevision: query.data!.contentRevision }); setError(''); }
       catch (error) { setError(errorText(error)); }

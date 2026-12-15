@@ -585,7 +585,7 @@ export function RecipeSettingsModal({
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
+            <DialogTitle className="flex items-center gap-2 font-display text-2xl font-medium">
               <Settings className="h-5 w-5" />
               Recipe Settings
             </DialogTitle>

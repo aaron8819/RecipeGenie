@@ -46,6 +46,7 @@ export function RecipeCookingGuide({ title, steps, ingredients, progressKey, yie
   const [progress, setProgress] = useState<Progress | null>(null)
   const [error, setError] = useState(false)
   const [temporary, setTemporary] = useState(false)
+  const titleRef = useRef<HTMLHeadingElement>(null)
   const busy = useRef(false)
   const stepCount = steps.length
   const restoreYield = useEffectEvent(onRestoreYield)
@@ -106,9 +107,12 @@ export function RecipeCookingGuide({ title, steps, ingredients, progressKey, yie
           {end && !open ? <Countdown end={end} /> : null}
         </Button>
       </DialogTrigger>
-      <DialogContent className="cooking-guide">
+      <DialogContent className="cooking-guide" onOpenAutoFocus={event => {
+        event.preventDefault()
+        titleRef.current?.focus()
+      }}>
         <header>
-          <DialogTitle className="pr-12 text-xl">{title}</DialogTitle>
+          <DialogTitle ref={titleRef} tabIndex={-1} className="pr-12 text-xl outline-none">{title}</DialogTitle>
           <DialogDescription>{yieldLabel} · Step {index + 1} of {steps.length}</DialogDescription>
           <progress aria-label="Cooking progress" value={index + 1} max={steps.length} />
         </header>

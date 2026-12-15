@@ -393,7 +393,7 @@ for (const viewport of [
 
       await test.step('cards: invalid admission retains draft; retry writes real DB', async () => {
         await page.goto('/recipes');
-        const trigger = await cardMenu(main, 'Add to Shopping List');
+        const trigger = await cardMenu(main, 'Add to shopping list');
         await expect(yieldControl()).toHaveValue('4');
         await yieldControl().fill('5');
         await shoppingDialog().getByRole('button', { name: 'Deselect all', exact: true }).click();
@@ -453,7 +453,7 @@ for (const viewport of [
           });
           await page.reload();
           stage = 'read-recovery: reopen selector';
-          const trigger = await cardMenu(main, 'Add to Shopping List');
+          const trigger = await cardMenu(main, 'Add to shopping list');
           stage = 'read-recovery: expect read-error alert';
           // SDK: 3 query attempts x (1s + 2s + 4s), plus Query's 1s + 2s = 24s.
           // Allow 16s for the 12 locally intercepted responses and UI settling.
@@ -482,7 +482,7 @@ for (const viewport of [
       stage = 'browser acceptance';
 
       await test.step('lost real execute response reuses admission and applies once', async () => {
-        const trigger = await cardMenu(main, 'Add to Shopping List');
+        const trigger = await cardMenu(main, 'Add to shopping list');
         await yieldControl().fill('6');
         const before = await readShopping();
         let lost = false;
@@ -512,7 +512,7 @@ for (const viewport of [
         expect(after.contentRevision).toBe(before.contentRevision + 1);
         expect(after.document.recipeEntries[main.id].selectedServings).toBe(6);
         expect(after.document.recipeEntries[main.id].ingredients).toHaveLength(2);
-        await cardMenu(main, 'Add to Shopping List');
+        await cardMenu(main, 'Add to shopping list');
         await yieldControl().fill('5');
         await submit(2);
         await expect(shoppingDialog()).toHaveCount(0);
@@ -570,7 +570,7 @@ for (const viewport of [
         stage = 'planner: cancel meal selector';
         await cancelFocus(trigger);
         const fullWeek = page.getByRole('button', {
-          name: 'Add planned meal ingredients to Shopping', exact: true,
+          name: 'Shop week: add planned meal ingredients to shopping', exact: true,
         });
         stage = 'planner: focus full-week Shopping trigger';
         await fullWeek.focus();
@@ -683,7 +683,7 @@ for (const viewport of [
         await page.getByRole('dialog').getByRole('textbox', { name: 'Search recipes to add' })
           .fill(main.name);
         await page.getByRole('dialog').getByRole('button').filter({ hasText: main.name }).click();
-        await page.getByRole('dialog').getByRole('button', { name: 'Add to Plan', exact: true })
+        await page.getByRole('dialog').getByRole('button', { name: 'Add to plan', exact: true })
           .click();
         await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible();
         expect(await readPlan()).toEqual(duplicateBefore);
@@ -785,7 +785,7 @@ for (const viewport of [
       checks.push('history-exact-undo-retry');
 
       await test.step('server stale-source rejection retains draft/list', async () => {
-        await cardMenu(main, 'Add to Shopping List');
+        await cardMenu(main, 'Add to shopping list');
         await assertSaved();
         const before = await readShopping();
         const updated = await admin.from('recipes').update({ servings: 7 })
@@ -798,7 +798,7 @@ for (const viewport of [
         expect(await readShopping()).toEqual(before);
         await shoppingDialog().getByRole('button', { name: 'Cancel', exact: true }).click();
         await page.reload();
-        await cardMenu(main, 'Add to Shopping List');
+        await cardMenu(main, 'Add to shopping list');
         await expect(shoppingDialog()).toBeVisible();
         await geometry(page, shoppingDialog());
         await shoppingDialog().getByRole('button', { name: 'Cancel', exact: true }).click();

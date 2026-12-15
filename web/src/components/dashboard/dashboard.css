@@ -563,7 +563,9 @@
 .dashboard-card-top button {background:white;color:#214e39;border-radius:50%}
 .dashboard-cook-actions > * {flex:0 1 auto;border-radius:999px;padding-inline:18px;background:white;color:#214e39}
 .dashboard-cook-actions > *:hover {background:#e6efdf;color:#153926}
-.dashboard-cook-actions > button {background:#143629aa;color:white}
+.dashboard-cook-actions > button { background: transparent; color: white; border: 1px solid #ffffffaa; }
+.dashboard-cook-actions > button:hover { background: #ffffff20; color: white; }
+.dashboard-cook-actions > :focus-visible { outline: 2px solid white; outline-offset: 3px; }
 @media(max-width:1023px){
  .dashboard-week {grid-row:2}
  .dashboard-cookbook {grid-row:3}
@@ -573,6 +575,6 @@
  .dashboard-calendar,.dashboard-thumb {display:none}
  .dashboard-week .dashboard-day-meals {padding:0}
  .dashboard-week .dashboard-day-row {flex-wrap:wrap}
- .dashboard-cook-actions > * {font-size:13px;padding-inline:10px}
+ .dashboard-cook-actions > * {font-size:14px;padding-inline:10px}
  .dashboard .dashboard-meal-card {min-height:365px}
 }

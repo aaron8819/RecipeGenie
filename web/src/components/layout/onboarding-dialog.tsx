@@ -79,13 +79,13 @@ export function OnboardingDialog({ trigger }: OnboardingDialogProps) {
                 instructions.
               </p>
               <p>
-                <strong className="text-foreground">Favorites:</strong> Star
+                <strong className="text-foreground">Favorites:</strong> Tap the heart on
                 your favorite recipes for quick access.
               </p>
               <p>
                 <strong className="text-foreground">Add to Plan:</strong> Tap
-                the calendar icon on any recipe to add it to a specific week's
-                meal plan.
+                the three dots on a recipe card and choose Add to plan.
+                Select the week you want.
               </p>
             </div>
           </section>
@@ -138,8 +138,8 @@ export function OnboardingDialog({ trigger }: OnboardingDialogProps) {
             <div className="pl-10 space-y-2 text-sm text-muted-foreground">
               <p>
                 <strong className="text-foreground">Generate from Plan:</strong>{" "}
-                In the Planner tab, tap "Add to Shopping List" to automatically
-                combine ingredients from your meal plan.
+                In Planner, choose Shop week. Review ingredients by aisle
+                or recipe, then add the items you need.
               </p>
               <p>
                 <strong className="text-foreground">Smart Organization:</strong>{" "}

@@ -2,6 +2,14 @@
 @tailwind components;
 @tailwind utilities;
 
+.page-title {
+  font-family: var(--font-playfair), Georgia, serif;
+  font-size: clamp(34px, 4vw, 48px);
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -.035em;
+}
+
 @layer base {
   :root {
     --font-cormorant-garamond: var(--font-playfair);

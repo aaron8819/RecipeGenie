@@ -68,7 +68,7 @@ export function SaveTemplateDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
-        <DialogTitle>Save as Template</DialogTitle>
+        <DialogTitle>Save as template</DialogTitle>
         <div className="space-y-4 py-4">
           <div className="space-y-2">
             <Label htmlFor="template-name">
@@ -112,7 +112,7 @@ export function SaveTemplateDialog({
             ) : (
               <Save className="h-4 w-4 mr-2" />
             )}
-            Save Template
+            Save template
           </Button>
         </DialogFooter>
       </DialogContent>

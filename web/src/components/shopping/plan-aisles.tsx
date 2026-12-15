@@ -38,7 +38,7 @@ interface PlanAislesProps {
 function quantityLabel(parts: Part[]) {
   const amounts = parts.map(part => part.quantity);
   if (amounts.length === 1) return amounts[0] ? formatShoppingQuantityPart(amounts[0]) : '';
-  return sumShoppingRequirements(amounts).map(part => {
+  const labels = sumShoppingRequirements(amounts).map(part => {
     // The shared exact sum uses teaspoons. Offer familiar measures for whole tablespoons
     // and quarter cups without rounding, converting ranges or combining packages.
     if (part.unit === 'tsp' && part.amount && part.exactQuantityV1?.kind === 'exact' &&
@@ -47,7 +47,11 @@ function quantityLabel(parts: Part[]) {
       if (part.amount % 3 === 0) return formatShoppingQuantityPart({ unit: 'tbsp', amount: part.amount / 3 });
     }
     return formatShoppingQuantityPart(part);
-  }).filter(Boolean).join(' + ');
+  }).filter(Boolean);
+  const count = labels.filter(label => label.toLowerCase() === 'as needed').length;
+  if (count < 2) return labels.join(' + ');
+  const measured = labels.filter(label => label.toLowerCase() !== 'as needed');
+  return [...measured, `As needed × ${count}`].join(' + ');
 }
 
 function planAisles({ document, recipes, drafts, reasons }: PlanAislesProps) {

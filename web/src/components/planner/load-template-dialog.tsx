@@ -167,7 +167,7 @@ export function LoadTemplateDialog({
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="max-w-md max-h-[80vh] flex flex-col">
-          <DialogTitle>Load Template</DialogTitle>
+          <DialogTitle>Load template</DialogTitle>
           <DialogDescription className="sr-only">
             Review a saved template, then confirm loading it into the currently visible week.
           </DialogDescription>
@@ -389,7 +389,7 @@ export function LoadTemplateDialog({
                   Loading template...
                 </>
               ) : (
-                'Load Template'
+                'Load template'
               )}
             </AlertDialogAction>
           </AlertDialogFooter>

@@ -565,7 +565,6 @@ function PlannerEmptyDay({ dayLabel, onAdd }: { dayLabel: string; onAdd: () => v
   return <div className="planner-day-empty">
     <UtensilsCrossed className="h-7 w-7 opacity-40" aria-hidden />
     <p>No meal planned</p>
-    <p className="text-xs">Add a recipe to make this day delicious.</p>
     <Button variant="secondary" onClick={onAdd} aria-label={"Add meal for " + dayLabel} className="mt-2 h-10"><Plus className="mr-2 h-4 w-4" />Add meal</Button>
   </div>
 }
@@ -626,7 +625,7 @@ function StitchRecipeCard({
         ) : <UtensilsCrossed className="h-5 w-5 text-primary/50" aria-hidden />}
       </div>
       <div className="planner-meal-copy">
-        <h3><button type="button" onClick={onView} className="planner-meal-title font-display">{recipe.name}</button></h3>
+        <h3><button type="button" onClick={onView} className="planner-meal-title font-display" title={recipe.name}><span>{recipe.name}</span></button></h3>
         <p className="planner-meal-meta">
           {recipe.total_time_minutes ? recipe.total_time_minutes + " min · " : ""}{recipe.servings} servings
         </p>
@@ -1249,7 +1248,7 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
   if (planReadFailed || planPending || planLoading) {
     return (
       <div className="planner-layout space-y-4 pb-6" ref={plannerFocusFallback} tabIndex={-1} aria-label="Meal planner">
-        <h1 className="font-display text-4xl font-medium tracking-tight sm:text-5xl">Planner</h1>
+        <h1 className="page-title">Planner</h1>
         {planReadFailed ? (
           <div className="rounded-2xl border border-destructive/20 bg-destructive/5 px-4 py-3">
             <p role="alert" className="text-sm text-destructive">
@@ -1269,7 +1268,7 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
   const plannerContent = (
     <div className="planner-layout space-y-4 pb-6" ref={plannerFocusFallback} tabIndex={-1} aria-label="Meal planner">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="font-display text-4xl font-medium tracking-tight sm:text-5xl">Planner</h1>
+        <h1 className="page-title">Planner</h1>
         {!isDesktop && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -1369,7 +1368,7 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
             variant="outline"
             size="default"
             title="Add ingredients from planned meals to Shopping. Existing items are merged instead of duplicated."
-            aria-label="Add planned meal ingredients to Shopping"
+            aria-label="Shop week: add planned meal ingredients to shopping"
             className={cn(
               "h-11 shrink-0 rounded-full border transition-colors",
               bulkCartJustAdded
@@ -1397,7 +1396,7 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
                 className="h-11 shrink-0 rounded-full bg-card px-3.5"
               >
                 <Save className="mr-1.5 h-4 w-4" />
-                Save Template
+                Save template
               </Button>
               <Button
                 onClick={() => setIsLoadTemplateOpen(true)}
@@ -1407,7 +1406,7 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
                 className="h-11 shrink-0 rounded-full bg-card px-3.5"
               >
                 <FolderOpen className="mr-1.5 h-4 w-4" />
-                Load Template
+                Load template
               </Button>
             </>
           ) : null}
@@ -1659,7 +1658,7 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
           </div>
         </PlannerSectionShell>
       )}
-      {/* Add Recipe to Plan Modal */}
+      {/* Add meal dialog */}
       {swapRequest && <SwapMealDialog
         onCloseAutoFocus={restoreDialogFocus}
         open
@@ -1749,7 +1748,7 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
         isUpdating={updateConfig.isPending}
       />
 
-      {/* Save Template Dialog */}
+      {/* Save template dialog */}
       <SaveTemplateDialog
         open={isSaveTemplateOpen}
         onOpenChange={setIsSaveTemplateOpen}
@@ -1758,7 +1757,7 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
         categorySelection={selection}
       />
 
-      {/* Load Template Dialog */}
+      {/* Load template dialog */}
       <LoadTemplateDialog
         open={isLoadTemplateOpen}
         onOpenChange={setIsLoadTemplateOpen}

@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo, useEffect, useCallback, useRef } from "react"
 import { useRouter } from "next/navigation"
-import { Plus, Search, Heart, Filter, Grid3x3, List, Settings, Loader2, Download, Inbox, MoreHorizontal, X } from "lucide-react"
+import { Plus, Search, Heart, ArrowUpDown, Filter, Grid3x3, List, Settings, Loader2, Download, Inbox, MoreHorizontal, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -279,6 +279,8 @@ export function RecipeList({ routeState }: { routeState: RecipeRouteState }) {
     return !uncooked || (historyStats && !statsMap.get(recipe.id)?.timesMade)
   }), [quick, uncooked, recipes, statsMap, historyStats])
   
+  const missingTimes = quick ? recipes?.filter(recipe => !recipe.total_time_minutes).length : 0
+
   // Sort recipes based on selected sort option
   const sortedRecipes = useMemo(() => {
     if (!displayRecipes.length) return []
@@ -459,7 +461,7 @@ export function RecipeList({ routeState }: { routeState: RecipeRouteState }) {
     <div ref={collectionRef} className="recipe-collection-page">
       <header className="recipe-collection-heading">
         <div>
-          <h1 ref={collectionHeadingRef} tabIndex={-1}>Recipes</h1>
+          <h1 className="page-title" ref={collectionHeadingRef} tabIndex={-1}>Recipes</h1>
         </div>
         <div className="recipe-collection-heading-actions">
           <Button data-testid="recipes-add-button" onClick={(event) => { dialogReturnFocusRef.current = event.currentTarget; setIsAddDialogOpen(true) }} className="recipe-collection-add min-h-11 gap-2 rounded-lg">
@@ -488,16 +490,17 @@ export function RecipeList({ routeState }: { routeState: RecipeRouteState }) {
       <div className="recipe-collection-browse">
         <div className="recipe-collection-search">
           <Search aria-hidden="true" className="h-5 w-5 shrink-0 text-muted-foreground" />
-          <Input placeholder="Recipe, ingredient or tag…" aria-description="Also searches ingredients and tags. Combine words to narrow results." aria-label="Search recipes by name or category" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <Input placeholder="Recipe, ingredient or tag…" aria-description="You can also search by ingredient or tag. Combine words to narrow results." aria-label="Search recipes by name or category" value={search} onChange={(e) => setSearch(e.target.value)} />
           {search && <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0" aria-label="Clear search" onClick={() => setSearch("")}><X className="h-4 w-4" /></Button>}
         </div>
         <Popover open={filtersOpen} onOpenChange={setFiltersOpen}>
           <PopoverTrigger asChild>
-            <Button data-testid="recipes-filter-toggle" variant="outline" className="min-h-11 gap-2 justify-start rounded-lg" aria-label={activeFilterCount ? `Filters (${activeFilterCount})` : "Filters"}>
-              <Filter className="h-4 w-4" />Filters{activeFilterCount > 0 && ` (${activeFilterCount})`}
+            <Button data-testid="recipes-filter-toggle" variant="outline" className="relative min-h-11 gap-2 justify-start rounded-lg" aria-label={activeFilterCount ? `Filters (${activeFilterCount})` : "Filters"}>
+              <Filter className="h-4 w-4" /><span className="hidden sm:inline">Filters{activeFilterCount > 0 && ` (${activeFilterCount})`}</span>
+              {activeFilterCount > 0 && <span aria-hidden className="absolute right-1 top-1 size-2 rounded-full bg-primary sm:hidden" />}
             </Button>
           </PopoverTrigger>
-          <PopoverContent align="start" className="w-72 max-w-[calc(100vw-2rem)]" aria-label="Recipe browse filters">
+          <PopoverContent align="start" collisionPadding={12} className="w-72 max-w-[calc(100vw-2rem)]" aria-label="Recipe browse filters">
             <div className="space-y-3" data-testid="recipes-filter-panel">
               <Select value={category || "all"} onValueChange={(value) => setCategory(value === "all" ? null : value)}>
                 <SelectTrigger aria-label="Filter by category" className="min-h-11"><SelectValue placeholder="All categories" /></SelectTrigger>
@@ -512,7 +515,7 @@ export function RecipeList({ routeState }: { routeState: RecipeRouteState }) {
           </PopoverContent>
         </Popover>
         <Select value={sortBy} onValueChange={(value) => setSortBy(value as SortOption)}>
-          <SelectTrigger aria-label="Sort recipes" className="min-h-11 rounded-lg"><SelectValue /></SelectTrigger>
+          <SelectTrigger aria-label="Sort recipes" className="min-h-11 rounded-lg"><ArrowUpDown aria-hidden className="size-4 sm:hidden" /><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="timesMade">Most Made</SelectItem><SelectItem value="lastMade">Recently Made</SelectItem>
             <SelectItem value="name">Name (A-Z)</SelectItem><SelectItem value="newest">Newest First</SelectItem>
@@ -529,6 +532,7 @@ export function RecipeList({ routeState }: { routeState: RecipeRouteState }) {
       <div className="recipe-collection-subbar">
         <div className="min-w-0 text-sm text-muted-foreground" aria-live="polite">
           {!isLoadingWithNoData && !historyError && <span>{displayRecipes.length} recipe{displayRecipes.length !== 1 ? "s" : ""}{isFiltered ? " shown" : ""}</span>}
+          {!!missingTimes && <span className="block text-xs text-muted-foreground">Hiding {missingTimes} {missingTimes === 1 ? "recipe" : "recipes"} with no time listed.</span>}
           {isFiltered && <button type="button" className="ml-2 min-h-11 text-primary underline underline-offset-4" onClick={clearAllFilters}>Clear all filters</button>}
         </div>
         <div className="recipe-collection-view" aria-label="Recipe view">
@@ -591,22 +595,22 @@ export function RecipeList({ routeState }: { routeState: RecipeRouteState }) {
             icon={Search}
             title={
               isFiltered
-                ? "No recipes match the current search and filters"
+                ? "No recipes found"
                 : "No recipes yet"
             }
             description={
               isFiltered
-                ? "Try fewer words, an ingredient or a tag. Clear filters to search your whole collection."
-                : "Start building your recipe collection by adding your first recipe!"
+                ? "Try another ingredient or clear your filters."
+                : "Add your first recipe to get started."
             }
             action={
               !isFiltered
                 ? {
-                    label: "Add Recipe",
+                    label: "Add recipe",
                     onClick: () => { dialogReturnFocusRef.current = document.activeElement as HTMLElement; setIsAddDialogOpen(true) },
                   }
                 : {
-                    label: "Clear Filters",
+                    label: "Clear filters",
                     onClick: clearAllFilters,
                     variant: "outline",
                   }
@@ -635,7 +639,7 @@ export function RecipeList({ routeState }: { routeState: RecipeRouteState }) {
               return (
                 <div
                   key={recipe.id}
-                  className="flex min-w-0 [&>article]:w-full"
+                  className="recipe-slot flex min-w-0 [&>article]:w-full"
                 >
                   <RecipeCard
                     recipe={recipe}

@@ -1,5 +1,6 @@
 "use client"
 
+import { parseLocalDate } from "@/lib/planner-utils"
 import { useState, useEffect } from "react"
 import { CalendarPlus, ChevronLeft, ChevronRight } from "lucide-react"
 import {
@@ -52,7 +53,7 @@ export function AddToPlanDialog({
   })
 
   // Calculate week dates
-  const thisWeekDate = getWeekStartDate(new Date(), config?.week_start_day || 1)
+  const thisWeekDate = getWeekStartDate(new Date(), config?.week_start_day ?? 1)
   const nextWeekDate = navigateWeek(thisWeekDate, "next")
 
   // Initialize custom week date
@@ -77,7 +78,7 @@ export function AddToPlanDialog({
 
   const formatWeekLabel = (dateStr: string) => {
     if (!dateStr) return ""
-    const date = new Date(dateStr)
+    const date = parseLocalDate(dateStr)
     const endDate = new Date(date)
     endDate.setDate(endDate.getDate() + 6)
 
@@ -110,10 +111,10 @@ export function AddToPlanDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
+        <DialogHeader className="pr-10">
+          <DialogTitle className="flex items-center gap-2 font-display text-2xl font-medium">
             <CalendarPlus className="h-5 w-5" />
-            Add to Meal Plan
+            Add to plan
           </DialogTitle>
           <DialogDescription>
             Add &quot;{recipe.name}&quot; to a weekly meal plan
@@ -124,6 +125,7 @@ export function AddToPlanDialog({
           {/* This Week Option */}
           <button
             type="button"
+            aria-pressed={selectedOption === "this"}
             onClick={() => {
               setSelectedOption("this")
               if (error) clearError()
@@ -135,7 +137,7 @@ export function AddToPlanDialog({
                 : "border-border hover:border-primary/50"
             )}
           >
-            <div className="font-medium">This Week</div>
+            <div className="font-medium">This week</div>
             <div className="text-sm text-muted-foreground">
               {formatWeekLabel(thisWeekDate)}
             </div>
@@ -144,6 +146,7 @@ export function AddToPlanDialog({
           {/* Next Week Option */}
           <button
             type="button"
+            aria-pressed={selectedOption === "next"}
             onClick={() => {
               setSelectedOption("next")
               if (error) clearError()
@@ -155,61 +158,43 @@ export function AddToPlanDialog({
                 : "border-border hover:border-primary/50"
             )}
           >
-            <div className="font-medium">Next Week</div>
+            <div className="font-medium">Next week</div>
             <div className="text-sm text-muted-foreground">
               {formatWeekLabel(nextWeekDate)}
             </div>
           </button>
 
           {/* Custom Week Option */}
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedOption("custom")
-              if (error) clearError()
-            }}
-            className={cn(
-              "w-full p-4 rounded-lg border-2 text-left transition-all",
-              selectedOption === "custom"
-                ? "border-primary bg-primary/5"
-                : "border-border hover:border-primary/50"
-            )}
-          >
-            <div className="font-medium">Another Week</div>
-            {selectedOption === "custom" ? (
-              <div className="flex items-center gap-2 mt-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    handleCustomPrev()
-                  }}
-                >
-                  <ChevronLeft className="h-4 w-4" />
+          <div className={cn(
+            "rounded-lg border-2",
+            selectedOption === "custom" ? "border-primary bg-primary/5" : "border-border hover:border-primary/50"
+          )}>
+            <button
+              type="button"
+              aria-pressed={selectedOption === "custom"}
+              className="w-full p-4 text-left"
+              onClick={() => {
+                setSelectedOption("custom")
+                if (error) clearError()
+              }}
+            >
+              <span className="block font-medium">Another week</span>
+              {selectedOption !== "custom" && (
+                <span className="block text-sm text-muted-foreground">Select a different week</span>
+              )}
+            </button>
+            {selectedOption === "custom" && (
+              <div className="flex items-center justify-between gap-2 px-4 pb-4">
+                <Button type="button" aria-label="Previous custom week" variant="outline" className="size-11 p-0" onClick={handleCustomPrev}>
+                  <ChevronLeft className="size-4" />
                 </Button>
-                <span className="flex-1 text-center text-sm">
-                  {formatWeekLabel(customWeekDate)}
-                </span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    handleCustomNext()
-                  }}
-                >
-                  <ChevronRight className="h-4 w-4" />
+                <span aria-live="polite" className="text-center text-sm font-medium">{formatWeekLabel(customWeekDate)}</span>
+                <Button type="button" aria-label="Following custom week" variant="outline" className="size-11 p-0" onClick={handleCustomNext}>
+                  <ChevronRight className="size-4" />
                 </Button>
               </div>
-            ) : (
-              <div className="text-sm text-muted-foreground">
-                Select a different week
-              </div>
             )}
-          </button>
+          </div>
         </div>
 
         {error && (
@@ -218,12 +203,12 @@ export function AddToPlanDialog({
           </div>
         )}
 
-        <DialogFooter>
+        <DialogFooter className="flex-row flex-wrap justify-end">
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
           <Button onClick={handleAddToPlan} disabled={addToPlan.isPending || isSubmitting}>
-            {addToPlan.isPending || isSubmitting ? "Adding..." : "Add to Plan"}
+            {addToPlan.isPending || isSubmitting ? "Adding..." : "Add to plan"}
           </Button>
         </DialogFooter>
       </DialogContent>

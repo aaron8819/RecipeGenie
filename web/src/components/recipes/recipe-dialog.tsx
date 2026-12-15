@@ -1292,7 +1292,7 @@ export function RecipeDialog({
                     <ArrowLeft className="mr-2 h-4 w-4" />
                     Back to edit
                   </Button>
-                  <h1 className="text-lg font-semibold sm:text-2xl">
+                  <h1 className="font-display text-2xl font-medium">
                     Preview recipe
                   </h1>
                   <Button
@@ -1308,7 +1308,7 @@ export function RecipeDialog({
               ) : (
                 <>
                   <div>
-                    <h1 className="text-xl sm:text-2xl font-bold text-primary">
+                    <h1 className="font-display text-2xl font-medium text-primary">
                       Edit Recipe
                     </h1>
                     <p className="text-sm text-muted-foreground">
@@ -1333,7 +1333,7 @@ export function RecipeDialog({
           {isMobileImportReview && (
             <div className="sticky top-0 z-20 flex flex-shrink-0 items-center justify-between border-b border-stone-200 bg-card/95 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur dark:border-zinc-800">
               <div>
-                <h1 className="text-lg font-bold text-primary">
+                <h1 className="font-display text-xl font-medium text-primary">
                   Review your recipe
                 </h1>
                 <p className="text-xs text-muted-foreground">
@@ -1356,7 +1356,7 @@ export function RecipeDialog({
           {!isEditing && !isMobileImportReview && (
             <>
               <div className="border-b px-4 py-5 sm:px-8">
-                <h1 className="font-display text-3xl font-semibold text-primary">
+                <h1 className="font-display text-2xl font-medium text-primary">
                   Add a recipe
                 </h1>
                 <p className="mt-1 text-sm text-muted-foreground">
@@ -1946,7 +1946,7 @@ export function RecipeDialog({
               className={
                 isEditing || isMobileImportReview
                   ? "sticky bottom-0 z-20 px-4 sm:px-8 py-4 sm:py-6 pb-[max(1rem,env(safe-area-inset-bottom))] bg-muted/85 dark:bg-zinc-900/85 border-t border-stone-200 dark:border-zinc-800 backdrop-blur supports-[backdrop-filter]:bg-muted/70 flex flex-col items-end flex-shrink-0"
-                  : "px-4 sm:px-8 py-4 sm:py-6 pb-[env(safe-area-inset-bottom)] border-t border-stone-100 dark:border-zinc-900 bg-white/40 dark:bg-black/20 backdrop-blur-md flex flex-col items-end flex-shrink-0"
+                  : "px-4 sm:px-8 py-4 sm:py-6 pb-[max(1rem,env(safe-area-inset-bottom))] border-t border-stone-100 dark:border-zinc-900 bg-white/40 dark:bg-black/20 backdrop-blur-md flex flex-col items-end flex-shrink-0"
               }
             >
               {saveError && (

@@ -594,12 +594,12 @@ export function PlanSettingsModal({
       <DialogContent className="max-h-[90vh] max-w-3xl overflow-hidden p-0">
         <div className="flex max-h-[90vh] flex-col">
           <DialogHeader className="border-b border-stone-200/80 bg-card px-5 py-4 sm:px-6">
-            <DialogTitle className="flex items-center gap-2">
+            <DialogTitle className="flex items-center gap-2 font-display text-2xl font-medium">
               <Settings className="h-5 w-5" />
               Plan Settings
             </DialogTitle>
             <p className="pr-10 text-sm text-muted-foreground">
-              Configure your default meal mix, scheduling rules, and planner-level category behavior.
+              Choose the meal mix, schedule and categories for new plans.
             </p>
           </DialogHeader>
 

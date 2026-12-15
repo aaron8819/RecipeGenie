@@ -419,7 +419,7 @@ describe("MealPlanner template loading", () => {
       JSON.stringify({ Dinner: 1 })
     )
 
-    fireEvent.click(screen.getByRole("button", { name: "Load Template" }))
+    fireEvent.click(screen.getByRole("button", { name: "Load template" }))
     fireEvent.click(screen.getByRole("button", { name: "Apply mocked template" }))
 
     await waitFor(() => {
@@ -466,7 +466,7 @@ describe("MealPlanner template loading", () => {
 
     render(<MealPlanner />)
 
-    fireEvent.click(screen.getByRole("button", { name: "Load Template" }))
+    fireEvent.click(screen.getByRole("button", { name: "Load template" }))
     fireEvent.click(screen.getByRole("button", { name: "Apply mocked template" }))
 
     await waitFor(() => {
