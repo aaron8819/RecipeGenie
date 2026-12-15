@@ -600,6 +600,13 @@ export function exclusionSemanticsMatch(
 }
 
 export function pluralizeShoppingPurchaseName(itemName: string): string {
+  if (/\b(?:parsley|oil|honey|barley)$/i.test(itemName)) return itemName
+  if (/[aeiou]y$/i.test(itemName)) return `${itemName}s`
+  return legacyPurchasePlural(itemName)
+}
+
+// Keep saved pantry and category aliases stable when display wording changes.
+function legacyPurchasePlural(itemName: string): string {
   const words = itemName.split(' ')
   const finalWord = words.at(-1) || ''
   const plural = DISPLAY_PLURALS[finalWord]
@@ -618,7 +625,7 @@ export function pluralizeShoppingPurchaseName(itemName: string): string {
 export function shoppingIdentityCompatibilityKeys(itemName: string): string[] {
   const semantics = resolveShoppingIngredientSemantics({ item: itemName })
   const keys = new Set([normalizeText(itemName), semantics.purchaseKey])
-  const plural = pluralizeShoppingPurchaseName(semantics.purchaseName)
+  const plural = legacyPurchasePlural(semantics.purchaseName)
   if (plural !== semantics.purchaseName) keys.add(plural)
   return [...keys].filter(Boolean)
 }
