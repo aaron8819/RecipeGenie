@@ -13,6 +13,8 @@ import {
 } from '../shopping-document'
 import {
   exclusionSemanticsMatch,
+  pluralizeShoppingPurchaseName,
+  shoppingIdentityCompatibilityKeys,
   pantrySemanticsSatisfy,
   resolveShoppingIngredientSemantics,
 } from '../shopping-ingredient-semantics'
@@ -1444,5 +1446,23 @@ describe('ShoppingDocumentV2 to V3 upgrade', () => {
       .toEqual(new Set(['cilantro', 'fresh cilantro']))
     expect(new Set(ingredients.map((ingredient) => ingredient.aggregateKey)).size)
       .toBe(2)
+  })
+})
+
+describe('shopping display names', () => {
+  it.each([
+    ['parsley', 'parsley'],
+    ['flat leaf parsley', 'flat leaf parsley'],
+    ['olive oil', 'olive oil'],
+    ['honey', 'honey'],
+    ['barley', 'barley'],
+    ['turkey', 'turkeys'],
+    ['blueberry', 'blueberries'],
+  ])('displays multiple quantities of %s as %s', (item, label) => {
+    expect(pluralizeShoppingPurchaseName(item)).toBe(label)
+  })
+
+  it('preserves historical category aliases separately from the displayed label', () => {
+    expect(shoppingIdentityCompatibilityKeys('parsley')).toContain('parsleies')
   })
 })

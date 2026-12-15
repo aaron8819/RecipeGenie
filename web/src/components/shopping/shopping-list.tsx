@@ -73,7 +73,7 @@ import { useShoppingCheckIntents } from "@/hooks/use-shopping-check-intents"
 import { addShoppingDraft, pasteShoppingList } from "@/lib/shopping-quick-add"
 import { useUndoToast } from "@/hooks/use-undo-toast"
 import { EmptyState } from "@/components/ui/empty-state"
-import { ShoppingCart } from "lucide-react"
+import { MoreHorizontal, ShoppingCart } from "lucide-react"
 import { resolveShoppingDropIntent } from "@/lib/shopping-reorder"
 import { isAlreadyInShoppingListError } from "@/lib/shopping-feedback"
 import {
@@ -1483,7 +1483,7 @@ function ShoppingListContent() {
         </div>
       ) : null}
       <header className="shopping-heading">
-        <h1 className="font-display font-medium">{inStore ? "Store mode" : <>Shopping<span className="sr-only"> List</span></>}</h1>
+        <h1 className={inStore ? "font-display font-medium" : "page-title"}>{inStore ? "Store mode" : <>Shopping<span className="sr-only"> List</span></>}</h1>
         <div className="shopping-top-actions">
           {inStore ? (
             <Button aria-label="Exit store mode" className="min-h-11 gap-2 rounded-full px-4" onClick={() => setShoppingMode("shop")}>
@@ -1494,9 +1494,9 @@ function ShoppingListContent() {
               <ShoppingCart aria-hidden className="size-4" />Store mode
             </Button>
           )}
-          {(isDesktop || !filteredItems.length) && <Button variant="ghost" onClick={() => setRecipesOpen(true)}>{selections.length} recipes ↗</Button>}
-          <span className="hidden md:inline-flex">{renderOrganizeMenu("flex min-h-11 items-center gap-2 px-3")}</span>
-          <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" aria-label="List actions">•••</Button></DropdownMenuTrigger>
+          {(isDesktop || !filteredItems.length) && <Button variant="ghost" className="min-h-11" onClick={() => setRecipesOpen(true)}>{selections.length} recipes ↗</Button>}
+          <span className="hidden md:inline-flex">{renderOrganizeMenu("flex min-h-11 items-center gap-2 px-3 text-sm font-medium")}</span>
+          <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="size-11" aria-label="List actions"><MoreHorizontal aria-hidden className="size-5" /></Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               {!isDesktop && filteredItems.length > 0 && !recipesInProgress && <DropdownMenuItem onClick={() => setRecipesOpen(true)}>{selections.length} recipes ↗</DropdownMenuItem>}
               <DropdownMenuItem onClick={handleCopyList}>Copy list</DropdownMenuItem>
@@ -1557,7 +1557,7 @@ function ShoppingListContent() {
             {activeCategoryJumpTargets.map(category => <option key={category.key} value={category.key}>{category.name} · {category.remainingCount}</option>)}
           </select>
         </>}
-        <Button variant="ghost" className="w-28 shrink-0 tabular-nums" onClick={toggleCompletedVisibility} disabled={!settledCompletedCount}>{completedVisibilityLabel}</Button>
+        <Button variant="ghost" className={cn("w-28 shrink-0 tabular-nums", !settledCompletedCount && "invisible")} onClick={toggleCompletedVisibility} disabled={!settledCompletedCount}>{completedVisibilityLabel}</Button>
       </div>}
 
       {/* Shopping List */}
@@ -1629,7 +1629,7 @@ function ShoppingListContent() {
               <nav aria-label="Shopping sections">{activeCategoryJumpTargets.map(category =>
                 <button type="button" key={category.key} aria-current={selectedSection === category.key ? 'location' : undefined} onClick={() => handleJumpToCategory(category.key)}><span>{category.name}</span><span>{category.remainingCount}</span></button>)}</nav>
               <div className="shopping-rail-secondary">
-                <button onClick={toggleCompletedVisibility} disabled={!settledCompletedCount}>{completedVisibilityLabel}</button>
+                <button className={!settledCompletedCount ? "invisible" : undefined} onClick={toggleCompletedVisibility} disabled={!settledCompletedCount}>{completedVisibilityLabel}</button>
                 <button onClick={() => { setPantryCollapsed(false); document.getElementById('shopping-pantry')?.scrollIntoView(); }}>In Pantry <span>{mergedAlreadyHave.length}</span></button>
                 <button onClick={() => { setExcludedCollapsed(false); document.getElementById('shopping-excluded')?.scrollIntoView(); }}>Excluded <span>{projectedShoppingList.excluded.length}</span></button>
               </div>

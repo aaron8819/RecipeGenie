@@ -206,14 +206,14 @@ export function UndoToastProvider({ children }: { children: React.ReactNode }) {
                   variant="ghost"
                   size="sm"
                   onClick={handleUndo}
-                  className="h-8 shrink-0 px-3 font-medium text-background hover:bg-background/20 hover:text-background"
+                  className="h-11 shrink-0 px-3 font-medium text-background hover:bg-background/20 hover:text-background"
                 >
                   Undo
                 </Button>
               )}
               <button
                 onClick={dismiss}
-                className="shrink-0 text-background/60 transition-colors hover:text-background"
+                className="inline-flex size-11 shrink-0 items-center justify-center text-background/75 transition-colors hover:text-background"
                 aria-label="Dismiss"
               >
                 <X className="h-4 w-4" />

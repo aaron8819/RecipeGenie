@@ -23,7 +23,7 @@
   margin-bottom:24px;
 }
 
-.shopping-heading h1 {
+.shopping-heading h1:not(.page-title) {
   font-size:34px;
   letter-spacing:-.8px;
   line-height:1.2;
@@ -289,7 +289,7 @@
     margin-bottom:16px;
   }
 
-  .shopping-heading h1 {
+  .shopping-heading h1:not(.page-title) {
     font-size:28px;
     letter-spacing:-.7px;
   }
@@ -425,7 +425,7 @@
 }
 
 @media(max-width:350px) {
-  .shopping-heading h1 {
+  .shopping-heading h1:not(.page-title) {
     font-size:23px;
   }
 

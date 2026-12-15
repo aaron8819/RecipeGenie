@@ -99,7 +99,7 @@ describe("LoadTemplateDialog", () => {
     ).toBeInTheDocument()
     expect(onLoadTemplate).not.toHaveBeenCalled()
 
-    fireEvent.click(screen.getByRole("button", { name: "Load Template" }))
+    fireEvent.click(screen.getByRole("button", { name: "Load template" }))
 
     return waitFor(() => {
       expect(onLoadTemplate).toHaveBeenCalledWith(templates[0])
@@ -140,7 +140,7 @@ describe("LoadTemplateDialog", () => {
     )
 
     fireEvent.click(screen.getByRole("button", { name: "Load" }))
-    fireEvent.click(screen.getByRole("button", { name: "Load Template" }))
+    fireEvent.click(screen.getByRole("button", { name: "Load template" }))
 
     await waitFor(() => {
       expect(screen.getByRole("alert")).toHaveTextContent("Network down")

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { calendar, groupMeals, midnight } from './kitchen-journal'
+import { monthlyMeals, calendar, groupMeals, midnight } from './kitchen-journal'
 
 it('uses Sunday zero and a partial final week across New Year', () => {
   const today = new Date(2027, 0, 3, 19)
@@ -28,4 +28,14 @@ it('counts each occurrence exactly once across spring and autumn clock changes',
     expect(groups[6].items.map((m) => m.id)).toEqual([8, 7])
     for (const w of groups) expect(w.start.getHours()).toBe(0)
   }
+})
+
+it('shows newest meals first across weeks without reordering the chart', () => {
+  const meals = [30, 3, 10, 7].map((day, id) => ({
+    id, at: new Date(2026, day === 30 ? 10 : 11, day, 12).toISOString(), recipe: null,
+  }))
+  const weeks = groupMeals(calendar(new Date(2026, 11, 15), 1), meals)
+  const first = weeks[0]
+  expect(monthlyMeals(weeks, new Date(2026, 11, 1)).map(m => m.id)).toEqual([2, 3, 1])
+  expect(weeks[0]).toBe(first)
 })

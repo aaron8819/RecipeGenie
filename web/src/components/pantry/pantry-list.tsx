@@ -132,7 +132,7 @@ function IngredientEntry({
       </div>
       <p id={kind + "-entry-help"} className="mt-2 text-xs leading-relaxed text-muted-foreground">
         {pantry
-          ? "Paste a list or use commas. Duplicates are skipped and anything that fails stays in the field for retry."
+          ? "Paste a list or use commas. Duplicates are skipped. Failed items stay here for retry."
           : "Use exact keywords for ingredients that should stay out of shopping. Paste a list or use commas."}
       </p>
     </form>
@@ -189,8 +189,8 @@ function PantryPanel({
       className={cn("min-w-0 rounded-3xl border-border bg-card shadow-none hover:shadow-none", !isActive && "hidden md:block")}
       data-testid="pantry-panel"
     >
-      <CardHeader className="space-y-2 p-4 sm:p-5 lg:p-6">
-        <CardTitle className="flex items-center gap-2 font-display text-xl">
+      <CardHeader className="space-y-2 p-4 pb-0 sm:p-5 sm:pb-0 md:pb-5 lg:p-6">
+        <CardTitle className="hidden items-center gap-2 font-display text-xl md:flex">
           <Package className="h-8 w-8 rounded-xl bg-sage-100 p-1.5 text-sage-700" />
           Pantry Items
           <span className="rounded-full bg-sage-100 px-2 py-0.5 text-xs font-medium text-sage-700">
@@ -198,10 +198,10 @@ function PantryPanel({
           </span>
         </CardTitle>
         <p className="text-sm text-muted-foreground">
-          Finishing a shopping trip never changes your staples. Manual items and explicit row choices stay as set.
+          Manual items and explicit row choices stay as set.
         </p>
       </CardHeader>
-      <CardContent className="px-4 pb-4 sm:px-5 sm:pb-5 lg:px-6 lg:pb-6">
+      <CardContent className="p-4 sm:p-5 md:pt-0 lg:px-6 lg:pb-6">
         <IngredientEntry
           kind="pantry"
           value={newItem}
@@ -345,8 +345,8 @@ function ExcludedIngredientsPanel({
       className={cn("min-w-0 rounded-3xl border-border bg-card shadow-none hover:shadow-none", !isActive && "hidden md:block")}
       data-testid="excluded-ingredients-panel"
     >
-      <CardHeader className="space-y-2 p-4 sm:p-5 lg:p-6">
-        <CardTitle className="flex items-center gap-2 font-display text-xl">
+      <CardHeader className="space-y-2 p-4 pb-0 sm:p-5 sm:pb-0 md:pb-5 lg:p-6">
+        <CardTitle className="hidden items-center gap-2 font-display text-xl md:flex">
           <Ban className="h-8 w-8 rounded-xl bg-terracotta-100 p-1.5 text-terracotta-700" />
           Excluded Items
           <span className="rounded-full bg-terracotta-100 px-2 py-0.5 text-xs font-medium text-terracotta-700">
@@ -357,7 +357,7 @@ function ExcludedIngredientsPanel({
           Choose the staples Shopping should always skip.
         </p>
       </CardHeader>
-      <CardContent className="px-4 pb-4 sm:px-5 sm:pb-5 lg:px-6 lg:pb-6">
+      <CardContent className="p-4 sm:p-5 md:pt-0 lg:px-6 lg:pb-6">
         <section
           aria-labelledby="always-exclude-heading"
           className="space-y-3 rounded-xl border border-border-muted/70 bg-stone-50/60 p-3"
@@ -716,7 +716,7 @@ export function PantryList() {
       <div className="space-y-2">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h1 className="font-display text-3xl font-medium tracking-tight text-foreground md:text-4xl">
+            <h1 className="page-title text-foreground">
               Pantry
             </h1>
             <p className="text-sm text-muted-foreground">

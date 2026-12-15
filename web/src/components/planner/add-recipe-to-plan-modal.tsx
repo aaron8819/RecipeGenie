@@ -111,8 +111,8 @@ export function AddRecipeToPlanModal({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="max-w-xl max-h-[90dvh] flex flex-col overflow-y-auto bg-shell p-4 sm:p-8" onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader className="shrink-0 pr-10">
-          <DialogTitle className="font-display text-3xl font-semibold">
-            Add Recipe to Plan
+          <DialogTitle className="font-display text-2xl font-medium">
+            Add meal
           </DialogTitle>
           <DialogDescription>
             {selectedDate ? `Choose a recipe for ${formatDate(selectedDate)}.` :
@@ -123,7 +123,7 @@ export function AddRecipeToPlanModal({
         <label className="flex shrink-0 items-center gap-3 text-sm">
           <span>Schedule</span>
           <select
-            className="h-11 min-w-0 flex-1 rounded-lg border border-border-warm bg-card px-2 text-foreground"
+            className="h-11 min-w-0 flex-1 rounded-xl border border-border-warm bg-card px-3 text-foreground focus-visible:outline-primary"
             aria-label="Schedule meal"
             value={selectedIndex ?? -1}
             disabled={isSubmitting}
@@ -255,7 +255,7 @@ export function AddRecipeToPlanModal({
             onClick={handleAddToPlan}
             disabled={!selectedRecipe || addToPlan.isPending || isSubmitting}
           >
-            {addToPlan.isPending || isSubmitting ? "Adding..." : "Add to Plan"}
+            {addToPlan.isPending || isSubmitting ? "Adding..." : "Add to plan"}
           </Button>
         </DialogFooter>
       </DialogContent>

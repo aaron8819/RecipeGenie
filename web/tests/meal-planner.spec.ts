@@ -121,7 +121,7 @@ async function addRecipeToCurrentWeek(page: Page, recipeName: string) {
   const dialog = page.getByRole('dialog').first()
 
   await expect(
-    dialog.getByRole('heading', { name: 'Add Recipe to Plan', exact: true }),
+    dialog.getByRole('heading', { name: 'Add meal', exact: true }),
   ).toBeVisible()
   await dialog.getByPlaceholder(/search recipes/i).fill(recipeName)
   await dialog.locator('li button').filter({ hasText: recipeName }).first().click()

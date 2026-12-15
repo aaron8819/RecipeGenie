@@ -96,7 +96,7 @@ function OpenSwapMealDialog({
         onCloseAutoFocus={onCloseAutoFocus}
       >
         <DialogHeader className="shrink-0 pr-10">
-          <DialogTitle className="font-display text-3xl font-semibold">
+          <DialogTitle className="font-display text-2xl font-medium">
             Swap meal
           </DialogTitle>
           <DialogDescription className="break-words text-foreground/80">

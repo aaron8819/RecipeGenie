@@ -253,7 +253,7 @@ describe("PantryList", () => {
   it("shows persistent helper text and upgraded empty states", () => {
     render(<PantryList />)
 
-    expect(screen.getByText(/duplicates are skipped and anything that fails stays in the field for retry/i)).toBeInTheDocument()
+    expect(screen.getByText(/duplicates are skipped. failed items stay here for retry/i)).toBeInTheDocument()
     expect(screen.getByText(/use exact keywords for ingredients that should stay out of shopping/i)).toBeInTheDocument()
     expect(screen.getByRole("button", { name: /add pantry items/i })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: /add excluded keywords/i })).toBeInTheDocument()

@@ -91,7 +91,7 @@ describe("RecipeCard", () => {
       expect(tag).toHaveBeenLastCalledWith(label)
     }
     expect(tag).toHaveBeenCalledTimes(20)
-    for (const [name, callback] of [["Add to Shopping List", shop], ["Add to Meal Plan", plan], ["Share Recipe", share]] as const) {
+    for (const [name, callback] of [["Add to shopping list", shop], ["Add to plan", plan], ["Share recipe", share]] as const) {
       fireEvent.click(screen.getByRole("button", { name }))
       expect(callback).not.toHaveBeenCalled()
       fireEvent.click(screen.getByRole("button", { name: "Close menu" }))
@@ -134,7 +134,7 @@ describe("RecipeCard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Filter by Quick" }))
     expect(tag).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole("button", { name: "Close menu" }))
-    fireEvent.click(screen.getByRole("button", { name: "Add to Shopping List" }))
+    fireEvent.click(screen.getByRole("button", { name: "Add to shopping list" }))
     expect(favorite).toHaveBeenCalledOnce()
     expect(tag).toHaveBeenCalledWith("Quick")
     expect(shop).not.toHaveBeenCalled()
@@ -162,9 +162,9 @@ describe("RecipeCard", () => {
 
     const actions = screen.getByTitle("Actions")
     expect(actions).toHaveClass("h-11", "w-11")
-    expect(screen.getByText("Add to Shopping List")).toBeInTheDocument()
-    expect(screen.getByText("Add to Meal Plan")).toBeInTheDocument()
-    expect(screen.getByText("Share Recipe")).toBeInTheDocument()
+    expect(screen.getByText("Add to shopping list")).toBeInTheDocument()
+    expect(screen.getByText("Add to plan")).toBeInTheDocument()
+    expect(screen.getByText("Share recipe")).toBeInTheDocument()
     expect(screen.queryByText(/mark as made/i)).not.toBeInTheDocument()
   })
 })

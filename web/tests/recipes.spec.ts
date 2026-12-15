@@ -340,7 +340,7 @@ test.describe('Recipes', () => {
     await returnFromRecipeDetail(page)
 
     await searchRecipes(page, recipe.name)
-    await expect(page.getByText(/no recipes match the current search and filters/i)).toBeVisible()
+    await expect(page.getByText(/no recipes found/i)).toBeVisible()
 
     await searchRecipes(page, updatedName)
     await expect(page.getByText(updatedName, { exact: true })).toBeVisible()
@@ -667,7 +667,7 @@ Ingredients:
     await expect(page.getByRole('dialog')).toHaveCount(0)
 
     await searchRecipes(page, recipe.name)
-    await expect(page.getByText(/no recipes match the current search and filters/i)).toBeVisible()
+    await expect(page.getByText(/no recipes found/i)).toBeVisible()
 
     await navigateToRoute('shopping')
     await expect(page.getByText(recipe.ingredients[0].item, { exact: true })).toHaveCount(0)

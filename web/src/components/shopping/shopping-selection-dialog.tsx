@@ -77,16 +77,16 @@ function OpenShoppingSelectionDialog(props: ShoppingSelectionDialogProps) {
   return (
     <Dialog open onOpenChange={props.onOpenChange}>
       <DialogContent
-        className="w-full max-w-xl max-h-[100dvh] grid-cols-1 rounded-none bg-shell p-4 sm:max-h-[92dvh] sm:rounded-3xl sm:p-8"
+        className="max-w-xl max-h-[92dvh] grid-cols-1 rounded-xl bg-shell p-4 sm:max-h-[92dvh] sm:rounded-3xl sm:p-8"
         onCloseAutoFocus={props.onCloseAutoFocus}
       >
         <DialogHeader className="pr-10">
-          <DialogTitle className="font-display text-3xl font-semibold">
+          <DialogTitle className="font-display text-2xl font-medium">
             {props.weekLabel ? 'Shop your plan' : 'Add to shopping'}
           </DialogTitle>
           <DialogDescription className="text-foreground/80">
-            {props.weekLabel ? 'Check what you need.' : 'Choose ingredients and servings.'}
-            {props.weekLabel && ` ${props.weekLabel}. Cooked meals are included.`}
+            {props.weekLabel ? 'Choose ingredients for' : 'Choose ingredients and servings.'}
+            {props.weekLabel && ` ${props.weekLabel}. Includes cooked meals.`}
           </DialogDescription>
         </DialogHeader>
         {review ? (
@@ -499,7 +499,7 @@ function SelectionForm({
           {error || validationError}
         </p>
       )}
-      <DialogFooter className="sticky -bottom-4 z-10 flex-row items-center justify-end gap-2 border-t border-border-warm bg-shell py-3 sm:-bottom-8">
+      <DialogFooter className="sticky -bottom-4 z-10 flex-row flex-wrap items-center justify-end gap-2 border-t border-border-warm bg-shell py-3 sm:-bottom-8">
         <Button
           variant="ghost"
           className="h-11 px-2 text-foreground sm:px-4"

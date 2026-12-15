@@ -8,7 +8,7 @@ import { useRecipes } from "@/hooks/use-recipes"
 import { useKitchenJournal } from "@/hooks/use-kitchen-journal"
 import { useUserConfig } from "@/hooks/shared/user-config"
 import { useLocalCalendarDate } from "@/hooks/use-local-calendar-date"
-import { midnight } from "@/lib/kitchen-journal"
+import { midnight, monthlyMeals } from "@/lib/kitchen-journal"
 import { parseLocalDate } from "@/lib/planner-utils"
 import { buildRecipeDetailHref } from "@/lib/recipe-detail-navigation"
 import { getRecipeImageUrl } from "@/lib/supabase/storage"
@@ -39,7 +39,7 @@ export default function JournalPage() {
   if (queries.some(q => q.isError)) return <div role="alert">Couldn’t load your journal. <Button onClick={() => queries.forEach(q => { if (q.isError) void q.refetch() })}>Retry</Button></div>
   if (!local || !history.data || !recipes.data) return <p role="status">Opening your journal…</p>
   const byId = new Map(recipes.data.map(r => [r.id, r]))
-  const meals = history.data.flatMap(w => w.items).filter(m => new Date(m.at) >= start)
+  const meals = monthlyMeals(history.data, start)
   const days = Array.from({length: last.getDate()}, (_, i) => midnight(start, i))
   const leading = (start.getDay() - first + 7) % 7
   const active = selected && selected <= days.length ? selected : null
@@ -50,7 +50,7 @@ export default function JournalPage() {
     [new Set(meals.map(m => new Date(m.at).getDate())).size, "Days cooked"],
   ]
   return <div className="mx-auto max-w-6xl space-y-6">
-    <div className="flex flex-wrap items-center justify-between gap-x-4"><h1 className="text-4xl tracking-tight sm:text-5xl" style={{fontFamily:"var(--font-playfair)"}}>Kitchen Journal</h1>
+    <div className="flex flex-wrap items-center justify-between gap-x-4"><h1 className="page-title">Kitchen Journal</h1>
       <KitchenJournal label="Last seven weeks" onRecipe={r => window.location.assign(buildRecipeDetailHref(r.id, "journal"))} />
     </div>
     <div className="grid items-start gap-6 lg:grid-cols-[1.6fr_1fr]">
@@ -70,10 +70,10 @@ export default function JournalPage() {
             return <button key={n} disabled={day > today} aria-current={current ? "date" : undefined} aria-pressed={selected === n}
               aria-label={`${fullDay.format(day)}, ${items.length} meals`} onClick={() => setSelected(n === selected ? null : n)}
               style={{gridColumnStart:n === 1 ? leading + 1 : undefined}}
-              className={`relative aspect-[4/5] min-h-11 overflow-hidden rounded-xl text-xs disabled:opacity-40 aria-pressed:ring-2 aria-pressed:ring-primary aria-current:ring-2 aria-current:ring-orange-700 sm:aspect-square [&_img]:size-full [&_img]:object-cover ${items.length ? "bg-primary text-white" : "bg-[#f3f1e9]"}`}>
+              className={`relative aspect-[4/5] min-h-11 overflow-hidden rounded-xl text-xs disabled:opacity-60 aria-pressed:ring-2 aria-pressed:ring-primary aria-current:ring-2 aria-current:ring-orange-700 sm:aspect-square [&_img]:size-full [&_img]:object-cover ${items.length ? "bg-primary text-white" : "bg-[#f3f1e9]"}`}>
               {src && <DashboardMealImage src={src}/>}
               <span className="absolute left-1 top-1 grid size-6 place-items-center rounded-full bg-white/95 font-bold text-primary">{n}</span>
-              {items.length > 0 && (!src || items.length > 1) && <span className="absolute bottom-0 right-0 rounded-tl-lg bg-primary px-1.5">{items.length}</span>}
+              {items.length > 0 && (!src || items.length > 1) && <span className="absolute bottom-0.5 right-1 rounded-md bg-primary px-1 font-medium leading-4 text-white">{items.length}</span>}
             </button>
           })}
         </div>

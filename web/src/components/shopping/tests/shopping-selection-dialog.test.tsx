@@ -250,6 +250,22 @@ describe('Shopping selection dialog', () => {
     );
   });
 
+  it('groups repeated as-needed labels without dropping either recipe', async () => {
+    const first = canonicalizeRecipeFixture({
+      name: 'Salad',
+      fixtureIngredients: [parseIngredientLine('lemon')],
+    });
+    const second = { ...first, id: '00000000-0000-4000-8000-000000000002', name: 'Pasta' };
+    render(<ShoppingSelectionDialog open weekLabel="March 1–7" recipes={[first, second]}
+      onSubmit={onSubmit} onOpenChange={onOpenChange} />);
+    expect(screen.getByText('As needed × 2')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: /add to shopping list/i }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith([
+      expect.objectContaining({ ingredientOrdinals: [0] }),
+      expect.objectContaining({ ingredientOrdinals: [0] }),
+    ]));
+  });
+
   it('totals plan ingredients by aisle and lets staples be added explicitly without losing source ordinals', async () => {
     const second = { ...recipe, id: '00000000-0000-4000-8000-000000000002', name: 'Pasta' };
     pantryItems = [{ id: 'oil', user_id: 'owner', item: 'olive oil', created_at: '' }];

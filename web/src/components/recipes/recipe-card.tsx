@@ -114,13 +114,13 @@ function RecipeCard({ recipe, timesMade, viewMode = "grid", onToggleFavorite, on
             }
           }}>
             {onAddToShoppingList && <DropdownMenuItem className="min-h-11" disabled={isAddingToShoppingList} onSelect={() => { selectedActionRef.current = () => onAddToShoppingList(recipe) }}>
-              {isAddingToShoppingList ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ShoppingCart className="mr-2 h-4 w-4" />}Add to Shopping List
+              {isAddingToShoppingList ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ShoppingCart className="mr-2 h-4 w-4" />}Add to shopping list
             </DropdownMenuItem>}
             {onAddToPlan && <DropdownMenuItem className="min-h-11" disabled={isAddingToPlan} onSelect={() => { selectedActionRef.current = () => onAddToPlan(recipe) }}>
-              {isAddingToPlan ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CalendarPlus className="mr-2 h-4 w-4" />}Add to Meal Plan
+              {isAddingToPlan ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CalendarPlus className="mr-2 h-4 w-4" />}Add to plan
             </DropdownMenuItem>}
             {onShare && <DropdownMenuItem className="min-h-11" disabled={isSharing} onSelect={() => { selectedActionRef.current = () => onShare(recipe) }}>
-              {isSharing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Share2 className="mr-2 h-4 w-4" />}Share Recipe
+              {isSharing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Share2 className="mr-2 h-4 w-4" />}Share recipe
             </DropdownMenuItem>}
             {onEdit && <DropdownMenuItem className="min-h-11" onSelect={() => { selectedActionRef.current = () => onEdit(recipe) }}><Pencil className="mr-2 h-4 w-4" />Edit recipe</DropdownMenuItem>}
             {onMarkMade && <DropdownMenuItem className="min-h-11" disabled={isMarkingMade} onSelect={() => { selectedActionRef.current = () => onMarkMade(recipe) }}><Check className="mr-2 h-4 w-4" />Mark made</DropdownMenuItem>}

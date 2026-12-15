@@ -533,13 +533,13 @@ describe("RecipeList", () => {
       />
     )
 
-    expect(screen.getByText("No recipes match the current search and filters")).toBeInTheDocument()
+    expect(screen.getByText("No recipes found")).toBeInTheDocument()
     expect(
       screen.getByText(
-        "Try fewer words, an ingredient or a tag. Clear filters to search your whole collection."
+        "Try another ingredient or clear your filters."
       )
     ).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Clear Filters" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Clear filters" })).toBeInTheDocument()
   })
 
   it("keeps newer submitted search when an earlier cleared URL arrives late", async () => {
@@ -555,7 +555,7 @@ describe("RecipeList", () => {
     vi.useFakeTimers()
     try {
       render(<RecipeList routeState={{ ...DEFAULT_ROUTE_STATE, query: "missing", category: "Dinner", tags: ["Quick"], favoritesOnly: true }} />)
-      fireEvent.click(screen.getByRole("button", { name: "Clear Filters" }))
+      fireEvent.click(screen.getByRole("button", { name: "Clear filters" }))
       expect(routerReplace).toHaveBeenCalledWith("/recipes", { scroll: false })
       act(() => vi.advanceTimersByTime(300))
       expect(routerReplace).toHaveBeenCalledOnce()
