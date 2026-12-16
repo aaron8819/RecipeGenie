@@ -110,6 +110,11 @@ vi.mock("../add-to-plan-dialog", () => ({
   AddToPlanDialog: () => null,
 }))
 
+function chooseOption(name: string) {
+  fireEvent.pointerDown(screen.getByRole("button", { name: "More" }), { button: 0, ctrlKey: false })
+  fireEvent.click(screen.getByRole("menuitem", { name }))
+}
+
 function makeRecipe(): Recipe {
   return canonicalizeRecipeFixture({
     id: "recipe-1",
@@ -185,7 +190,7 @@ describe("RecipeDetailPage states", () => {
     const saved = { recipeId: "recipe-1", historyId: 42 }
     markMade.mockResolvedValueOnce(saved)
     render(<RecipeDetailPage recipeId="recipe-1" />)
-    fireEvent.click(screen.getByRole("button", { name: "Mark made" }))
+    chooseOption("Mark made")
     await waitFor(() => expect(showToast).toHaveBeenCalledOnce())
     showToast.mock.calls[0][0].onUndo()
     expect(undoMade).toHaveBeenCalledWith(saved, expect.objectContaining({ onError: expect.any(Function) }))
@@ -205,7 +210,7 @@ describe("RecipeDetailPage states", () => {
 
     expect(screen.getByRole("heading", { name: "Curry", level: 1 })).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "Add to favorites" }))
-    fireEvent.click(screen.getByRole("button", { name: "Edit Recipe" }))
+    chooseOption("Edit recipe")
 
     await waitFor(() => {
       expect(favoriteMutateAsync).toHaveBeenCalledWith({
@@ -213,7 +218,7 @@ describe("RecipeDetailPage states", () => {
         favorite: false,
       })
     })
-    expect(screen.getByText("Edit recipe dialog")).toBeInTheDocument()
+    expect(await screen.findByText("Edit recipe dialog")).toBeInTheDocument()
   })
 
   it("restores focus to the edit trigger after the editor closes", async () => {
@@ -225,9 +230,9 @@ describe("RecipeDetailPage states", () => {
       isSuccess: true
     }
     render(<RecipeDetailPage recipeId="recipe-1" />)
-    const trigger = screen.getByRole("button", { name: "Edit Recipe" })
-    fireEvent.click(trigger)
-    const close = screen.getByRole("button", { name: "Close editor" })
+    const trigger = screen.getByRole("button", { name: "More" })
+    chooseOption("Edit recipe")
+    const close = await screen.findByRole("button", { name: "Close editor" })
     close.focus()
     fireEvent.click(close)
     await waitFor(() => expect(trigger).toHaveFocus())
@@ -263,7 +268,6 @@ describe("RecipeDetailPage states", () => {
     })
 
     render(<RecipeDetailPage recipeId="recipe-1" />)
-    fireEvent.click(screen.getByRole("button", { name: "Adjust yield" }))
     fireEvent.click(screen.getByRole("button", { name: "Increase yield" }))
     fireEvent.click(screen.getByRole("button", { name: "Add to Shopping List" }))
     expect(addShoppingMutateAsync).not.toHaveBeenCalled()
@@ -284,16 +288,17 @@ describe("RecipeDetailPage states", () => {
       isLoading: false, isSuccess: true,
     }
     const view = render(<RecipeDetailPage recipeId="recipe-1" />)
-    const original = screen.getByRole("button", { name: "Edit Recipe" })
-    fireEvent.click(original)
+    const original = screen.getByRole("button", { name: "More" })
+    chooseOption("Edit recipe")
+    await screen.findByText("Edit recipe dialog")
     recipeResult.data = { ...makeRecipe(), updated_at: "2026-10-07T12:00:00Z" }
     view.rerender(<RecipeDetailPage recipeId="recipe-1" />)
     expect(original.isConnected).toBe(false)
-    const close = screen.getByRole("button", { name: "Close editor" })
+    const close = await screen.findByRole("button", { name: "Close editor" })
     close.focus()
     fireEvent.click(close)
     await waitFor(() => expect(
-      screen.getByRole("button", { name: "Edit Recipe" })
+      screen.getByRole("button", { name: "More" })
     ).toHaveFocus())
   })
 

@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from "react"
+import { flushSync } from "react-dom"
 import "./recipe-detail.css"
 import {
   analyzeRecipeInstructions,
@@ -16,6 +17,7 @@ import {
 } from "@/lib/recipe-instruction-quantities"
 import { RecipeCookingGuide } from "./recipe-cooking-guide"
 import Image from "next/image"
+import { useIsDesktop } from "@/hooks/use-is-desktop"
 import { useRouter } from "next/navigation"
 import {
   ArrowLeft,
@@ -23,6 +25,8 @@ import {
   Check,
   ChevronDown,
   Heart,
+  Info,
+  ListChecks,
   Loader2,
   Minus,
   Pencil,
@@ -56,15 +60,11 @@ import {
 } from "@/components/ui/dialog"
 import { Textarea } from "@/components/ui/textarea"
 import {
-  Popover,
-  PopoverTrigger,
-  PopoverContent,
-} from "@/components/ui/popover"
-import {
   DropdownMenu,
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu"
 import { Button } from "@/components/ui/button"
 import {
@@ -138,7 +138,7 @@ interface RecipeDetailPageProps {
 
 interface RecipeDetailContentProps {
   recipe: Recipe
-  editButtonRef?: Ref<HTMLButtonElement>
+  optionsButtonRef?: React.RefObject<HTMLButtonElement | null>
   shoppingButtonRef?: Ref<HTMLButtonElement>
   returnLabel?: string
   lastMade?: string | null
@@ -226,7 +226,7 @@ function RecipeDetailLoading() {
 
 export function RecipeDetailContent({
   recipe,
-  editButtonRef,
+  optionsButtonRef,
   shoppingButtonRef,
   returnLabel = RECIPE_RETURN_LABELS.recipes,
   lastMade,
@@ -249,12 +249,25 @@ export function RecipeDetailContent({
   const [copyStatus, setCopyStatus] = useState("")
   const [copyFallback, setCopyFallback] = useState<string | null>(null)
   const copyTextRef = useRef<HTMLTextAreaElement>(null)
-  const moreButtonRef = useRef<HTMLButtonElement>(null)
-  const sharingFromMenuRef = useRef(false)
-  const copyInFlight = useRef(false)
+  const localOptionsRef = useRef<HTMLButtonElement>(null)
+  const menuTrigger = optionsButtonRef ?? localOptionsRef
+  const menuContent = useRef<HTMLDivElement>(null)
+  const pendingDialog = useRef<(() => void) | null>(null)
+  const [detailsOpen, setDetailsOpen] = useState(false)
+  const [checklist, setChecklist] = useState(false)
+  const [compact, setCompact] = useState(false)
+  const restoreMenuFocus = (event: Event) => {
+    event.preventDefault()
+    menuTrigger.current?.focus({ preventScroll: true })
+  }
+  const openFromMenu = (action: () => void) => {
+    // Let the menu release its keyboard layer before opening the dialog.
+    pendingDialog.current = action
+  }
+  const copyInFlight = useRef<"active" | "superseded" | null>(null)
   const handleCopy = async () => {
     if (copyInFlight.current) return
-    copyInFlight.current = true
+    copyInFlight.current = "active"
     setCopyStatus("Copying…")
     const text = recipePlainText(recipe, servings)
     try {
@@ -263,15 +276,37 @@ export function RecipeDetailContent({
       await navigator.clipboard.writeText(text)
       setCopyStatus("Recipe copied")
     } catch {
+      // A delayed clipboard denial must not interrupt a newer action.
+      if (copyInFlight.current !== "active" || document.querySelector('[aria-modal="true"]')) {
+        setCopyStatus("Copy failed. Choose Copy recipe to try again.")
+        return
+      }
       setCopyStatus("Copy unavailable. Select and copy the recipe below.")
-      setCopyFallback(text)
+      if (menuContent.current) openFromMenu(() => setCopyFallback(text))
+      else setCopyFallback(text)
     } finally {
-      copyInFlight.current = false
+      copyInFlight.current = null
     }
   }
   const [scaleError, setScaleError] = useState<string | null>(null)
   const [currentStep, setCurrentStep] = useState<number | null>(null)
   const [activeSection, setActiveSection] = useState("ingredients")
+  const desktop = useIsDesktop()
+  const notes = normalizeRecipeNotes(recipe.notes)
+  const hasNotes = notes.length > 0
+  const [panel, setPanel] = useState("ingredients")
+  useEffect(() => {
+    const followHash = () => {
+      const id = window.location.hash.slice(1)
+      if (id === "ingredients" || id === "instructions") {
+        setPanel(id)
+        setActiveSection(id)
+      }
+    }
+    followHash()
+    window.addEventListener("hashchange", followHash)
+    return () => window.removeEventListener("hashchange", followHash)
+  }, [])
   const articleRef = useRef<HTMLElement>(null)
   const sectionNavRef = useRef<HTMLElement>(null)
   const jumpScrollPositionRef = useRef<number | null>(null)
@@ -280,6 +315,8 @@ export function RecipeDetailContent({
     let frame = 0
     const updateSection = () => {
       frame = 0
+      const title = articleRef.current?.querySelector("h1")
+      setCompact(!!title && title.getBoundingClientRect().bottom <= 56)
       // A short section can be visible without reaching the reading line.
       // Keep its explicit jump indication until the reader actually scrolls.
       if (jumpScrollPositionRef.current !== null) {
@@ -290,7 +327,9 @@ export function RecipeDetailContent({
       const article = articleRef.current
       if (!nav || !article) return
       const readingLine = nav.getBoundingClientRect().bottom + 16
-      const sections = ["ingredients", "instructions", "notes"].flatMap(
+      const visibleSections = desktop ? ["ingredients", "instructions"] : [panel]
+      if (hasNotes) visibleSections.push("notes")
+      const sections = visibleSections.flatMap(
         (id) => {
           const element = article.querySelector<HTMLElement>(`#${id}`)
           return element ? [{ id, rect: element.getBoundingClientRect() }] : []
@@ -307,7 +346,7 @@ export function RecipeDetailContent({
         // Short final sections may never reach the sticky reading line.
         if (atBottom && last && last.rect.top < window.innerHeight)
           return last.id
-        if (!reached.length) return "ingredients"
+        if (!reached.length) return visibleSections[0]
         const nearestTop = Math.max(...reached.map(({ rect }) => rect.top))
         const nearest = reached.filter(
           ({ rect }) => Math.abs(rect.top - nearestTop) < 2
@@ -339,7 +378,7 @@ export function RecipeDetailContent({
       window.removeEventListener("resize", handleResize)
       article?.removeEventListener("toggle", scheduleUpdate, true)
     }
-  }, [])
+  }, [desktop, hasNotes, panel])
   const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null)
   const isOriginalYield = servings === scalingBasis
   const authoredYield = getAuthoredYieldText(
@@ -372,12 +411,25 @@ export function RecipeDetailContent({
 
     const hash = event.currentTarget.getAttribute("href")
     if (!hash?.startsWith("#")) return
-    setActiveSection(hash.slice(1))
+    const id = hash.slice(1)
+    // Reveal the target before measuring it or moving keyboard focus.
+    flushSync(() => {
+      if (id !== "notes") setPanel(id)
+      setActiveSection(id)
+    })
 
-    const section = document.getElementById(hash.slice(1))
+    const section = document.getElementById(id)
     if (section instanceof HTMLDetailsElement) section.open = true
     if (section && typeof section.scrollIntoView === "function") {
-      section.scrollIntoView({ block: "start" })
+      if (desktop || id === "notes") {
+        section.scrollIntoView({ block: "start" })
+      } else {
+        const row = articleRef.current?.querySelector(".detail-serving-row")
+        const nav = sectionNavRef.current
+        if (row && nav && row.getBoundingClientRect().top < nav.getBoundingClientRect().bottom) {
+          row.scrollIntoView({ block: "start" })
+        }
+      }
     }
 
     section?.focus({ preventScroll: true })
@@ -389,6 +441,7 @@ export function RecipeDetailContent({
       `${window.location.pathname}${window.location.search}${hash}`
     )
   }
+  const highlightedSection = desktop || activeSection === "notes" ? activeSection : panel
   const recipeImageUrl = getRecipeImageUrl(recipe.image_url)
   const ingredientGroups = recipe.ingredientSections
   const ingredientCount = ingredientGroups.reduce(
@@ -411,7 +464,6 @@ export function RecipeDetailContent({
     })),
     [analyzed, scalingBasis, servings]
   )
-  const notes = normalizeRecipeNotes(recipe.notes)
   const timeChips = [
     { label: "Prep", value: formatRecipeTime(recipe.prep_time_minutes) },
     { label: "Cook", value: formatRecipeTime(recipe.cook_time_minutes) },
@@ -419,6 +471,7 @@ export function RecipeDetailContent({
   ].filter((chip) => !!chip.value)
 
   const [checked, setChecked] = useState<Set<string>>(new Set())
+  const IngredientRow = checklist ? "label" : "div"
   const ingredientList = ingredientGroups.length ? (
     ingredientGroups.map((group, groupIndex) => (
       <section
@@ -437,14 +490,20 @@ export function RecipeDetailContent({
             )
             return (
               <li key={index}>
-                <label>
-                  <input type="checkbox" className="recipe-detail-print-hidden" checked={checked.has(itemKey)}
-                    onChange={() => setChecked(previous => {
-                      const next = new Set(previous)
-                      if (next.has(itemKey)) next.delete(itemKey)
-                      else next.add(itemKey)
-                      return next
-                    })} />
+                <IngredientRow>
+                  {checklist && (
+                    <input
+                      type="checkbox"
+                      className="recipe-detail-print-hidden"
+                      checked={checked.has(itemKey)}
+                      onChange={() => setChecked(previous => {
+                        const next = new Set(previous)
+                        if (next.has(itemKey)) next.delete(itemKey)
+                        else next.add(itemKey)
+                        return next
+                      })}
+                    />
+                  )}
                   <span className="detail-amount">
                     {readableRecipeQuantity(formattedQuantity.text)}
                     {formattedQuantity.hardToMeasure ? (
@@ -464,7 +523,7 @@ export function RecipeDetailContent({
                       </span>
                     ) : null}
                   </span>
-                </label>
+                </IngredientRow>
               </li>
             )
           })}
@@ -481,6 +540,8 @@ export function RecipeDetailContent({
     <article
       ref={articleRef}
       className="recipe-detail-page recipe-reading"
+      data-compact={compact}
+      data-panel={panel}
       data-testid="recipe-detail-page"
     >
       <div className="recipe-detail-print-hidden detail-return">
@@ -490,9 +551,12 @@ export function RecipeDetailContent({
           onClick={onBack}
           aria-label={returnLabel}
         >
-          <ArrowLeft className="mr-2 h-4 w-4" />
-          {returnLabel}
+          <ArrowLeft className="h-5 w-5" />
+          <span>{returnLabel}</span>
         </Button>
+        <span className="detail-compact-title" aria-hidden="true">
+          {compact ? recipe.name : null}
+        </span>
         <Button
           type="button"
           variant="ghost"
@@ -513,19 +577,103 @@ export function RecipeDetailContent({
             />
           )}
         </Button>
+        <DropdownMenu onOpenChange={(open) => {
+          if (open && copyInFlight.current) copyInFlight.current = "superseded"
+        }}>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="More"
+              ref={menuTrigger}
+            >
+              <MoreHorizontal className="h-5 w-5" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            ref={menuContent}
+            align="end"
+            className="w-60 rounded-2xl p-2 [&_[role=menuitem]]:min-h-11 [&_[role=menuitem]]:gap-3"
+            onCloseAutoFocus={(event) => {
+              const open = pendingDialog.current
+              if (!open) return
+              pendingDialog.current = null
+              restoreMenuFocus(event)
+              open()
+            }}
+          >
+            <DropdownMenuItem onSelect={() => openFromMenu(onEdit)}>
+              <Pencil /> Edit recipe
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={handleCopy} disabled={copyStatus === "Copying…"}>
+              <Copy /> Copy recipe
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => openFromMenu(onShare)}>
+              <Share2 /> Share
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => openFromMenu(() => setDetailsOpen(true))}>
+              <Info /> Recipe details
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setChecklist(value => !value)}>
+              <ListChecks /> {checklist ? "Hide checklist" : "Show checklist"}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => void onMarkMade()} disabled={isMarkingMade}>
+              {isMarkingMade ? <Loader2 className="animate-spin" /> : <Check />} Mark made
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              className="text-destructive focus:text-destructive"
+              onSelect={() => openFromMenu(onDelete)}
+              disabled={isDeleting}
+            >
+              <Trash2 /> Delete recipe
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
+      <Dialog open={detailsOpen} onOpenChange={setDetailsOpen}>
+        <DialogContent className="max-h-[85dvh] overflow-y-auto" onCloseAutoFocus={restoreMenuFocus}>
+          <DialogTitle>Recipe details</DialogTitle>
+          <DialogDescription>{recipe.name}</DialogDescription>
+          <div className="space-y-2 text-sm">
+            {recipe.tags?.length ? <p>{recipe.tags.join(" · ")}</p> : null}
+            <p>Original yield: {authoredYield}</p>
+            {timeChips.map((chip) => (
+              <p key={chip.label}>
+                {chip.label} {chip.value}
+              </p>
+            ))}
+            <p>
+              {timesMade > 0
+                ? `Made ${timesMade} time${timesMade === 1 ? "" : "s"}${lastMade ? ` · Last ${new Date(lastMade).toLocaleDateString()}` : ""}`
+                : "Not made yet"}
+            </p>
+            {recipeImageUrl && failedImageUrl !== recipeImageUrl ? (
+              <a href={recipeImageUrl} target="_blank" rel="noreferrer">
+                View recipe photo
+              </a>
+            ) : null}
+          </div>
+        </DialogContent>
+      </Dialog>
       <div className="detail-editorial-header">
         <header className="detail-heading">
           <div className="detail-title">
             <p className="detail-eyebrow">
-              {recipe.category}
-              {recipe.total_time_minutes != null
-                ? ` · ${formatRecipeTime(recipe.total_time_minutes)} total`
-                : ""}
+              {[
+                recipe.category,
+                ...(recipe.tags ?? []).slice(0, 2),
+                recipe.total_time_minutes != null
+                  ? `${formatRecipeTime(recipe.total_time_minutes)} total`
+                  : null,
+              ].filter(Boolean).join(" · ")}
             </p>
             <h1 tabIndex={-1}>{recipe.name}</h1>
             <RecipeCookingGuide
+              selectedStep={currentStep}
               title={recipe.name}
               progressKey={["rg-cook", recipe.user_id, recipe.id, recipe.updated_at].join(":")}
               yieldLabel={selectedYieldLabel}
@@ -563,139 +711,6 @@ export function RecipeDetailContent({
           )}
         </header>
 
-        <div className="detail-toolbar">
-          <div className="detail-header-controls">
-            <details className="detail-metadata">
-              <summary>
-                Recipe details <ChevronDown aria-hidden="true" />
-              </summary>
-              <div>
-                {recipe.tags?.length ? <p>{recipe.tags.join(" · ")}</p> : null}
-                <p>Original yield: {authoredYield}</p>
-                {timeChips.map((chip) => (
-                  <p key={chip.label}>
-                    {chip.label} {chip.value}
-                  </p>
-                ))}
-                <p>
-                  {timesMade > 0
-                    ? `Made ${timesMade} time${timesMade === 1 ? "" : "s"}${lastMade ? ` · Last ${new Date(lastMade).toLocaleDateString()}` : ""}`
-                    : "Not made yet"}
-                </p>
-                {recipeImageUrl && failedImageUrl !== recipeImageUrl ? (
-                  <a href={recipeImageUrl} target="_blank" rel="noreferrer">
-                    View recipe photo
-                  </a>
-                ) : null}
-              </div>
-            </details>
-            <div className="detail-yield">
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    aria-label="Adjust yield"
-                  >
-                    {selectedYieldLabel}
-                    <ChevronDown className="ml-2 h-4 w-4" />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent align="end" className="w-auto">
-                  <div
-                    className="detail-yield-control recipe-detail-print-hidden"
-                    aria-label="Adjust yield"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => selectYield(Math.max(1, servings - 1))}
-                      disabled={servings <= 1}
-                      aria-label="Decrease yield"
-                    >
-                      <Minus className="h-4 w-4" />
-                    </button>
-                    <output aria-live="polite">{selectedYieldLabel}</output>
-                    <button
-                      type="button"
-                      onClick={() => selectYield(Math.min(100, servings + 1))}
-                      disabled={servings >= 100}
-                      aria-label="Increase yield"
-                    >
-                      <Plus className="h-4 w-4" />
-                    </button>
-                  </div>
-                </PopoverContent>
-              </Popover>
-              <span className="recipe-detail-print-only hidden">
-                {selectedYieldLabel}
-              </span>
-              {!isOriginalYield ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={() => selectYield(scalingBasis)}
-                  className="recipe-detail-print-hidden detail-reset"
-                >
-                  Reset to {authoredYield}
-                </Button>
-              ) : null}
-            </div>
-          </div>
-          <div
-            className="detail-existing-actions recipe-detail-print-hidden"
-            aria-label="Recipe actions"
-          >
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={handleCopy}
-              disabled={copyStatus === "Copying…"}
-            >
-              <Copy className="h-5 w-5" />
-              Copy
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={(event) => {
-                event.currentTarget.focus()
-                onEdit()
-              }}
-              aria-label="Edit Recipe"
-              ref={editButtonRef}
-            >
-              <Pencil className="h-5 w-5" />
-              Edit
-            </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button type="button" variant="ghost" ref={moreButtonRef}>
-                  <MoreHorizontal className="h-5 w-5" />
-                  More
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="end"
-                onCloseAutoFocus={(event) => {
-                  if (sharingFromMenuRef.current) event.preventDefault()
-                  sharingFromMenuRef.current = false
-                }}
-              >
-                <DropdownMenuItem
-                  onSelect={() => {
-                    sharingFromMenuRef.current = true
-                    moreButtonRef.current?.focus()
-                    onShare()
-                  }}
-                  className="min-h-11"
-                >
-                  <Share2 className="mr-2 h-4 w-4" />
-                  Share
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        </div>
         <p role="status" className="detail-copy-status">
           {copyStatus}
         </p>
@@ -705,7 +720,7 @@ export function RecipeDetailContent({
             if (!open) setCopyFallback(null)
           }}
         >
-          <DialogContent>
+          <DialogContent onCloseAutoFocus={restoreMenuFocus}>
             <DialogTitle>Copy recipe</DialogTitle>
             <DialogDescription>
               Clipboard access failed. Select the text and use Copy.
@@ -747,7 +762,7 @@ export function RecipeDetailContent({
               ) : (
                 <ShoppingCart className="h-4 w-4" />
               )}
-              Add to shopping
+              Shopping list
             </Button>
             <Button
               type="button"
@@ -781,7 +796,7 @@ export function RecipeDetailContent({
           href="#ingredients"
           onClick={handleSectionNavigation}
           aria-current={
-            activeSection === "ingredients" ? "location" : undefined
+            highlightedSection === "ingredients" ? "location" : undefined
           }
         >
           Ingredients <small aria-hidden="true">{ingredientCount}</small>
@@ -790,7 +805,7 @@ export function RecipeDetailContent({
           href="#instructions"
           onClick={handleSectionNavigation}
           aria-current={
-            activeSection === "instructions" ? "location" : undefined
+            highlightedSection === "instructions" ? "location" : undefined
           }
         >
           Instructions{" "}
@@ -811,6 +826,44 @@ export function RecipeDetailContent({
           </a>
         ) : null}
       </nav>
+      <div className="detail-serving-row">
+        <div
+          role="group"
+          className="detail-yield-control recipe-detail-print-hidden"
+          aria-label="Adjust yield"
+        >
+          <button
+            type="button"
+            onClick={() => selectYield(Math.max(1, servings - 1))}
+            disabled={servings <= 1}
+            aria-label="Decrease yield"
+          >
+            <Minus className="h-4 w-4" />
+          </button>
+          <output aria-live="polite">{selectedYieldLabel}</output>
+          <button
+            type="button"
+            onClick={() => selectYield(Math.min(100, servings + 1))}
+            disabled={servings >= 100}
+            aria-label="Increase yield"
+          >
+            <Plus className="h-4 w-4" />
+          </button>
+        </div>
+        <span className="recipe-detail-print-only hidden">
+          {selectedYieldLabel}
+        </span>
+        {!isOriginalYield ? (
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => selectYield(scalingBasis)}
+            className="recipe-detail-print-hidden detail-reset"
+          >
+            Reset to {authoredYield}
+          </Button>
+        ) : null}
+      </div>
       <div className="detail-cooking-layout">
         <section
           id="ingredients"
@@ -869,25 +922,6 @@ export function RecipeDetailContent({
           ) : (
             <p>No instructions available.</p>
           )}
-          <div className="detail-made-footer recipe-detail-print-hidden">
-            <div>
-              <p>Made this recipe?</p>
-              <span>Keep your cooking history up to date.</span>
-            </div>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={onMarkMade}
-              disabled={isMarkingMade}
-            >
-              {isMarkingMade ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Check className="h-4 w-4" />
-              )}
-              Mark made
-            </Button>
-          </div>
         </section>
       </div>
       <div className="detail-supplementary">
@@ -920,25 +954,6 @@ export function RecipeDetailContent({
           )}
         </section>
       </div>
-      <div className="detail-delete recipe-detail-print-hidden">
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={(event) => {
-            event.currentTarget.focus()
-            onDelete()
-          }}
-          disabled={isDeleting}
-          className="text-destructive hover:text-destructive"
-        >
-          {isDeleting ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <Trash2 className="h-4 w-4" />
-          )}
-          Delete recipe
-        </Button>
-      </div>
     </article>
   )
 }
@@ -963,7 +978,7 @@ export function RecipeDetailPage({
   const [shoppingYield, setShoppingYield] = useState<number | null>(null)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const dialogReturnFocusRef = useRef<HTMLElement | null>(null)
-  const editButtonRef = useRef<HTMLButtonElement>(null)
+  const optionsButtonRef = useRef<HTMLButtonElement>(null)
   const shoppingButtonRef = useRef<HTMLButtonElement>(null)
   const rememberDialogFocus = () => {
     dialogReturnFocusRef.current = document.activeElement as HTMLElement | null
@@ -972,8 +987,8 @@ export function RecipeDetailPage({
     const target = dialogReturnFocusRef.current
     const currentTarget = target?.isConnected
       ? target
-      : target?.getAttribute("aria-label") === "Edit Recipe"
-        ? editButtonRef.current
+      : target?.getAttribute("aria-label") === "More"
+        ? optionsButtonRef.current
         : target?.getAttribute("aria-label") === "Add to Shopping List"
           ? shoppingButtonRef.current
           : null
@@ -1109,7 +1124,7 @@ export function RecipeDetailPage({
         ) : null}
         {recipeQuery.data ? (
           <RecipeDetailContent
-            editButtonRef={editButtonRef}
+            optionsButtonRef={optionsButtonRef}
             shoppingButtonRef={shoppingButtonRef}
             key={`${recipeQuery.data.id}:${recipeQuery.data.updated_at ?? ""}`}
             recipe={recipeQuery.data}

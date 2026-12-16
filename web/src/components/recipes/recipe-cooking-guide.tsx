@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogTitle, DialogTrigger, DialogDescription } 
 import { Button } from "@/components/ui/button"
 
 interface CookingProps {
+  selectedStep?: number | null
   title: string
   progressKey: string
   yieldLabel: string
@@ -41,7 +42,7 @@ function Countdown({ end }: { end: number }) {
 }
 
 // Store only progress and the absolute deadline. Recipe content stays in the query cache.
-export function RecipeCookingGuide({ title, steps, ingredients, progressKey, yieldLabel, servings, onRestoreYield, pending, onFinish }: CookingProps) {
+export function RecipeCookingGuide({ selectedStep, title, steps, ingredients, progressKey, yieldLabel, servings, onRestoreYield, pending, onFinish }: CookingProps) {
   const [open, setOpen] = useState(false)
   const [progress, setProgress] = useState<Progress | null>(null)
   const [error, setError] = useState(false)
@@ -98,12 +99,12 @@ export function RecipeCookingGuide({ title, steps, ingredients, progressKey, yie
   return (
     <Dialog open={open} onOpenChange={next => {
       if (busy.current) return
-      if (next) save(progress ?? { index: 0, end: null })
+      if (next) save(progress ?? { index: (selectedStep ?? 1) - 1, end: null })
       setOpen(next)
     }}>
       <DialogTrigger asChild>
-        <Button className="recipe-detail-print-hidden mt-4 gap-2 rounded-full px-5" type="button">
-          <ChefHat className="h-5 w-5" />{progress ? "Resume cooking" : "Start cooking"}
+        <Button className="detail-cook-trigger recipe-detail-print-hidden mt-4 gap-2 rounded-full px-5" type="button">
+          <ChefHat className="h-5 w-5" />{progress ? "Resume cooking" : selectedStep ? `Start at step ${selectedStep}` : "Start cooking"}
           {end && !open ? <Countdown end={end} /> : null}
         </Button>
       </DialogTrigger>

@@ -259,7 +259,8 @@ async function deleteOpenRecipe(page: Page) {
   await expect(page).toHaveURL(/\/recipes\/[0-9a-f-]{36}(?:\?|$)/i)
   const recipeId = new URL(page.url()).pathname.split('/').pop()
   expect(recipeId).toMatch(UUID_PATTERN)
-  await detailPage.getByRole('button', { name: /delete recipe/i }).click()
+  await detailPage.getByRole('button', { name: 'More', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Delete recipe', exact: true }).click()
   const confirmation = page.getByRole('alertdialog')
   await expect(confirmation).toBeVisible()
   const deletion = page.waitForResponse(
@@ -330,7 +331,8 @@ test.describe('Recipes', () => {
     await page.reload()
     await expect(page.getByRole('heading', { name: recipe.name, level: 1 })).toBeVisible()
 
-    await page.getByRole('button', { name: /edit recipe/i }).click()
+    await page.getByTestId('recipe-detail-page').getByRole('button', { name: 'More', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Edit recipe', exact: true }).click()
     const editDialog = page.getByRole('dialog').first()
     await expect(editDialog.locator('h1').filter({ hasText: /^edit recipe$/i })).toBeVisible()
     await editDialog.locator('#name-edit').fill(updatedName)
@@ -356,17 +358,17 @@ test.describe('Recipes', () => {
     await createRecipe(page, recipe)
 
     const detailPage = page.getByTestId('recipe-detail-page')
-    await expect(detailPage.getByRole('button', { name: /start cooking/i })).toHaveCount(0)
+    await expect(detailPage.getByRole('button', { name: /start cooking/i })).toBeVisible()
     await expect(detailPage.getByRole('button', { name: /add to shopping list/i })).toBeVisible()
     await expect(detailPage.getByRole('button', { name: /add to plan/i })).toBeVisible()
     const more = detailPage.getByRole('button', { name: 'More', exact: true })
     await more.click()
+    await expect(page.getByRole('menuitem', { name: 'Edit recipe' })).toBeVisible()
+    await expect(page.getByRole('menuitem', { name: 'Mark made' })).toBeVisible()
     await expect(page.getByRole('menuitem', { name: 'Share', exact: true })).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(page.getByRole('menu')).toHaveCount(0)
     await expect(more).toBeFocused()
-    await expect(detailPage.getByRole('button', { name: /edit recipe/i })).toBeVisible()
-    await expect(detailPage.getByRole('button', { name: /^mark made$/i })).toBeVisible()
     await addOpenRecipeToShopping(page)
 
     await returnFromRecipeDetail(page)
@@ -472,8 +474,10 @@ Ingredients:
     await expect(detailPage.getByText(ingredient, { exact: true })).toBeVisible()
 
     await expect(detailPage.getByRole('heading', { name: /Ingredients/ })).toBeVisible()
+    await detailPage.getByRole('link', { name: 'Instructions' }).click()
     await expect(detailPage.getByRole('heading', { name: 'Instructions' })).toBeVisible()
-    await detailPage.getByRole('button', { name: /edit recipe/i }).click()
+    await detailPage.getByRole('button', { name: 'More', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Edit recipe', exact: true }).click()
     const editDialog = page.getByRole('dialog').first()
     await editDialog.getByRole('tab', { name: /^ingredients$/i }).click()
     await expect(editDialog.locator('input[placeholder="Amt"]').first()).toHaveValue('0.5-1')
@@ -526,7 +530,8 @@ Ingredients:
     await navigateToRoute('recipes')
     await searchRecipes(page, recipe.name)
     await page.getByText(recipe.name, { exact: true }).click()
-    await page.getByRole('button', { name: /edit recipe/i }).click()
+    await page.getByTestId('recipe-detail-page').getByRole('button', { name: 'More', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Edit recipe', exact: true }).click()
 
     const editDialog = page.getByRole('dialog').first()
     await editDialog.locator('#servings-edit').fill('8')
@@ -548,7 +553,7 @@ Ingredients:
     await page.getByText(recipe.name, { exact: true }).click()
     const detailPage = page.getByTestId('recipe-detail-page')
     await expect(
-      detailPage.getByRole('button', { name: 'Adjust yield', exact: true }),
+      detailPage.getByRole('group', { name: 'Adjust yield', exact: true }),
     ).toContainText('8 servings')
     await addOpenRecipeToShopping(page)
     await returnFromRecipeDetail(page)
@@ -601,7 +606,8 @@ Ingredients:
     const detailPage = page.getByTestId('recipe-detail-page')
     await addOpenRecipeToShopping(page)
 
-    await detailPage.getByRole('button', { name: /delete recipe/i }).click()
+    await detailPage.getByRole('button', { name: 'More', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Delete recipe', exact: true }).click()
     const confirmation = page.getByRole('alertdialog')
     await expect(confirmation).toBeVisible()
     const confirmButton = confirmation.getByRole('button', { name: /^delete$/i })

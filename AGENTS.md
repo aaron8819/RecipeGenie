@@ -78,9 +78,12 @@ WARNING only for optional assurance.
 ## Authorization boundaries
 
 Codex may run task-relevant local checks, builds, and read-only remote checks.
-Task-authorized implementation includes appropriate verification, commits,
-task-branch pushes, draft PRs, CI follow-through, and independent review without
-repeat owner approval. Use proportionate checks for the change as described above.
+When the owner requests implementation, Codex may commit task-specific changes
+and push them to the task branch without explicit permission for either action.
+This includes follow-up commits and pushes to address review or CI findings.
+Respect any owner instruction to keep work local or unpublished.
+Implementation also includes appropriate verification, draft PRs, CI follow-through,
+and independent review without repeat owner approval. Use proportionate checks.
 Stage only task-specific changes and preserve unrelated owner work. Checks that
 require a clean committed worktree may run immediately after the local commit;
 retain failures and repair authorized defects before acceptance or merge. Draft PRs
