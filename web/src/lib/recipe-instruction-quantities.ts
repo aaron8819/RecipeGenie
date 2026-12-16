@@ -2,12 +2,14 @@ import type { CanonicalIngredient, RationalV1, RecipeStructure } from "@/types/d
 import { getIngredientDisplayUnit } from "./ingredient-units"
 import {
   findInstructionIngredients,
+  hasCompoundSuffix,
   type IngredientReference,
 } from "./recipe-instruction-ingredients"
 import {
   formatRecipeQuantity,
   multiplyRationals,
   parseIngredientQuantityPrefix,
+  type ParsedIngredientQuantityPrefix,
   parseQuantityV1,
   parseRationalLexeme,
   RecipeQuantityScaleError,
@@ -24,7 +26,7 @@ type Measurement = {
 
 export type InstructionStep = {
   text: string
-  references: (IngredientReference & { measurement?: Measurement })[]
+  references: (IngredientReference & { measurement?: Measurement; alternate?: Measurement })[]
 }
 
 const relative =
@@ -67,7 +69,14 @@ function adjacent(prefix: string) {
 
 // These amounts belong to the text even when several ingredient occurrences
 // share a name. A parenthetical amount replaces only the text inside the brackets.
-function writtenAmount(text: string, ref: IngredientReference) {
+type WrittenAmount = {
+  start: number
+  end?: number
+  parsed: ParsedIngredientQuantityPrefix
+  trailingUnit?: string
+}
+
+function parenthetical(text: string, ref: IngredientReference): WrittenAmount | undefined {
   const after = text.slice(ref.end)
   if (/^\s+at a time\b/i.test(after)) return
   const paren = after.match(/^\s*\(\s*([^()]{1,48})\)/)
@@ -78,6 +87,28 @@ function writtenAmount(text: string, ref: IngredientReference) {
       return { start, end: ref.end + paren[0].length - 1, parsed }
     }
   }
+}
+
+// Per-item quantities and technique increments are independent of yield.
+function fixedAmount(text: string, ref: IngredientReference) {
+  const before =
+    text
+      .slice(0, ref.start)
+      .split(/[;!?]|\.(?!\d)/)
+      .at(-1) ?? ""
+  const after = text.slice(ref.end)
+  return (
+    /^\s*(?:\([^)]{1,48}\)\s*)?,?\s*(?:at a time|per\b|each\b|(?:to|into|on|in|for|over)\s+each\b)/i.test(
+      after
+    ) ||
+    /\b(?:for each|per)\s+(?:serving|portion|person|bowl|plate|batch|piece|pan|tortilla)\b/i.test(
+      before
+    )
+  )
+}
+
+function writtenAmount(text: string, ref: IngredientReference): WrittenAmount | undefined {
+  const after = text.slice(ref.end)
   const prefix = text.slice(0, ref.start)
   const implicitOne = /\bremaining\s+(tablespoon|teaspoon|cup)\s+$/i.exec(prefix)
   if (implicitOne) {
@@ -91,15 +122,12 @@ function writtenAmount(text: string, ref: IngredientReference) {
   return amount
 }
 
-function explicitMeasurement(
-  item: string,
-  amount: NonNullable<ReturnType<typeof writtenAmount>>
-): Measurement {
+function explicitMeasurement(item: string, amount: WrittenAmount): Measurement {
   const { quantityV1, authoredUnit, packageV1 } = amount.parsed
   return {
     kind: "explicit",
     start: amount.start,
-    end: "end" in amount ? amount.end : undefined,
+    end: amount.end,
     ingredient: { item, amount: null, unit: authoredUnit, quantityV1, packageV1 },
   }
 }
@@ -114,11 +142,13 @@ type Use = {
   step: InstructionStep
   ref: InstructionStep["references"][number]
   prefix: string
-  amount: ReturnType<typeof writtenAmount>
+  amount: WrittenAmount | undefined
+  uncertainBalance: boolean
+  fixed: boolean
   part: RegExpMatchArray | null
 }
 
-function allocate(ingredient: CanonicalIngredient, uses: Use[]) {
+function allocate(ingredient: CanonicalIngredient, uses: Use[], ambiguousPortion: boolean) {
   const { quantity, authoredUnit, packageV1 } = resolveIngredientQuantity(ingredient)
   const unit = getIngredientDisplayUnit(authoredUnit)
   const total =
@@ -148,7 +178,12 @@ function allocate(ingredient: CanonicalIngredient, uses: Use[]) {
         use.amount || use.part || /\b(?:more|some|another|extra|reserved)\s+$/i.test(use.prefix)
     )
 
-  for (const [i, { ref, prefix, amount, part, step }] of uses.entries()) {
+  for (const [i, { ref, prefix, amount, part, step, uncertainBalance, fixed }] of uses.entries()) {
+    if (fixed) {
+      balance = null
+      continue
+    }
+    if (uncertainBalance) balance = null
     const after = step.text.slice(ref.end)
     if (
       amount &&
@@ -161,7 +196,7 @@ function allocate(ingredient: CanonicalIngredient, uses: Use[]) {
     ) {
       const { parsed } = amount
       const { quantityV1, authoredUnit, packageV1 } = parsed
-      const usedUnit = "trailingUnit" in amount ? amount.trailingUnit : authoredUnit
+      const usedUnit = amount.trailingUnit ?? authoredUnit
       if (!usedUnit && unit) {
         balance = null
         continue
@@ -214,7 +249,8 @@ function allocate(ingredient: CanonicalIngredient, uses: Use[]) {
     // (e.g. "slice the chicken") are still linked, never allocated a second total.
     balance = null
     const context = prefix.replace(/\(\s*$/, "")
-    if (i || divided || !nounSlot.test(context) || uncertain.test(context)) continue
+    if (i || divided || ambiguousPortion || !nounSlot.test(context) || uncertain.test(context))
+      continue
     if (
       /[\d¼-¾⅐-⅞]\S*(?:\s+\w+){0,2}\s*$/.test(prefix) ||
       /^\s+(?:to taste|as needed|as desired)\b/i.test(after)
@@ -237,6 +273,10 @@ export function analyzeRecipeInstructions(recipe: RecipeStructure) {
     findInstructionIngredients(recipe)
   const ingredients = recipe.ingredientSections.flatMap((section) => section.ingredients)
   const uses = new Map<number, Use[]>()
+  const uncertainBalances = new Set<number>()
+  // An explicit portion with no unique owner also rules out allocating a
+  // candidate's entire total, even when that whole mention comes first.
+  const ambiguousPortions = new Set<number>()
   for (const { steps } of sections) {
     for (const step of steps) {
       // Allow a narrow set of measured staples even if absent from the list.
@@ -246,12 +286,7 @@ export function analyzeRecipeInstructions(recipe: RecipeStructure) {
       )) {
         if (step.references.some((ref) => ref.start <= match.index && ref.end > match.index))
           continue
-        if (
-          /\bat a time\b/i.test(
-            step.text.slice(match.index + match[0].length, match.index + match[0].length + 16)
-          )
-        )
-          continue
+        if (hasCompoundSuffix(step.text.slice(match.index + match[0].length))) continue
         if (adjacent(step.text.slice(0, match.index))?.parsed.authoredUnit) {
           step.references.push({
             ingredientIndex: null,
@@ -263,16 +298,36 @@ export function analyzeRecipeInstructions(recipe: RecipeStructure) {
       step.references.sort((a, b) => a.start - b.start)
       for (const ref of step.references) {
         const prefix = step.text.slice(0, ref.start)
-        const amount = writtenAmount(step.text, ref)
+        const fixed = fixedAmount(step.text, ref)
+        const primary = writtenAmount(step.text, ref)
+        const secondary = parenthetical(step.text, ref)
+        const amount = primary ?? secondary
+        const name = step.text.slice(ref.start, ref.end)
+        if (!fixed && primary && secondary) ref.alternate = explicitMeasurement(name, secondary)
         if (ref.ingredientIndex === null) {
-          if (amount?.parsed.authoredUnit)
+          for (const index of ref.candidates ?? []) {
+            uncertainBalances.add(index)
+            if (amount) ambiguousPortions.add(index)
+          }
+          if (!fixed && amount?.parsed.authoredUnit)
             ref.measurement = explicitMeasurement(step.text.slice(ref.start, ref.end), amount)
           continue
         }
         const group = uses.get(ref.ingredientIndex) ?? []
-        group.push({ step, ref, prefix, amount, part: prefix.match(relative) })
+        group.push({
+          step,
+          ref,
+          prefix,
+          amount,
+          part: prefix.match(relative),
+          fixed,
+          uncertainBalance: uncertainBalances.has(ref.ingredientIndex),
+        })
         uses.set(ref.ingredientIndex, group)
       }
+      step.references = step.references.filter(
+        (ref) => ref.ingredientIndex !== null || ref.measurement
+      )
     }
   }
   for (const [index, group] of uses) {
@@ -291,7 +346,7 @@ export function analyzeRecipeInstructions(recipe: RecipeStructure) {
       )
     )
       continue
-    allocate(ingredient, group)
+    allocate(ingredient, group, ambiguousPortions.has(index))
   }
   return sections
 }
@@ -302,23 +357,26 @@ export function instructionAmounts(
   scalingBasis: number,
   selectedYield: number
 ) {
-  return step.references.flatMap(({ ingredientIndex, start, measurement }) => {
+  return step.references.flatMap(({ ingredientIndex, start, measurement, alternate }) => {
     if (!measurement) return []
+    const spans = alternate ? [measurement, alternate] : [measurement]
     try {
-      const formatted = formatRecipeQuantity(measurement.ingredient, scalingBasis, selectedYield)
-      if (!formatted.text || !formatted.exact) return []
-      return [
-        {
-          ingredientIndex,
-          start: measurement.start,
-          end: measurement.end ?? start,
-          kind: measurement.kind,
-          ...formatted,
-          text: formatted.text
-            .replace(/ (?:count|counts)$/i, "")
-            .replace(/ (large|medium|small)s$/i, " $1"),
-        },
-      ]
+      return spans.flatMap((span) => {
+        const formatted = formatRecipeQuantity(span.ingredient, scalingBasis, selectedYield)
+        if (!formatted.text || !formatted.exact) return []
+        return [
+          {
+            ingredientIndex,
+            start: span.start,
+            end: span.end ?? start,
+            kind: span.kind,
+            ...formatted,
+            text: formatted.text
+              .replace(/ (?:count|counts)$/i, "")
+              .replace(/ (large|medium|small)s$/i, " $1"),
+          },
+        ]
+      })
     } catch (error) {
       if (error instanceof RecipeQuantityScaleError) return []
       throw error

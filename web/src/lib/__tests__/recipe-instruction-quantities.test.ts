@@ -312,9 +312,9 @@ Instructions:
 
 describe("real-world patterns, using fictional recipes", () => {
   it("handles a parenthesized slurry after a preposition", () => {
-    expect(amounts(["4 tbsp water", "1 tbsp flour"], "Thicken with (water + 1 tbsp flour).")).toEqual([
-      ["4 tbsp", "1 tbsp"],
-    ])
+    expect(
+      amounts(["4 tbsp water", "1 tbsp flour"], "Thicken with (water + 1 tbsp flour).")
+    ).toEqual([["4 tbsp", "1 tbsp"]])
   })
 
   function render(lines: string[], ...instructions: string[]) {
@@ -341,7 +341,13 @@ describe("real-world patterns, using fictional recipes", () => {
       text: "2 tbsp",
     })
     expect(instructionAmounts(steps[2], 2, 4)).toEqual([])
-    expect(instructionAmounts(steps[3], 2, 4)[0]).toMatchObject({
+    expect(instructionAmounts(steps[3], 2, 4)).toEqual([])
+    const [, sauce] = analyze(
+      ["3 cups avocado oil", "1 tsp sesame oil"],
+      "Fry in oil.",
+      "Mix sesame oil into the dressing."
+    )
+    expect(instructionAmounts(sauce, 2, 4)[0]).toMatchObject({
       ingredientIndex: 1,
       text: "2 tsp",
     })
@@ -537,4 +543,52 @@ it("resolves repeated amounts only with consistent neighboring section evidence"
   expect(steps.map((step) => instructionAmounts(step, 2, 2).map((x) => x.ingredientIndex))).toEqual(
     [[1, 2, 0], [4, 5, 3], []]
   )
+})
+
+describe("independent review regressions", () => {
+  it.each([
+    "Add 2 tbsp flour per serving.",
+    "For each bowl, add 0.5 cup water.",
+    "Add 1 cup water, per serving.",
+    "Add 1 cup water to each bowl.",
+    "For each bowl, add 1 cup water.",
+    "Prepare a 1 cup water bath.",
+    "Add 2 tbsp water at a time.",
+  ])("does not scale %s", (text) => {
+    for (const ingredients of [[], ["2 cups water", "3 cups flour"]]) {
+      expect(amounts(ingredients, text)).toEqual([[]])
+    }
+  })
+
+  it("scales both authored units and debits a single use", () => {
+    const [first, last] = analyze(
+      ["3 cups milk"],
+      "Add 1 cup milk (240 ml).",
+      "Stir in remaining milk."
+    )
+    const a = instructionAmounts(first, 2, 4)
+    expect(a.map((x) => first.text.slice(x.start, x.end))).toEqual(["1 cup ", "240 ml"])
+    expect(a.map((x) => x.text)).toEqual(["2 cups", "480 mL"])
+    expect(instructionAmounts(last, 2, 4).map((x) => x.text)).toEqual(["4 cups"])
+  })
+
+  it("does not assign the full supply after an ambiguous written portion", () => {
+    expect(
+      amounts(["4 tbsp olive oil", "1 tbsp sesame oil"], "Mix in 2 tbsp oil.", "Add olive oil.")
+    ).toEqual([["2 tbsp"], []])
+  })
+
+  it("blocks derived remainders after an unresolved use without changing prior allocations", () => {
+    const result = analyze(
+      ["4 tbsp olive oil", "1 tbsp sesame oil"],
+      "Heat 1 tbsp olive oil.",
+      "Mix in 2 tbsp oil.",
+      "Add remaining olive oil."
+    )
+    expect(result.map((step) => instructionAmounts(step, 2, 4).map((x) => x.text))).toEqual([
+      ["2 tbsp"],
+      ["4 tbsp"],
+      [],
+    ])
+  })
 })

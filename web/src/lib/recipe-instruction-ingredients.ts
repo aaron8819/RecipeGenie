@@ -3,6 +3,7 @@ import type { CanonicalIngredient, RecipeStructure } from "@/types/database"
 export type IngredientReference = {
   /** Global occurrence in ingredient-section order, or null for an ambiguous written measure. */
   ingredientIndex: number | null
+  candidates?: number[]
   /** UTF-16 offsets in the original step, end exclusive. */
   start: number
   end: number
@@ -138,6 +139,11 @@ function names(ingredient: CanonicalIngredient) {
 const compoundSuffix =
   /^(oil|powder|juice|zest|stock|broth|paste|sauce|extract|flour|milk|butter|syrup|vinegar|seed|salt|pepper|water|cream|seasoning|mixture|marinade|dressing|batter|dough|bath|slurry|cooker|wedge|blend|white|yolk|noodle|flake)$/
 
+export function hasCompoundSuffix(after: string) {
+  const suffix = after.match(/^[\s-]+(\p{L}+)/u)
+  return !!suffix && compoundSuffix.test(words(suffix[1])[0].word)
+}
+
 export function findInstructionIngredients(recipe: RecipeStructure) {
   const index = new Map<string, Candidate[]>()
   const components = new Set<string>()
@@ -190,9 +196,8 @@ export function findInstructionIngredients(recipe: RecipeStructure) {
       }
       if (!match) continue
       const { last, candidates } = match
-      const next = tokens[last + 1]
       const end = tokens[last].end
-      if (next && compoundSuffix.test(next.word) && /^[\s-]+$/.test(text.slice(end, next.start))) {
+      if (hasCompoundSuffix(text.slice(end))) {
         i = last
         continue
       }
@@ -244,13 +249,12 @@ export function findInstructionIngredients(recipe: RecipeStructure) {
       const scoped =
         context && choices.length > 1 ? choices.filter((c) => c.section === context) : choices
       const selected = scoped.length === 1 ? scoped[0].index : null
-      if (
-        selected !== null ||
-        /[\d¼-¾⅐-⅞]/u.test(text.slice(Math.max(body, start - 40), start)) ||
-        /^\s*\(\s*[\d¼-¾⅐-⅞]/u.test(text.slice(end))
-      ) {
-        references.push({ ingredientIndex: selected, start, end })
-      }
+      references.push({
+        ingredientIndex: selected,
+        start,
+        end,
+        candidates: selected === null ? choices.map((c) => c.index) : undefined,
+      })
     }
     return { text, references }
   }
