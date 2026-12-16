@@ -9,6 +9,11 @@ import {
   useState,
 } from "react"
 import "./recipe-detail.css"
+import {
+  analyzeRecipeInstructions,
+  instructionAmounts,
+  type InstructionStep,
+} from "@/lib/recipe-instruction-quantities"
 import { RecipeCookingGuide } from "./recipe-cooking-guide"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
@@ -92,6 +97,7 @@ import {
   getSelectedYieldText,
 } from "@/lib/recipe-quantity"
 export { scaleIngredientAmount } from "@/lib/recipe-quantity"
+
 import { getRecipeStatsMap } from "@/lib/recipe-history-stats"
 import { formatShoppingAddMessage } from "@/lib/shopping-feedback"
 import { getRecipeImageUrl } from "@/lib/supabase/storage"
@@ -102,6 +108,23 @@ import { ShoppingSelectionDialog } from "@/components/shopping/shopping-selectio
 import type { ShoppingRecipeSelection } from "@/lib/shopping-selection"
 import { RecipeDialog } from "./recipe-dialog"
 import { ShareRecipeDialog } from "./share-recipe-dialog"
+
+function renderInstruction(step: InstructionStep, basis: number, servings: number) {
+  const amounts = instructionAmounts(step, basis, servings)
+  const content = []
+  let accessibleText = ""
+  let cursor = 0
+  for (const { start, end, text } of amounts) {
+    const before = step.text.slice(cursor, start)
+    const space = /\p{L}/u.test(step.text.charAt(end)) ? " " : ""
+    content.push(before, <strong key={start}>{text}</strong>, space)
+    accessibleText += before + text + space
+    cursor = end
+  }
+  const tail = step.text.slice(cursor)
+  content.push(tail)
+  return { accessibleText: accessibleText + tail, content }
+}
 
 const SHOPPING_ITEM_LABEL = {
   singular: "shopping item",
@@ -372,7 +395,22 @@ export function RecipeDetailContent({
     (count, group) => count + group.ingredients.length,
     0
   )
-  const instructionGroups = recipe.instructionSections
+  const { ingredientSections, instructionSections } = recipe
+  const analyzed = useMemo(
+    () => analyzeRecipeInstructions({ ingredientSections, instructionSections }),
+    [ingredientSections, instructionSections]
+  )
+  const instructionGroups = useMemo(
+    () => analyzed.map(({ label, steps }) => ({
+      label,
+      steps: steps.map(step => ({
+        label,
+        text: step.text,
+        ...renderInstruction(step, scalingBasis, servings),
+      })),
+    })),
+    [analyzed, scalingBasis, servings]
+  )
   const notes = normalizeRecipeNotes(recipe.notes)
   const timeChips = [
     { label: "Prep", value: formatRecipeTime(recipe.prep_time_minutes) },
@@ -493,7 +531,7 @@ export function RecipeDetailContent({
               yieldLabel={selectedYieldLabel}
               servings={servings}
               onRestoreYield={selectYield}
-              steps={instructionGroups.flatMap(group => group.steps.map(text => ({ label: group.label, text })))}
+              steps={instructionGroups.flatMap(group => group.steps)}
               ingredients={ingredientList}
               pending={isMarkingMade}
               onFinish={onMarkMade}
@@ -814,12 +852,12 @@ export function RecipeDetailContent({
                           <button
                             type="button"
                             className="detail-step"
-                            aria-label={`Step ${number} ${step}`}
+                            aria-label={`Step ${number} ${step.accessibleText}`}
                             aria-pressed={selected}
                             onClick={() => setCurrentStep(selected ? null : number)}
                           >
                             <span className="detail-step-number">{number}</span>
-                            <span className="detail-step-text">{step}</span>
+                            <span className="detail-step-text">{step.content}</span>
                           </button>
                         </li>
                       )
