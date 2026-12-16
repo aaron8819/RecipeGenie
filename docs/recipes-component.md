@@ -42,7 +42,13 @@ This is a domain reference. Canonical project-wide boundaries live in [`./ARCHIT
 - Section links move focus without adding history entries. Notes expands
   when selected. Desktop highlights the section at the reading position.
   Tap a step to keep your place and start a new cooking session there.
-  A saved session resumes its existing step and timer.
+  A saved session resumes its step, servings and timers in the same browser tab.
+  The guide uses the same scaled inline quantities as Instructions. A quantity
+  labeled Total is for the recipe, not a direction to use it all in that step.
+  Return to Recipe to pause navigation while timers continue. Timers use
+  on-screen countdowns and do not schedule system alarms. Screen wake lock
+  depends on browser support and permission. All steps → End session clears
+  progress without recording a meal. Mark made uses the usual history and Undo flow.
 - Dialogs return focus to the initiating control. Edit, Share and Delete
   return to More, including after the editor refreshes the recipe.
 - Missing or broken photos leave the cooking content available. Photo links

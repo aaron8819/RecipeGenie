@@ -355,6 +355,28 @@ describe("RecipeDetailContent", () => {
     expect(beans).toBeChecked()
   })
 
+  it("shows the portion for each step without rescaling the full list", async () => {
+    const steps = ["Melt 1 tbsp butter.", "Stir in the remaining butter."]
+    renderDetail(makeRecipe({
+      id: "divided-butter",
+      fixtureIngredients: [{ item: "Butter", amount: 4, unit: "tbsp" }],
+      fixtureInstructions: steps,
+      fixtureInstructionGroups: [{ label: "Sauce", steps }],
+    }))
+    chooseOption("Show checklist")
+    changeYield("Decrease")
+    changeYield("Decrease")
+    fireEvent.click(screen.getByRole("button", { name: "Start cooking" }))
+    const guide = await screen.findByRole("dialog")
+    expect(within(guide).queryByRole("checkbox")).toBeNull()
+    expect(guide.querySelector(".detail-amount")).toHaveTextContent("1½ tsp")
+    fireEvent.click(within(guide).getByRole("button", { name: "Next step" }))
+    expect(guide.querySelector(".detail-amount")).toHaveTextContent("4½ tsp")
+    fireEvent.click(within(guide).getByRole("button", { name: /View full ingredient list/ }))
+    expect(guide.querySelector(".detail-amount")).toHaveTextContent("2 tbsp")
+    expect(within(guide).getByRole("checkbox")).not.toBeChecked()
+  })
+
   it("uses the same checklist in cooking mode and records only the explicit finish", async () => {
     const { onMarkMade } = renderDetail()
     onMarkMade.mockResolvedValue(true)
@@ -362,10 +384,13 @@ describe("RecipeDetailContent", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: /Beans/ }))
     fireEvent.click(screen.getByRole("button", { name: "Start cooking" }))
     const guide = within(await screen.findByRole("dialog"))
-    fireEvent.click(guide.getByText(/Ingredients ·/))
+    fireEvent.click(guide.getByRole("button", { name: /View full ingredient list/ }))
     expect(guide.getByRole("checkbox", { name: /Beans/ })).toBeChecked()
+    fireEvent.click(guide.getByRole("button", { name: "Back to cooking" }))
+    fireEvent.click(guide.getByRole("button", { name: "Timers" }))
     fireEvent.click(guide.getByRole("button", { name: "Start timer" }))
     expect(guide.getByRole("button", { name: "Cancel timer" })).toBeInTheDocument()
+    fireEvent.click(guide.getByRole("button", { name: "Back to cooking" }))
     fireEvent.click(guide.getByRole("button", { name: "Next step" }))
     expect(guide.getByText("Add the dressing")).toBeInTheDocument()
     expect(onMarkMade).not.toHaveBeenCalled()

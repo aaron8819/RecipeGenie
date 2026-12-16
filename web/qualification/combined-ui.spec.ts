@@ -861,7 +861,7 @@ for (const viewport of [
       await page.getByRole('menuitem', { name: 'Edit recipe', exact: true }).click();
       await importDialog.getByRole('tab', { name: 'Replace text', exact: true }).click();
       await importDialog.getByLabel('Recipe text', { exact: true }).fill(
-        `# ${importedName}\nCategory: Beef\nTags: Quick\n\n## Ingredients\n1 cup rice\n\n## Instructions\n1. Stir rice.`
+        `# ${importedName}\nCategory: Beef\nTags: Quick\n\n## Ingredients\n1 cup rice\n\n## Instructions\n1. Stir rice.\n2. Rest for 2 minutes.`
       );
       await importDialog.getByRole('button', { name: 'Review changes', exact: true }).click();
       await expect(importDialog.getByTestId('replacement-review')).toContainText('Quick');
@@ -874,6 +874,28 @@ for (const viewport of [
       const replaced = page.getByTestId('recipe-detail-page');
       await replaced.getByRole('link', { name: 'Instructions', exact: true }).click();
       await expect(replaced.locator('.detail-step-text strong')).toHaveText('1 cup');
+      stage = 'guided cooking: replacement, timer, resume, history and Undo';
+      const historyBeforeCooking = await readHistory();
+      await replaced.getByRole('button', { name: 'Start cooking', exact: true }).click();
+      const guide = page.locator('.cooking-guide');
+      await expect(guide.locator('.cooking-direction strong')).toHaveText('1 cup');
+      await expect(guide.locator('.detail-amount')).toHaveText('1 cup');
+      await guide.getByRole('button', { name: 'Next step' }).click();
+      await guide.getByRole('button', { name: 'Start timer for 2 minutes' }).click();
+      await guide.getByRole('button', { name: 'Recipe', exact: true }).click();
+      await expect(replaced.getByRole('timer')).toBeVisible();
+      await page.reload();
+      await replaced.getByRole('button', { name: 'Resume cooking' }).click();
+      await expect(guide.getByRole('timer')).toBeVisible();
+      await expect(guide.locator('.cooking-direction')).toContainText('Rest for');
+      expect(await readHistory()).toEqual(historyBeforeCooking);
+      await guide.getByRole('button', { name: 'Mark made', exact: true }).click();
+      await expect(guide).toBeHidden();
+      const undoCooking = page.getByRole('button', { name: 'Undo', exact: true });
+      await expect(undoCooking).toBeVisible();
+      expect((await readHistory()).filter(row => row.recipe_uuid === imported.recipe_uuid)).toHaveLength(1);
+      await undoCooking.click();
+      await expect.poll(readHistory).toEqual(historyBeforeCooking);
       await page.getByTestId('recipe-detail-page').getByRole('button', { name: 'More', exact: true }).click();
       await page.getByRole('menuitem', { name: 'Edit recipe', exact: true }).click();
       await importDialog.getByRole('tab', { name: 'Replace text', exact: true }).click();
