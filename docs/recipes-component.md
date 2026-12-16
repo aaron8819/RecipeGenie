@@ -32,18 +32,19 @@ This is a domain reference. Canonical project-wide boundaries live in [`./ARCHIT
   - serving adjustment and plain-text Copy
 - Yield adjustment scales displayed quantities locally with exact rational
   arithmetic and never mutates the stored recipe. The selected yield is also
-  used when adding that recipe to Shopping. Recipe detail does not have an
-  ingredient checklist or completion state.
-- Detail uses a compact title and optional desktop photo, expandable metadata,
-  a validated yield toolbar (1–100), and grouped ingredient/instruction reading
-  columns that stack on mobile. Alternatives remain on their own line.
-- Section links move keyboard focus without adding history entries; Notes
-  expands when selected. The active location follows scrolling below the sticky
-  bar, including short final sections at the page bottom. In desktop columns
-  with aligned headings, the chosen column stays active while it is being read.
-  Existing editor, planning, sharing and deletion dialogs restore focus to
-  their initiating detail control, including after discard. Successful editor
-  saves return focus to the current Edit button after detail content remounts.
+  used when adding that recipe to Shopping. The yield controls support 1–100.
+- More contains Edit recipe, Copy recipe, Share, Recipe details, the optional
+  checklist, Mark made and Delete recipe. Checklist state is local to the
+  open recipe and shared with the cooking guide.
+- Desktop shows ingredient and instruction columns together. Mobile shows
+  the chosen section and keeps the cooking action within reach. Printing
+  includes both sections. Alternatives remain on a separate line.
+- Section links move focus without adding history entries. Notes expands
+  when selected. Desktop highlights the section at the reading position.
+  Tap a step to keep your place and start a new cooking session there.
+  A saved session resumes its existing step and timer.
+- Dialogs return focus to the initiating control. Edit, Share and Delete
+  return to More, including after the editor refreshes the recipe.
 - Missing or broken photos leave the cooking content available. Photo links
   expose the original image. Copy includes selected yield, displayed quantities,
   ordered sections, preparation, alternatives, times and notes. Clipboard failure
@@ -135,7 +136,7 @@ This is a domain reference. Canonical project-wide boundaries live in [`./ARCHIT
 - Recipe navigation does not depend on local storage, session storage, cookies,
   opaque origin tokens, or a remembered active screen.
 - Mobile Ingredients, Instructions, and Notes controls are anchor navigation.
-  All sections remain in normal document flow.
+  The selected reading panel follows the URL fragment on refresh.
 
 ### Recipe images
 

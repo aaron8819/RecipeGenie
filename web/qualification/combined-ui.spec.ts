@@ -535,16 +535,24 @@ for (const viewport of [
         await expect(page.getByTestId('recipe-detail-page')).toBeVisible();
         stage = 'detail: recipe heading visible';
         await expect(page.getByRole('heading', { level: 1, name: main.name })).toBeVisible();
-        stage = 'detail: open yield adjustment';
-        await page.getByRole('button', { name: 'Adjust yield', exact: true }).click();
+        stage = 'detail: recipe details and keyboard return';
+        const detail = page.getByTestId('recipe-detail-page');
+        const more = detail.getByRole('button', { name: 'More', exact: true });
+        await more.click();
+        await page.getByRole('menuitem', { name: 'Recipe details' }).click();
+        const metadata = page.getByRole('dialog', { name: 'Recipe details' });
+        await expect(metadata).toContainText('Original yield');
+        await page.keyboard.press('Escape');
+        await expect(more).toBeFocused();
+        stage = 'detail: verify original yield';
+        const yieldGroup = detail.getByRole('group', { name: 'Adjust yield' });
+        await expect(yieldGroup).toContainText('4 servings');
         for (let index = 0;index < 5;index++) {
           stage = 'detail: increase displayed yield';
           await page.getByRole('button', { name: 'Increase yield', exact: true }).click();
         }
-        stage = 'detail: close yield adjustment';
-        await page.keyboard.press('Escape');
-        await expect(page.getByRole('button', { name: 'Increase yield', exact: true }))
-          .toHaveCount(0);
+        stage = 'detail: verify displayed yield';
+        await expect(yieldGroup).toContainText('9 servings');
         const trigger = page.getByRole('button', { name: 'Add to Shopping List', exact: true });
         stage = 'detail: open Shopping selector';
         await trigger.click();
@@ -849,10 +857,11 @@ for (const viewport of [
       expect(imported.category).toBe('chicken');
       expect(imported.tags).toEqual(['Asian', 'Family']);
       await page.goto(`/recipes/${imported.recipe_uuid}?from=recipes`);
-      await page.getByTestId('recipe-detail-page').getByRole('button', { name: /edit recipe/i }).click();
+      await page.getByTestId('recipe-detail-page').getByRole('button', { name: 'More', exact: true }).click();
+      await page.getByRole('menuitem', { name: 'Edit recipe', exact: true }).click();
       await importDialog.getByRole('tab', { name: 'Replace text', exact: true }).click();
       await importDialog.getByLabel('Recipe text', { exact: true }).fill(
-        `# ${importedName}\nCategory: Beef\nTags: Quick\n\n## Ingredients\n1 cup rice\n\n## Instructions\n1. Stir.`
+        `# ${importedName}\nCategory: Beef\nTags: Quick\n\n## Ingredients\n1 cup rice\n\n## Instructions\n1. Stir rice.`
       );
       await importDialog.getByRole('button', { name: 'Review changes', exact: true }).click();
       await expect(importDialog.getByTestId('replacement-review')).toContainText('Quick');
@@ -861,7 +870,12 @@ for (const viewport of [
       expect((await readImported()).category).toBe('beef');
       expect((await readImported()).tags).toEqual(['Quick']);
       await page.reload();
-      await page.getByTestId('recipe-detail-page').getByRole('button', { name: /edit recipe/i }).click();
+      stage = 'detail: inline quantity after replacement and reload';
+      const replaced = page.getByTestId('recipe-detail-page');
+      await replaced.getByRole('link', { name: 'Instructions', exact: true }).click();
+      await expect(replaced.locator('.detail-step-text strong')).toHaveText('1 cup');
+      await page.getByTestId('recipe-detail-page').getByRole('button', { name: 'More', exact: true }).click();
+      await page.getByRole('menuitem', { name: 'Edit recipe', exact: true }).click();
       await importDialog.getByRole('tab', { name: 'Replace text', exact: true }).click();
       await importDialog.getByLabel('Recipe text', { exact: true }).fill(
         `# ${importedName}\n\n## Ingredients\n1 cup rice\n\n## Instructions\n1. Serve.`

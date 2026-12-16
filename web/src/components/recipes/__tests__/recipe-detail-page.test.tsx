@@ -13,6 +13,8 @@ import {
 
 globalThis.React = React
 
+vi.mock("@/hooks/use-is-desktop", () => ({ useIsDesktop: () => true }))
+
 vi.mock("next/image", () => ({
   default: ({
     fill: _fill,
@@ -29,6 +31,11 @@ vi.mock("next/image", () => ({
     <img alt={alt || ""} {...props} />
   ),
 }))
+
+function chooseOption(name: string) {
+  fireEvent.pointerDown(screen.getByRole("button", { name: "More" }), { button: 0, ctrlKey: false })
+  fireEvent.click(screen.getByRole("menuitem", { name }))
+}
 
 function makeRecipe(overrides: RecipeFixtureInput = {}): Recipe {
   return canonicalizeRecipeFixture({
@@ -85,7 +92,6 @@ function renderDetail(recipe = makeRecipe()) {
 }
 
 function changeYield(direction: 'Increase' | 'Decrease') {
-  if (!screen.queryByRole('button', { name: direction + ' yield' })) fireEvent.click(screen.getByRole('button', { name: 'Adjust yield' }))
   fireEvent.click(screen.getByRole('button', { name: direction + ' yield' }))
 }
 
@@ -133,8 +139,8 @@ describe("RecipeDetailContent", () => {
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
     renderDetail()
     changeYield('Increase')
-    fireEvent.click(screen.getByRole('button', { name: 'Copy' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Copy' }))
+    chooseOption("Copy recipe")
+    chooseOption("Copy recipe")
     expect(writeText).toHaveBeenCalledOnce()
     expect(writeText.mock.calls[0][0]).toContain('Yield: 5 servings')
     expect(screen.getByText('Copying…')).toBeInTheDocument()
@@ -145,10 +151,20 @@ describe("RecipeDetailContent", () => {
   it('offers complete selectable text when copying fails', async () => {
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: vi.fn().mockRejectedValue(new Error('Denied')) } })
     renderDetail()
-    fireEvent.click(screen.getByRole('button', { name: 'Copy' }))
+    chooseOption("Copy recipe")
     const fallback = await screen.findByRole('textbox', { name: 'Recipe text to copy' })
     expect((fallback as HTMLTextAreaElement).value).toContain('Keep the dressing separate')
     expect(screen.queryByText('Recipe copied')).not.toBeInTheDocument()
+  })
+
+  it("keeps a visible section current at the bottom without notes", async () => {
+    renderDetail(makeRecipe({ notes: [] }))
+    vi.spyOn(window, "scrollY", "get").mockReturnValue(100)
+    vi.spyOn(document.documentElement, "scrollHeight", "get").mockReturnValue(100)
+    fireEvent.scroll(window)
+    await waitFor(() => expect(screen.getByRole("link", { name: "Instructions" }))
+      .toHaveAttribute("aria-current", "location"))
+    vi.restoreAllMocks()
   })
 
   it("keeps a short jump destination active until the reader changes scroll position", async () => {
@@ -182,7 +198,7 @@ describe("RecipeDetailContent", () => {
     const ingredients = vi.spyOn(document.getElementById("ingredients")!, "getBoundingClientRect")
     const instructions = vi.spyOn(document.getElementById("instructions")!, "getBoundingClientRect")
     const notes = vi.spyOn(document.getElementById("notes")!, "getBoundingClientRect")
-    const trigger = screen.getByRole("button", { name: "Edit Recipe" })
+    const trigger = screen.getByRole("button", { name: "More" })
     trigger.focus()
     const hash = window.location.hash
     for (const [active, positions] of [
@@ -318,6 +334,8 @@ describe("RecipeDetailContent", () => {
       "href",
       "#notes"
     )
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument()
+    chooseOption("Show checklist")
     const beans = screen.getByRole("checkbox", { name: /Beans/ })
     expect(beans).not.toBeChecked()
     fireEvent.click(beans)
@@ -327,6 +345,7 @@ describe("RecipeDetailContent", () => {
   it("uses the same checklist in cooking mode and records only the explicit finish", async () => {
     const { onMarkMade } = renderDetail()
     onMarkMade.mockResolvedValue(true)
+    chooseOption("Show checklist")
     fireEvent.click(screen.getByRole("checkbox", { name: /Beans/ }))
     fireEvent.click(screen.getByRole("button", { name: "Start cooking" }))
     const guide = within(await screen.findByRole("dialog"))
@@ -419,6 +438,17 @@ describe("RecipeDetailContent", () => {
     expect(groups[1]).toHaveTextContent("As neededSalt")
   })
 
+  it("starts cooking at a selected step and resumes without losing progress", async () => {
+    renderDetail(makeRecipe({ id: "selected-step" }))
+    fireEvent.click(screen.getByRole("button", { name: /Step 2 Add the dressing/ }))
+    fireEvent.click(screen.getByRole("button", { name: "Start at step 2" }))
+    const guide = await screen.findByRole("dialog")
+    expect(within(guide).getByText("Add the dressing")).toBeVisible()
+    fireEvent.keyDown(guide, { key: "Escape" })
+    fireEvent.click(await screen.findByRole("button", { name: "Resume cooking" }))
+    expect(within(await screen.findByRole("dialog")).getByText("Add the dressing")).toBeVisible()
+  })
+
   it("keeps one current step across groups and yield changes without marking made", () => {
     const { onMarkMade } = renderDetail()
     const first = screen.getByRole("button", { name: /Step 1 Build the salad/ })
@@ -439,13 +469,14 @@ describe("RecipeDetailContent", () => {
   it("renders groups, metadata, instructions, and notes in stored order", () => {
     renderDetail()
 
-    fireEvent.click(screen.getByText("Recipe details"))
-    fireEvent.click(screen.getByText("Notes", { selector: "h2" }))
+    chooseOption("Recipe details")
     expect(screen.getByText("Prep 15 min")).toBeInTheDocument()
     expect(screen.getByText("Cook 20 min")).toBeInTheDocument()
     expect(screen.getByText("Total 35 min")).toBeInTheDocument()
     expect(screen.getByText("Made 3 times · Last 7/20/2026")).toBeInTheDocument()
 
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })
+    fireEvent.click(screen.getByText("Notes", { selector: "h2" }))
     const groupHeadings = screen.getAllByRole("heading", { level: 3 })
       .map((heading) => heading.textContent)
     expect(groupHeadings).toEqual(["Salad", "Dressing", "Salad", "Finish"])
@@ -551,14 +582,14 @@ describe("RecipeDetailContent", () => {
   it("keeps every supported action accessible from the shared page", () => {
     const callbacks = renderDetail()
 
-    fireEvent.click(screen.getByRole("button", { name: "Mark made" }))
+    chooseOption("Mark made")
     fireEvent.click(screen.getByRole("button", { name: "Add to favorites" }))
-    fireEvent.click(screen.getByRole("button", { name: "Edit Recipe" }))
+    chooseOption("Edit recipe")
     fireEvent.click(screen.getByRole("button", { name: "Add to plan" }))
     fireEvent.click(screen.getByRole("button", { name: "Add to Shopping List" }))
     fireEvent.pointerDown(screen.getByRole('button', { name: 'More' }), { button: 0, ctrlKey: false })
     fireEvent.click(screen.getByRole('menuitem', { name: 'Share' }))
-    fireEvent.click(screen.getByRole("button", { name: "Delete recipe" }))
+    chooseOption("Delete recipe")
     fireEvent.click(screen.getByRole("button", { name: "Back to recipes" }))
 
     expect(callbacks.onMarkMade).toHaveBeenCalledOnce()

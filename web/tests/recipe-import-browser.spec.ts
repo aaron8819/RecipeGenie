@@ -230,12 +230,16 @@ async function assertImportedDetail(detail: Locator) {
     timeout: 30_000,
   })
   await expect(detail.getByText('4 servings', { exact: true }).first()).toBeVisible()
-  if (await detail.locator('.detail-metadata:not([open])').count()) {
-    await detail.locator('.detail-metadata > summary').click()
-  }
-  await expect(detail.getByText('Prep 15 min', { exact: true }).first()).toBeVisible()
-  await expect(detail.getByText('Cook 10 min', { exact: true }).first()).toBeVisible()
-  await expect(detail.getByText('Total 25 min', { exact: true }).first()).toBeVisible()
+  const page = detail.page()
+  await detail.getByRole('button', { name: 'More', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Recipe details' }).click()
+  const metadata = page.getByRole('dialog', { name: 'Recipe details' })
+  await expect(metadata).toContainText('Prep 15 min')
+  await expect(metadata).toContainText('Cook 10 min')
+  await expect(metadata).toContainText('Total 25 min')
+  await page.keyboard.press('Escape')
+  await expect(metadata).toBeHidden()
+  await expect(detail.getByRole('button', { name: 'More', exact: true })).toBeFocused()
   const ingredientsHeading = detail.getByRole('heading', {
     name: 'Ingredients',
     exact: true,
@@ -270,9 +274,28 @@ async function assertImportedDetail(detail: Locator) {
     await expect(greens).toContainText(item)
   }
   await expect(detail.getByText('plain Greek yogurt', { exact: true })).toBeVisible()
-  for (const instruction of EXPECTED_INSTRUCTIONS) {
-    await expect(detail.getByText(instruction, { exact: true })).toBeVisible()
+  await detail.getByRole('link', { name: 'Instructions' }).click()
+  const rendered = detail.locator('.detail-step-text')
+  await expect(rendered).toHaveCount(EXPECTED_INSTRUCTIONS.length)
+  await expect(rendered.locator('strong').first()).toBeVisible()
+  // This fixture only gains inferred amounts. Keep the original wording check.
+  const originals = await rendered.evaluateAll(nodes => nodes.map(node => {
+    const copy = node.cloneNode(true) as HTMLElement
+    copy.querySelectorAll('strong').forEach(amount => amount.remove())
+    return copy.textContent.replace(/\s+/g, ' ').trim()
+  }))
+  expect(originals).toEqual(EXPECTED_INSTRUCTIONS)
+  await rendered.last().scrollIntoViewIfNeeded()
+  await detail.getByRole('link', { name: 'Ingredients' }).click()
+  await expect(ingredientsSection).toBeVisible()
+  if (await page.evaluate(() => window.innerWidth < 768)) {
+    await expect(rendered.first()).toBeHidden()
+    await expect(detail.getByRole('group', { name: 'Adjust yield' })).toBeInViewport()
   }
+  await detail.getByRole('link', { name: 'Notes' }).click()
+  await expect(detail.getByRole('link', { name: 'Notes' })).toHaveAttribute('aria-current', 'location')
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await expect(detail.getByRole('link', { name: 'Ingredients' })).toHaveAttribute('aria-current', 'location')
   for (const note of EXPECTED_NOTES) {
     if (await detail.locator('.detail-notes:not([open])').count()) {
       await detail.locator('.detail-notes > summary').click()
@@ -464,7 +487,8 @@ test.describe('local recipe import browser verification', () => {
       await expect(legacyIngredientsSection.getByRole('heading', { level: 3 })).toHaveCount(0)
       await expect(legacyIngredientsSection.getByText('old ingredient', { exact: true }))
         .toBeVisible()
-      await detail.getByRole('button', { name: /edit recipe/i }).click()
+      await detail.getByRole('button', { name: 'More', exact: true }).click()
+      await page.getByRole('menuitem', { name: 'Edit recipe', exact: true }).click()
 
       const editDialog = page.getByRole('dialog').first()
       await expect(editDialog.locator('h1')).toHaveText('Edit Recipe')
@@ -496,8 +520,8 @@ test.describe('local recipe import browser verification', () => {
         replacedDetail.getByRole('button', { name: 'Remove from favorites' })
       ).toBeVisible()
       await expect(replacedDetail.locator('.detail-eyebrow')).toContainText('beef')
-      await expect(replacedDetail.locator('.detail-metadata')).toContainText('preserve-me')
-      await expect(replacedDetail.locator('.detail-metadata')).toContainText('browser-fixture')
+      await expect(replacedDetail.locator('.detail-tags')).toContainText('preserve-me')
+      await expect(replacedDetail.locator('.detail-tags')).toContainText('browser-fixture')
 
       const { data: row, error } = await client
         .from('recipes')
@@ -585,7 +609,8 @@ test.describe('local recipe import browser verification', () => {
       const herb = detail.locator('.detail-ingredient-name').filter({ hasText: 'cilantro' })
       await expect(herb).toBeVisible()
       await expect(herb.locator('.detail-alternatives')).toContainText('parsley')
-      await detail.getByRole('button', { name: /edit recipe/i }).click()
+      await detail.getByRole('button', { name: 'More', exact: true }).click()
+      await page.getByRole('menuitem', { name: 'Edit recipe', exact: true }).click()
 
       let editDialog = page.getByRole('dialog').first()
       await editDialog.getByRole('tab', { name: /^ingredients$/i }).click()
@@ -613,7 +638,8 @@ test.describe('local recipe import browser verification', () => {
       detail = page.getByTestId('recipe-detail-page')
       const servingGroup = detail.locator('[data-ingredient-group="For Serving"]')
       await expect(servingGroup.getByText('feta', { exact: true })).toBeVisible()
-      await detail.getByRole('button', { name: /edit recipe/i }).click()
+      await detail.getByRole('button', { name: 'More', exact: true }).click()
+      await page.getByRole('menuitem', { name: 'Edit recipe', exact: true }).click()
       editDialog = page.getByRole('dialog').first()
       await editDialog.getByRole('tab', { name: /^ingredients$/i }).click()
       await expect(
@@ -643,7 +669,8 @@ test.describe('local recipe import browser verification', () => {
       detail = page.getByTestId('recipe-detail-page')
       await expect(detail.getByText('cilantro', { exact: true })).toBeVisible()
       await expect(detail.locator('.detail-alternatives').filter({ hasText: 'parsley' })).toHaveCount(0)
-      await detail.getByRole('button', { name: /edit recipe/i }).click()
+      await detail.getByRole('button', { name: 'More', exact: true }).click()
+      await page.getByRole('menuitem', { name: 'Edit recipe', exact: true }).click()
       editDialog = page.getByRole('dialog').first()
       await editDialog.getByRole('tab', { name: /^ingredients$/i }).click()
       await expect(editDialog.getByLabel('Alternative 1 for ingredient 1'))

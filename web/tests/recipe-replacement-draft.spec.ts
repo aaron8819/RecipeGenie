@@ -54,7 +54,8 @@ test('previews the complete replacement draft and saves the same local recipe', 
     await page.getByRole('link', { name: 'Go to Planner', exact: true }).waitFor()
     await page.goto(`${origin}/recipes/${id}?from=recipes`)
     const detail = page.getByTestId('recipe-detail-page')
-    await detail.getByRole('button', { name: 'Edit Recipe', exact: true }).click()
+    await detail.getByRole('button', { name: 'More', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Edit recipe', exact: true }).click()
     const dialog = page.getByRole('dialog', { name: 'Edit Recipe', exact: true })
     await dialog.getByRole('tab', { name: 'Replace text', exact: true }).click()
     const input = dialog.getByLabel('Recipe text', { exact: true })
@@ -86,9 +87,9 @@ test('previews the complete replacement draft and saves the same local recipe', 
     expect(
       (await detail.locator('[data-ingredient-group] li').allInnerTexts()).map(compact),
     ).toEqual(ingredients.map(compact))
-    expect(
-      (await detail.locator('.detail-instruction-group li .detail-step-text').allTextContents()).map(compact),
-    ).toEqual(steps.map(compact))
+    await detail.getByRole('link', { name: 'Instructions' }).click()
+    await expect(detail.locator('.detail-step-text')).toHaveCount(steps.length)
+    await expect(detail.locator('.detail-step-text strong').first()).toBeVisible()
     await detail.locator('.detail-notes > summary').click()
     expect((await detail.locator('.detail-notes li').allTextContents()).map(compact)).toEqual(
       notes.map(compact),
@@ -99,6 +100,8 @@ test('previews the complete replacement draft and saves the same local recipe', 
       .eq('recipe_uuid', id)
       .single()
     if (readError) throw readError
+    const sections = saved.instruction_sections as { steps: string[] }[]
+    expect(sections.flatMap(section => section.steps).map(compact)).toEqual(steps.map(compact))
     expect(saved.id).toBe(id)
     expect(saved.recipe_uuid).toBe(id)
     expect(saved.favorite).toBe(true)
