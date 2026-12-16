@@ -123,7 +123,15 @@ function renderInstruction(step: InstructionStep, basis: number, servings: numbe
   }
   const tail = step.text.slice(cursor)
   content.push(tail)
-  return { accessibleText: accessibleText + tail, content }
+  const ingredients = new Map<number, string | null>()
+  for (const ref of step.references) {
+    const id = ref.ingredientIndex
+    if (id === null || ingredients.has(id)) continue
+    const matches = amounts.filter(amount => amount.ingredientIndex === id)
+    // Multiple spans can represent alternate units or separate portions. Never add them.
+    ingredients.set(id, matches.length === 1 ? matches[0].text : null)
+  }
+  return { accessibleText: accessibleText + tail, content, ingredients }
 }
 
 const SHOPPING_ITEM_LABEL = {
@@ -443,6 +451,18 @@ export function RecipeDetailContent({
   }
   const highlightedSection = desktop || activeSection === "notes" ? activeSection : panel
   const recipeImageUrl = getRecipeImageUrl(recipe.image_url)
+  const photo = recipeImageUrl && failedImageUrl !== recipeImageUrl ? (
+    <Image
+      src={recipeImageUrl}
+      alt={`${recipe.name} recipe`}
+      fill
+      priority
+      sizes="(max-width: 767px) 100vw, 420px"
+      className="object-cover"
+      unoptimized={!recipeImageUrl.includes("supabase.co")}
+      onError={() => setFailedImageUrl(recipeImageUrl)}
+    />
+  ) : null
   const ingredientGroups = recipe.ingredientSections
   const ingredientCount = ingredientGroups.reduce(
     (count, group) => count + group.ingredients.length,
@@ -471,68 +491,77 @@ export function RecipeDetailContent({
   ].filter((chip) => !!chip.value)
 
   const [checked, setChecked] = useState<Set<string>>(new Set())
-  const IngredientRow = checklist ? "label" : "div"
-  const ingredientList = ingredientGroups.length ? (
-    ingredientGroups.map((group, groupIndex) => (
-      <section
-        key={groupIndex}
-        className="detail-ingredient-group"
-        data-ingredient-group={group.label || ""}
-      >
-        {group.label ? <h3>{group.label}</h3> : null}
-        <ul>
-          {group.ingredients.map((ingredient, index) => {
-            const itemKey = groupIndex + ":" + index
-            const formattedQuantity = formatRecipeQuantity(
-              ingredient,
-              scalingBasis,
-              servings
-            )
-            return (
-              <li key={index}>
-                <IngredientRow>
-                  {checklist && (
-                    <input
-                      type="checkbox"
-                      className="recipe-detail-print-hidden"
-                      checked={checked.has(itemKey)}
-                      onChange={() => setChecked(previous => {
-                        const next = new Set(previous)
-                        if (next.has(itemKey)) next.delete(itemKey)
-                        else next.add(itemKey)
-                        return next
-                      })}
-                    />
-                  )}
-                  <span className="detail-amount">
-                    {readableRecipeQuantity(formattedQuantity.text)}
-                    {formattedQuantity.hardToMeasure ? (
-                      <small>hard to measure</small>
-                    ) : null}
-                  </span>
-                  <span className="detail-ingredient-name">
-                    {ingredient.item}
-                    {ingredient.modifier ? (
-                      <span className="detail-preparation">
-                        , {ingredient.modifier}
-                      </span>
-                    ) : null}
-                    {ingredient.alternatives?.length ? (
-                      <span className="detail-alternatives">
-                        or {ingredient.alternatives.join(" or ")}
-                      </span>
-                    ) : null}
-                  </span>
-                </IngredientRow>
-              </li>
-            )
-          })}
-        </ul>
-      </section>
-    ))
-  ) : (
-    <p>No ingredients available.</p>
-  )
+  function renderIngredients(portions?: Map<number, string | null>) {
+    const IngredientRow = checklist && !portions ? "label" : "div"
+    let occurrence = 0
+    return ingredientGroups.length ? (
+      ingredientGroups.map((group, groupIndex) => (
+        <section
+          key={groupIndex}
+          className="detail-ingredient-group"
+          data-ingredient-group={group.label || ""}
+        >
+          {!portions && group.label ? <h3>{group.label}</h3> : null}
+          <ul>
+            {group.ingredients.map((ingredient, index) => {
+              const id = occurrence++
+              if (portions && !portions.has(id)) return null
+              const amount = portions?.get(id)
+              const itemKey = groupIndex + ":" + index
+              const formattedQuantity = formatRecipeQuantity(
+                ingredient,
+                scalingBasis,
+                servings
+              )
+              return (
+                <li key={index}>
+                  <IngredientRow>
+                    {checklist && !portions && (
+                      <input
+                        type="checkbox"
+                        className="recipe-detail-print-hidden"
+                        checked={checked.has(itemKey)}
+                        onChange={() => setChecked(previous => {
+                          const next = new Set(previous)
+                          if (next.has(itemKey)) next.delete(itemKey)
+                          else next.add(itemKey)
+                          return next
+                        })}
+                      />
+                    )}
+                    <span className="detail-amount">
+                      {portions && !amount && formattedQuantity.text && <small>Total</small>}
+                      {amount ?? readableRecipeQuantity(formattedQuantity.text)}
+                      {!amount && formattedQuantity.hardToMeasure ? (
+                        <small>hard to measure</small>
+                      ) : null}
+                    </span>
+                    <span className="detail-ingredient-name">
+                      {ingredient.item}
+                      {ingredient.modifier ? (
+                        <span className="detail-preparation">
+                          , {ingredient.modifier}
+                        </span>
+                      ) : null}
+                      {ingredient.alternatives?.length ? (
+                        <span className="detail-alternatives">
+                          or {ingredient.alternatives.join(" or ")}
+                        </span>
+                      ) : null}
+                    </span>
+                  </IngredientRow>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      ))
+    ) : (
+      <p>No ingredients available.</p>
+    )
+
+  }
+  const ingredientList = renderIngredients()
 
   let instructionNumber = 0
 
@@ -673,6 +702,7 @@ export function RecipeDetailContent({
             </p>
             <h1 tabIndex={-1}>{recipe.name}</h1>
             <RecipeCookingGuide
+              photo={photo}
               selectedStep={currentStep}
               title={recipe.name}
               progressKey={["rg-cook", recipe.user_id, recipe.id, recipe.updated_at].join(":")}
@@ -681,6 +711,8 @@ export function RecipeDetailContent({
               onRestoreYield={selectYield}
               steps={instructionGroups.flatMap(group => group.steps)}
               ingredients={ingredientList}
+              renderIngredients={renderIngredients}
+              onStepChange={setCurrentStep}
               pending={isMarkingMade}
               onFinish={onMarkMade}
             />
@@ -693,16 +725,7 @@ export function RecipeDetailContent({
               rel="noreferrer"
               aria-label="View recipe photo"
             >
-              <Image
-                src={recipeImageUrl}
-                alt={`${recipe.name} recipe`}
-                fill
-                priority
-                sizes="(max-width: 767px) 100vw, 420px"
-                className="object-cover"
-                unoptimized={!recipeImageUrl.includes("supabase.co")}
-                onError={() => setFailedImageUrl(recipeImageUrl)}
-              />
+              {photo}
             </a>
           ) : (
             <div className="detail-photo detail-photo-empty">
