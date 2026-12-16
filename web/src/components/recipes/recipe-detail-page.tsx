@@ -251,7 +251,8 @@ export function RecipeDetailContent({
   const copyTextRef = useRef<HTMLTextAreaElement>(null)
   const localOptionsRef = useRef<HTMLButtonElement>(null)
   const menuTrigger = optionsButtonRef ?? localOptionsRef
-  const openingDialog = useRef(false)
+  const menuContent = useRef<HTMLDivElement>(null)
+  const pendingDialog = useRef<(() => void) | null>(null)
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [checklist, setChecklist] = useState(false)
   const [compact, setCompact] = useState(false)
@@ -260,14 +261,13 @@ export function RecipeDetailContent({
     menuTrigger.current?.focus({ preventScroll: true })
   }
   const openFromMenu = (action: () => void) => {
-    openingDialog.current = true
-    menuTrigger.current?.focus({ preventScroll: true })
-    action()
+    // Let the menu release its keyboard layer before opening the dialog.
+    pendingDialog.current = action
   }
-  const copyInFlight = useRef(false)
+  const copyInFlight = useRef<"active" | "superseded" | null>(null)
   const handleCopy = async () => {
     if (copyInFlight.current) return
-    copyInFlight.current = true
+    copyInFlight.current = "active"
     setCopyStatus("Copying…")
     const text = recipePlainText(recipe, servings)
     try {
@@ -276,10 +276,16 @@ export function RecipeDetailContent({
       await navigator.clipboard.writeText(text)
       setCopyStatus("Recipe copied")
     } catch {
+      // A delayed clipboard denial must not interrupt a newer action.
+      if (copyInFlight.current !== "active" || document.querySelector('[aria-modal="true"]')) {
+        setCopyStatus("Copy failed. Choose Copy recipe to try again.")
+        return
+      }
       setCopyStatus("Copy unavailable. Select and copy the recipe below.")
-      setCopyFallback(text)
+      if (menuContent.current) openFromMenu(() => setCopyFallback(text))
+      else setCopyFallback(text)
     } finally {
-      copyInFlight.current = false
+      copyInFlight.current = null
     }
   }
   const [scaleError, setScaleError] = useState<string | null>(null)
@@ -571,7 +577,9 @@ export function RecipeDetailContent({
             />
           )}
         </Button>
-        <DropdownMenu>
+        <DropdownMenu onOpenChange={(open) => {
+          if (open && copyInFlight.current) copyInFlight.current = "superseded"
+        }}>
           <DropdownMenuTrigger asChild>
             <Button
               type="button"
@@ -584,11 +592,15 @@ export function RecipeDetailContent({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent
+            ref={menuContent}
             align="end"
             className="w-60 rounded-2xl p-2 [&_[role=menuitem]]:min-h-11 [&_[role=menuitem]]:gap-3"
             onCloseAutoFocus={(event) => {
-              if (openingDialog.current) event.preventDefault()
-              openingDialog.current = false
+              const open = pendingDialog.current
+              if (!open) return
+              pendingDialog.current = null
+              restoreMenuFocus(event)
+              open()
             }}
           >
             <DropdownMenuItem onSelect={() => openFromMenu(onEdit)}>

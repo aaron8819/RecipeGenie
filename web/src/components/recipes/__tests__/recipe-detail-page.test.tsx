@@ -148,6 +148,19 @@ describe("RecipeDetailContent", () => {
     await waitFor(() => expect(screen.getByText('Recipe copied')).toBeInTheDocument())
   })
 
+  it("does not let a delayed clipboard failure replace a newer edit action", async () => {
+    let deny!: () => void
+    const writeText = () => new Promise<void>((_, reject) => { deny = () => reject(new Error("Denied")) })
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } })
+    const callbacks = renderDetail()
+    chooseOption("Copy recipe")
+    chooseOption("Edit recipe")
+    deny()
+    await screen.findByText("Copy failed. Choose Copy recipe to try again.")
+    await waitFor(() => expect(callbacks.onEdit).toHaveBeenCalledOnce())
+    expect(screen.queryByRole("dialog", { name: "Copy recipe" })).not.toBeInTheDocument()
+  })
+
   it('offers complete selectable text when copying fails', async () => {
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: vi.fn().mockRejectedValue(new Error('Denied')) } })
     renderDetail()
@@ -466,10 +479,11 @@ describe("RecipeDetailContent", () => {
     expect(onMarkMade).not.toHaveBeenCalled()
   })
 
-  it("renders groups, metadata, instructions, and notes in stored order", () => {
+  it("renders groups, metadata, instructions, and notes in stored order", async () => {
     renderDetail()
 
     chooseOption("Recipe details")
+    await screen.findByRole("dialog", { name: "Recipe details" })
     expect(screen.getByText("Prep 15 min")).toBeInTheDocument()
     expect(screen.getByText("Cook 20 min")).toBeInTheDocument()
     expect(screen.getByText("Total 35 min")).toBeInTheDocument()
@@ -579,17 +593,20 @@ describe("RecipeDetailContent", () => {
     expect(scaleIngredientAmount(2, 4, 8)).toBe(4)
   })
 
-  it("keeps every supported action accessible from the shared page", () => {
+  it("keeps every supported action accessible from the shared page", async () => {
     const callbacks = renderDetail()
 
     chooseOption("Mark made")
     fireEvent.click(screen.getByRole("button", { name: "Add to favorites" }))
     chooseOption("Edit recipe")
+    await waitFor(() => expect(callbacks.onEdit).toHaveBeenCalledOnce())
     fireEvent.click(screen.getByRole("button", { name: "Add to plan" }))
     fireEvent.click(screen.getByRole("button", { name: "Add to Shopping List" }))
     fireEvent.pointerDown(screen.getByRole('button', { name: 'More' }), { button: 0, ctrlKey: false })
     fireEvent.click(screen.getByRole('menuitem', { name: 'Share' }))
+    await waitFor(() => expect(callbacks.onShare).toHaveBeenCalledOnce())
     chooseOption("Delete recipe")
+    await waitFor(() => expect(callbacks.onDelete).toHaveBeenCalledOnce())
     fireEvent.click(screen.getByRole("button", { name: "Back to recipes" }))
 
     expect(callbacks.onMarkMade).toHaveBeenCalledOnce()

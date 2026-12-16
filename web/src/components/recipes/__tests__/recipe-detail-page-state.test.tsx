@@ -218,7 +218,7 @@ describe("RecipeDetailPage states", () => {
         favorite: false,
       })
     })
-    expect(screen.getByText("Edit recipe dialog")).toBeInTheDocument()
+    expect(await screen.findByText("Edit recipe dialog")).toBeInTheDocument()
   })
 
   it("restores focus to the edit trigger after the editor closes", async () => {
@@ -232,7 +232,7 @@ describe("RecipeDetailPage states", () => {
     render(<RecipeDetailPage recipeId="recipe-1" />)
     const trigger = screen.getByRole("button", { name: "More" })
     chooseOption("Edit recipe")
-    const close = screen.getByRole("button", { name: "Close editor" })
+    const close = await screen.findByRole("button", { name: "Close editor" })
     close.focus()
     fireEvent.click(close)
     await waitFor(() => expect(trigger).toHaveFocus())
@@ -290,10 +290,11 @@ describe("RecipeDetailPage states", () => {
     const view = render(<RecipeDetailPage recipeId="recipe-1" />)
     const original = screen.getByRole("button", { name: "More" })
     chooseOption("Edit recipe")
+    await screen.findByText("Edit recipe dialog")
     recipeResult.data = { ...makeRecipe(), updated_at: "2026-10-07T12:00:00Z" }
     view.rerender(<RecipeDetailPage recipeId="recipe-1" />)
     expect(original.isConnected).toBe(false)
-    const close = screen.getByRole("button", { name: "Close editor" })
+    const close = await screen.findByRole("button", { name: "Close editor" })
     close.focus()
     fireEvent.click(close)
     await waitFor(() => expect(
