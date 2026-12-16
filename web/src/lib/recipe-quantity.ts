@@ -1359,6 +1359,26 @@ function convertUnit(
   )
 }
 
+/** Remaining amount in the original unit. Unknown or exhausted balances cannot be used. */
+export function remainingRecipeAmount(
+  balance: RationalV1,
+  balanceUnit: string,
+  used: RationalV1,
+  usedUnit: string
+): RationalV1 | null {
+  const total = fromPersisted(balance, { positive: true })
+  const amount = fromPersisted(used, { positive: true })
+  if (!total || !amount) return null
+  const from = normalizeRecipeUnit(usedUnit)
+  const to = normalizeRecipeUnit(balanceUnit)
+  const part = from === to ? amount : convertUnit(amount, from, to)
+  if (!part || compare(total, part) <= 0) return null
+  return persistBounded(
+    addRationals(total, rational(-part.numerator, part.denominator)),
+    { positive: true }
+  )
+}
+
 function chooseUnit(values: Rational[], authoredUnit: string): string {
   const unit = normalizeRecipeUnit(authoredUnit)
   if (!UNIT_DEFINITIONS[unit]) return unit
