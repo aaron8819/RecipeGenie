@@ -90,6 +90,43 @@ function changeYield(direction: 'Increase' | 'Decrease') {
 }
 
 describe("RecipeDetailContent", () => {
+  it("scales inferred and stated amounts together in reading and cooking views", async () => {
+    const text = "Mix beans with 2 tbsp lime juice. Rest for 10 minutes."
+    const recipe = makeRecipe({
+      id: "inline-quantity-guide",
+      fixtureInstructions: [text],
+      fixtureInstructionGroups: [{ label: "Salad", steps: [text] }],
+    })
+    renderDetail(recipe)
+    const step = screen.getByRole("button", { name: /^Step 1 Mix/ })
+    expect(step).toHaveTextContent("Mix 2 cups beans with 2 tbsp lime juice. Rest for 10 minutes.")
+    expect(step.querySelectorAll("strong")).toHaveLength(2)
+    changeYield("Decrease")
+    changeYield("Decrease")
+    const scaled = "Mix 1 cup beans with 1 tbsp lime juice. Rest for 10 minutes."
+    expect(step).toHaveTextContent(scaled)
+    expect(step).toHaveAccessibleName("Step 1 " + scaled)
+    fireEvent.click(screen.getByRole("button", { name: "Start cooking" }))
+    const guide = await screen.findByRole("dialog")
+    expect(guide.querySelector(".cooking-direction")).toHaveTextContent(scaled)
+    expect(recipe.instructionSections[0].steps[0]).toBe(text)
+  })
+
+  it("keeps ambiguous references and punctuation intact", () => {
+    const text = "Heat oil. Add beans (drained)."
+    renderDetail(makeRecipe({
+      fixtureIngredients: [
+        { item: "Olive oil", amount: 1, unit: "tbsp" },
+        { item: "Sesame oil", amount: 2, unit: "tbsp" },
+        { item: "Beans", amount: 2, unit: "cup" },
+      ],
+      fixtureInstructions: [text],
+      fixtureInstructionGroups: [{ steps: [text] }],
+    }))
+    expect(screen.getByRole("button", { name: /^Step 1 Heat/ }))
+      .toHaveTextContent("Heat oil. Add 2 cups beans (drained).")
+  })
+
   it('only confirms copy after success and locks repeated taps', async () => {
     let finish!: () => void
     const writeText = vi.fn((_text: string) => new Promise<void>(resolve => { finish = resolve }))

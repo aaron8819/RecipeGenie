@@ -256,8 +256,8 @@ describe("authored quantities", () => {
 it("scales the number of cans, never their size", () => {
   const [step] = analyze(["1 (14 oz) can tomatoes"], "Use a 14-ounce can of tomatoes.")
   const [a] = instructionAmounts(step, 4, 8)
-  expect(a.text).toMatch(/2.*14 ounce/)
-  expect(step.text.slice(a.end)).toBe("tomatoes.")
+  expect(a.text).toBe("2 (14 ounce) cans")
+  expect(step.text.slice(a.end)).toBe(" of tomatoes.")
 })
 
 it("does not overdraw a balance or treat half the remaining amount as the entire balance", () => {

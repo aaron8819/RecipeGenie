@@ -339,6 +339,11 @@
   font-weight: 600;
   margin-top: 2px;
 }
+.detail-step-text strong,
+.cooking-direction strong {
+  font-weight: 700;
+  color: hsl(var(--primary));
+}
 .recipe-reading .detail-step-text {
   font-size: 17px;
   line-height: 1.7;

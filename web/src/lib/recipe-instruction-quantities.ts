@@ -364,14 +364,22 @@ export function instructionAmounts(
       return spans.flatMap((span) => {
         const formatted = formatRecipeQuantity(span.ingredient, scalingBasis, selectedYield)
         if (!formatted.text || !formatted.exact) return []
+        // Separate the count from the package size in prose, e.g. "2 (14 oz) cans".
+        const size = span.ingredient.packageV1?.size
+        const sizeText = size && `${size.lexeme} ${size.authoredUnit}`
+        const text = sizeText
+          ? formatted.text.replace(` ${sizeText} `, ` (${sizeText}) `)
+          : formatted.text
+        const end = span.end ?? start
+        const connector = size && /\s+of\s+$/i.exec(step.text.slice(span.start, end))
         return [
           {
             ingredientIndex,
             start: span.start,
-            end: span.end ?? start,
+            end: connector ? span.start + connector.index : end,
             kind: span.kind,
             ...formatted,
-            text: formatted.text
+            text: text
               .replace(/ (?:count|counts)$/i, "")
               .replace(/ (large|medium|small)s$/i, " $1"),
           },

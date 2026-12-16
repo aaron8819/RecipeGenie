@@ -11,7 +11,7 @@ interface CookingProps {
   yieldLabel: string
   servings: number
   onRestoreYield: (yieldValue: number) => void
-  steps: { label: string | null; text: string }[]
+  steps: { label: string | null; text: string; content?: ReactNode }[]
   ingredients: ReactNode
   pending: boolean
   onFinish: () => Promise<boolean>
@@ -119,7 +119,7 @@ export function RecipeCookingGuide({ title, steps, ingredients, progressKey, yie
         <div className="cooking-stage" key={index}>
           <div aria-live="polite" aria-atomic="true">
             <p className="detail-eyebrow">{step.label ? step.label + " · " : ""}Step {index + 1}</p>
-            <p className="cooking-direction">{step.text}</p>
+            <p className="cooking-direction">{step.content ?? step.text}</p>
           </div>
           {end ? (
             <div className="cooking-clock">
