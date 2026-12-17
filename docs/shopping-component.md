@@ -190,7 +190,11 @@ The loaded defaults are frozen for a live review. Background loading or errors
 cannot reset choices; cancel writes nothing. Servings only change scale, never
 selected source ordinals. Safely recovered saved choices take precedence over
 fresh defaults on reopening; changed/ambiguous sources show a notice and fresh
-defaults. The Add button counts selected source occurrences across enabled recipes.
+defaults. Single-recipe reviews support direct yield entry and one-step changes.
+Reset restores both the opening yield and the original selection. Add or Update
+counts selected source occurrences. Clearing every checkbox disables submission
+and never removes a saved contribution. Weekly reviews keep the By aisle and
+By recipe views and count selected occurrences across enabled recipes.
 
 Authoritative command planning reconstructs the selected source subset before
 applying explicit inclusion through existing trip/row visibility. Reviewed items

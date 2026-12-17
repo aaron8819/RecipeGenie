@@ -403,7 +403,7 @@ export async function submitShoppingReview(
 ): Promise<void> {
   const review = page.getByRole('dialog')
   await expect(review).toBeVisible()
-  const submit = review.getByRole('button', { name: /^Add \d+ ingredients?$/ })
+  const submit = review.getByRole('button', { name: /^(?:Add|Update) \d+ ingredients?$/ })
   await expect(submit).toBeEnabled()
   const response = page.waitForResponse(
     (candidate) =>

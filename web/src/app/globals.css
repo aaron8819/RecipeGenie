@@ -178,6 +178,52 @@
     }
   }
 
+  /* Keep the ingredient list reachable when enlarged text leaves little room. */
+  @container shopping-review (width < 17rem) {
+    .shopping-review-heading {
+      padding-inline: 16px 4rem;
+    }
+
+    .shopping-review-heading h2 {
+      font-size: 1.125rem;
+      line-height: 1.25;
+    }
+
+    .shopping-review-body,
+    .shopping-review-footer {
+      padding-inline: 12px;
+    }
+
+    .shopping-review-recipe {
+      padding-inline: 8px;
+    }
+
+    .shopping-review-item {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 4px 12px;
+    }
+
+    .shopping-review-amount {
+      grid-column: 2;
+      max-width: none;
+      text-align: left;
+    }
+
+    .shopping-review-body {
+      flex-shrink: 0;
+      overflow: visible;
+    }
+  }
+
+  @media (min-height: 420px) {
+    @container shopping-review (width >= 17rem) {
+      .shopping-review-toolbar {
+        position: sticky;
+      }
+    }
+  }
+
   /* Recipe modal / dialog scrollbar — desktop only, matches app (primary/sage) */
   @media (min-width: 768px) {
     .scrollbar-recipe-dialog {
