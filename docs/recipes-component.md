@@ -47,8 +47,12 @@ This is a domain reference. Canonical project-wide boundaries live in [`./ARCHIT
   labeled Total is for the recipe, not a direction to use it all in that step.
   Recipe detail can interpret citrus counts, optional upper bounds and
   corroborated legacy ranges for display without rewriting saved ingredients.
-  Whole-batch shaping counts scale when the count divides evenly by the
-  original yield. Per-serving instructions, equipment, times and temperatures
+  Whole-batch shaping counts scale for integral counts per serving. Ranges
+  retain whole pieces within the scaled interval. Explicit egg parts and measured
+  sauce portions can appear in the guide without creating ingredient rows.
+  Quick pickles use their own component when available. Shared seasoning
+  qualifiers such as “salt and pepper to taste” suppress inferred doses.
+  Per-serving instructions, equipment, times and temperatures
   stay fixed. Approximate amounts use ≈ and a 2% relative rounding limit.
   Return to Recipe to pause navigation while timers continue. Timers use
   on-screen countdowns and do not schedule system alarms. Screen wake lock

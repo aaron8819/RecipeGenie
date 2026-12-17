@@ -288,7 +288,9 @@ function allocate(ingredient: CanonicalIngredient, uses: Use[], ambiguousPortion
       continue
     if (
       /[\d¼-¾⅐-⅞]\S*(?:\s+\w+){0,2}\s*$/.test(prefix) ||
-      /^\s+(?:to taste|as needed|as desired)\b/i.test(after)
+      /^,?\s+(?:to taste|as needed|as desired)\b/i.test(after) ||
+      (/\b(?:salt|pepper)$/i.test(step.text.slice(ref.start, ref.end)) &&
+        /^\s+and\s+(?:black )?(?:salt|pepper),?\s+(?:to taste|as needed|as desired)\b/i.test(after))
     )
       continue
     if (
@@ -337,16 +339,33 @@ export function analyzeRecipeInstructions(recipe: RecipeStructure) {
   for (const { steps } of sections) {
     for (const step of steps) {
       // Allow a narrow set of measured staples even if absent from the list.
-      // No fallback for technique, portion size, prepared mixtures or equipment.
+      // Prepared sauces need evidence of a recipe portion, not just a technique.
       for (const match of step.text.matchAll(
-        /\b(?:(?:lemon|lime|orange) juice|flour|sesame oil|(?:shaoxing )?wine|stock|water)\b/gi
+        /\b(?:(?:lemon|lime|orange) juice|flour|sesame oil|(?:shaoxing )?wine|stock|water|egg whites?|egg yolks?|shredded cheese|sauce|marinade)\b/gi
       )) {
         if (step.references.some((ref) => ref.start <= match.index && ref.end > match.index))
           continue
         if (hasCompoundSuffix(step.text.slice(match.index + match[0].length))) continue
-        if (adjacent(step.text.slice(0, match.index))?.parsed.authoredUnit) {
+        const before = step.text.slice(0, match.index)
+        const written = adjacent(before)
+        if (!written) continue
+        if (/^(?:sauce|marinade)$/i.test(match[0])) {
+          const after = step.text.slice(match.index + match[0].length)
+          if (
+            !/^\s+(?:for (?:topping|finishing)|before adding)\b/i.test(after) &&
+            !/\b(?:mix|combine|stir|shred)\b[^.!?;]*$/i.test(before)
+          )
+            continue
+        }
+        if (written.parsed.authoredUnit || /^egg (?:white|yolk)s?$/i.test(match[0])) {
           step.references.push({
             ingredientIndex: null,
+            // A measured blend leaves no reliable balance for any one variety.
+            candidates: /^shredded cheese$/i.test(match[0])
+              ? ingredients.flatMap(({ item }, index) =>
+                  /\bcheese$/i.test(item) && !/\bcream cheese$/i.test(item) ? [index] : []
+                )
+              : undefined,
             start: match.index,
             end: match.index + match[0].length,
           })
@@ -366,7 +385,11 @@ export function analyzeRecipeInstructions(recipe: RecipeStructure) {
             uncertainBalances.add(index)
             if (amount) ambiguousPortions.add(index)
           }
-          if (!fixed && amount?.parsed.authoredUnit) {
+          if (
+            !fixed &&
+            amount &&
+            (amount.parsed.authoredUnit || /^egg (?:white|yolk)s?$/i.test(name))
+          ) {
             ref.measurement = explicitMeasurement(name, amount)
           }
           continue
@@ -468,19 +491,21 @@ export function instructionAmounts(
     }
   })
 
-  // Only whole-batch shaping counts with an integral number per serving.
-  // Equipment sizes, batches, ranges, and "per person" amounts stay authored.
+  // Keep whole pieces inside the scaled range. A single fixed split needs an integral count per serving.
   for (const match of step.text.matchAll(
-    /\b(?:form|shape|roll|divide)(?: (?:it|the (?:mixture|dough)))?(?: into)? (\d{1,3}) (?:equal )?(patties|meatballs|rolls|portions|balls)(?=[.,;!]|$)/gi
+    /\b(?:form|shape|roll|divide)(?: (?:it|the (?:mixture|dough)))?(?: into)? (?:approximately |about )?((\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?) ((?:equal |oval |kofta )*)(patties|meatballs|rolls|portions|balls|pieces)(?:\/logs)?(?=[.,;!]|$| about [\d¼-¾⅐-⅞])/gi
   )) {
-    const count = Number(match[1])
+    const count = Number(match[2])
+    const upper = Number(match[3] ?? match[2])
     if (
       !count ||
       !Number.isSafeInteger(scalingBasis) ||
       scalingBasis <= 0 ||
       !Number.isSafeInteger(selectedYield) ||
       selectedYield <= 0 ||
-      count % scalingBasis ||
+      // A fixed dough split (e.g. two pizza balls for four servings) is ambiguous.
+      (!match[3] && count % scalingBasis !== 0) ||
+      upper < count ||
       /^[.,;!]\s*(?:repeat\b|(?:for\s+)?(?:per|each|every)\b|at a time\b)/i.test(
         step.text.slice(match.index + match[0].length)
       ) ||
@@ -490,9 +515,16 @@ export function instructionAmounts(
     const start = match.index + match[0].indexOf(match[1])
     const end = start + match[1].length
     if (amounts.some((a) => a.start < end && a.end > start)) continue
-    const scaled = String((count / scalingBasis) * selectedYield)
+    const min = Math.ceil((count * selectedYield) / scalingBasis)
+    const max = Math.floor((upper * selectedYield) / scalingBasis)
+    if (min > max) continue
+    const scaled = min === max ? String(min) : min + (match[1].includes("–") ? "–" : "-") + max
     const singular =
-      scaled === "1" ? match[2].toLowerCase().replace(/ies$/, "y").replace(/s$/, "") : null
+      scaled === "1"
+        ? match[4] +
+          match[5].toLowerCase().replace(/ies$/, "y").replace(/s$/, "") +
+          (match[0].endsWith("/logs") ? "/log" : "")
+        : null
     amounts.push({
       start,
       end: singular ? match.index + match[0].length : end,

@@ -116,7 +116,7 @@ function renderInstruction(step: InstructionStep, basis: number, servings: numbe
   for (const amount of amounts) {
     const { start, end, text } = amount
     const before = step.text.slice(cursor, start)
-    const egg = /^(?:(?:large|medium|small|whole) )?eggs?\b(?! (?:white|yolk|wash|noodle))/i.exec(step.text.slice(end))?.[0]
+    const egg = /^(?:(?:large|medium|small|whole) )?egg(?: white| yolk)?s?\b(?! (?:white|yolk|wash|noodle))/i.exec(step.text.slice(end))?.[0]
     const suffix = egg ? " " + eggName(egg, amount) : /\p{L}/u.test(step.text.charAt(end)) ? " " : ""
     content.push(before, <strong key={start}>{text}</strong>, suffix)
     accessibleText += before + text + suffix
@@ -133,7 +133,7 @@ function renderInstruction(step: InstructionStep, basis: number, servings: numbe
       // ingredient row to debit or adding it to the full checklist.
       const measure = amounts.find(a => a.start === ref.measurement?.start)
       if (measure) writtenIngredients.push({
-        name: step.text.slice(ref.start, ref.end),
+        name: eggName(step.text.slice(ref.start, ref.end), measure),
         quantity: measure.text,
       })
       continue

@@ -614,10 +614,180 @@ describe("scaled cooking directions", () => {
     ["Form 4 patties. Repeat for each batch.", "Form 4 patties. Repeat for each batch."],
     ["Form 4 patties per batch.", "Form 4 patties per batch."],
     ["For each serving, form 4 balls.", "For each serving, form 4 balls."],
-    ["Divide into 10–12 equal pieces.", "Divide into 10–12 equal pieces."],
+    ["Divide into 10–12 equal pieces.", "Divide into 20–24 equal pieces."],
+    ["Form approximately 16–20 meatballs.", "Form approximately 32–40 meatballs."],
+    ["Form the mixture into about 16 meatballs.", "Form the mixture into about 32 meatballs."],
+    [
+      "Form into 8 oval kofta patties/logs about ½ inch thick.",
+      "Form into 16 oval kofta patties/logs about ½ inch thick.",
+    ],
+    ["Roll into 2 inch balls.", "Roll into 2 inch balls."],
+    ["Form 8–10 meatballs per batch.", "Form 8–10 meatballs per batch."],
+    ["Add salt and pepper as needed.", "Add salt and pepper as needed."],
+    [
+      "Mix 1–1½ cups sauce and 1 cup shredded cheese.",
+      "Mix 2–3 cups sauce and 2 cups shredded cheese.",
+    ],
+    ["Reserve 1 cup sauce for topping.", "Reserve 2 cups sauce for topping."],
+    [
+      "Reserve 2 tbsp marinade before adding chicken.",
+      "Reserve 4 tbsp marinade before adding chicken.",
+    ],
+    ["Add 1 cup sauce per pan.", "Add 1 cup sauce per pan."],
+    ["Reserve 1 cup pasta water.", "Reserve 1 cup pasta water."],
     ["Bake in 4 pans at 350°F for 20 minutes.", "Bake in 4 pans at 350°F for 20 minutes."],
   ])("protects procedural numbers in %s", (text, expected) => {
     expect(render(["1 lb beef"], text)).toEqual([expected])
+  })
+
+  it("keeps whole pieces inside the scaled range", () => {
+    const [step] = analyze([], "Divide into 10–12 equal pieces.")
+    expect(instructionAmounts(step, 4, 5)[0].text).toBe("13–15")
+    expect(instructionAmounts(step, 4, 1)[0].text).toBe("3")
+  })
+
+  it("scopes a trailing qualifier to both seasonings", () => {
+    for (const qualifier of ["as needed", "to taste", "as desired"]) {
+      const text = "Add salt and black pepper " + qualifier + "."
+      expect(render(["1 tsp salt", "1 tsp black pepper"], text)).toEqual([text])
+    }
+    expect(render(["1 tsp salt"], "Add salt and mix.")).toEqual(["Add 2 tsp salt and mix."])
+  })
+
+  it("keeps the non-seasoning amount before a qualified seasoning", () => {
+    expect(render(["1 lb beef", "1 tsp salt"], "Add beef and salt to taste.")).toEqual([
+      "Add 2 lb beef and salt to taste.",
+    ])
+  })
+
+  it("does not consume a steak reference through steak fries", () => {
+    expect(render(["1 lb flank steak"], "Serve steak fries. Slice steak.")).toEqual([
+      "Serve steak fries. Slice 2 lb steak.",
+    ])
+  })
+
+  it("respects a matching instruction label when onions rest in a salad", () => {
+    const [step] = analyzeRecipeInstructions({
+      ingredientSections: [
+        {
+          label: "Salad",
+          ingredients: ["1 red onion", "2 tbsp lemon juice"].map(parseIngredientLine),
+        },
+        { label: "Dressing", ingredients: [parseIngredientLine("1 tbsp lemon juice")] },
+      ],
+      instructionSections: [
+        { label: "Salad", steps: ["Toss red onion with lemon juice. Let sit 10 minutes."] },
+      ],
+    })[0].steps
+    expect(step.references.map((r) => r.ingredientIndex)).toEqual([0, 1])
+    expect(instructionAmounts(step, 4, 8).map((a) => a.text)).toEqual(["2", "4 tbsp"])
+  })
+
+  it("matches the last sauce in a list without an Oxford comma", () => {
+    const list = ["1 tbsp soy sauce", "1 tbsp oyster sauce", "1 tbsp hoisin sauce"]
+    expect(render(list, "Mix soy and oyster.")).toEqual(["Mix 2 tbsp soy and 2 tbsp oyster."])
+    expect(render(list, "Mix soy, oyster and hoisin.")).toEqual([
+      "Mix 2 tbsp soy, 2 tbsp oyster and 2 tbsp hoisin.",
+    ])
+    expect(render(list, "Mix soy and oyster mushrooms.")).toEqual([
+      "Mix 2 tbsp soy and oyster mushrooms.",
+    ])
+  })
+
+  it("limits pickle matching to the affected sentence", () => {
+    const [step] = analyzeRecipeInstructions({
+      ingredientSections: [
+        { label: "Salad", ingredients: ["1 cucumber", "1 red onion"].map(parseIngredientLine) },
+        { label: "Sauce", ingredients: [parseIngredientLine("2 tbsp lemon juice")] },
+      ],
+      instructionSections: [
+        {
+          label: null,
+          steps: ["Chop cucumber. Toss red onion with lemon juice. Let sit 10 minutes."],
+        },
+      ],
+    })[0].steps
+    expect(step.references.map((r) => r.ingredientIndex)).toEqual([0])
+    expect(instructionAmounts(step, 4, 8)[0].text).toBe("2")
+  })
+
+  it("uses only the pickle component for an onion rest", () => {
+    const recipe = {
+      ingredientSections: [
+        { label: "Salad", ingredients: [parseIngredientLine("1 red onion")] },
+        { label: "Sauce", ingredients: [parseIngredientLine("2 tbsp lemon juice")] },
+      ],
+      instructionSections: [
+        {
+          label: null,
+          steps: ["Toss red onion with lemon juice. Let sit 10 minutes.", "Mix red onion."],
+        },
+      ],
+    }
+    const [pickle, salad] = analyzeRecipeInstructions(recipe)[0].steps
+    expect(pickle.references).toEqual([])
+    expect(instructionAmounts(salad, 4, 8)[0].text).toBe("2")
+    recipe.ingredientSections.push({
+      label: "Quick-Pickled Onions",
+      ingredients: [parseIngredientLine("1 tbsp lemon juice")],
+    })
+    expect(
+      instructionAmounts(analyzeRecipeInstructions(recipe)[0].steps[0], 4, 8).map((a) => a.text)
+    ).toEqual(["2 tbsp"])
+  })
+
+  it("matches unambiguous stir-fry shorthand and protects unrelated compounds", () => {
+    const list = [
+      "1 lb flank steak",
+      "1 tbsp soy sauce",
+      "1 tbsp oyster sauce",
+      "1 tbsp hoisin sauce",
+      "1 tbsp rice vinegar",
+    ]
+    expect(render(list, "Slice steak. Marinate in soy, oyster, hoisin, vinegar.")).toEqual([
+      "Slice 2 lb steak. Marinate in 2 tbsp soy, 2 tbsp oyster, 2 tbsp hoisin, 2 tbsp vinegar.",
+    ])
+    expect(render(list, "Mix soy milk, oyster mushrooms and white vinegar.")).toEqual([
+      "Mix soy milk, oyster mushrooms and white vinegar.",
+    ])
+    expect(render([...list, "1 lb skirt steak"], "Slice steak.")).toEqual(["Slice steak."])
+  })
+
+  it("preserves an authored standalone sauce name in alternatives", () => {
+    expect(render(["1 tbsp hoisin"], "Mix hoisin/oyster sauce.")).toEqual([
+      "Mix 2 tbsp hoisin/oyster sauce.",
+    ])
+  })
+
+  it("keeps a mixed cheese portion separate from the totals for both varieties", () => {
+    const [fill, top] = analyze(
+      ["2 cups Monterey Jack cheese", "1 cup Pepper Jack cheese"],
+      "Mix 1 cup shredded cheese.",
+      "Top with remaining Monterey Jack and Pepper Jack cheese."
+    )
+    expect(instructionAmounts(fill, 4, 8)).toMatchObject([
+      { ingredientIndex: null, text: "2 cups" },
+    ])
+    expect(top.references.map((ref) => ref.ingredientIndex)).toEqual([0, 1])
+    expect(instructionAmounts(top, 4, 8)).toEqual([])
+  })
+
+  it("keeps written egg parts independent of whole eggs", () => {
+    const [step] = analyze(["3 eggs"], "Add 1 egg white and 2 egg yolks.")
+    expect(instructionAmounts(step, 4, 8).map((a) => [a.ingredientIndex, a.text])).toEqual([
+      [null, "2"],
+      [null, "4"],
+    ])
+  })
+
+  it("uses inches for ginger", () => {
+    const [step] = analyzeRecipeInstructions({
+      ingredientSections: [
+        { label: null, ingredients: [{ item: "ginger", unit: "inch", amount: 1 }] },
+      ],
+      instructionSections: [{ label: null, steps: ["Add ginger."] }],
+    })[0].steps
+    expect(instructionAmounts(step, 4, 8)[0].text).toBe("2 inches")
   })
 
   it("handles a single patty without scaling per-person portions", () => {

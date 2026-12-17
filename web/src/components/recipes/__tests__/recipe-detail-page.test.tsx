@@ -380,6 +380,22 @@ describe("RecipeDetailContent", () => {
     expect(within(guide).getByText("olive oil")).toBeVisible()
   })
 
+  it("scales written egg whites in the direction and guided portion without using whole eggs", async () => {
+    const steps = ["Mix 1 egg white into flour."]
+    renderDetail(makeRecipe({
+      id: "written-egg-white",
+      servings: 1,
+      fixtureIngredients: [{ item: "flour", amount: 1, unit: "cup" }],
+      fixtureInstructions: steps,
+      fixtureInstructionGroups: [{ label: "Mix", steps }],
+    }))
+    changeYield("Increase")
+    fireEvent.click(screen.getByRole("button", { name: "Start cooking" }))
+    const guide = await screen.findByRole("dialog")
+    expect(guide.querySelector(".cooking-direction")).toHaveTextContent("Mix 2 egg whites")
+    expect(within(guide).getByText("egg whites")).toBeVisible()
+  })
+
   it("shows the portion for each step without rescaling the full list", async () => {
     const steps = ["Melt 1 tbsp butter.", "Stir in the remaining butter."]
     renderDetail(makeRecipe({
