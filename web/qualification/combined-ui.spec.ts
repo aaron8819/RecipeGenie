@@ -316,12 +316,12 @@ for (const viewport of [
       const shoppingDialog = () => page.getByRole('dialog');
       const yieldControl = () => shoppingDialog().getByRole('spinbutton',
         { name: `Selected yield for ${main.name}`, exact: true });
-      const submit = async (selectedCount: number) => {
+      const submit = async (selectedCount: number, action: 'Add' | 'Update' = 'Add') => {
         await expect(shoppingDialog().getByRole('checkbox', {
           name: /ingredient \d+$/, checked: true,
         })).toHaveCount(selectedCount);
         const control = shoppingDialog().getByRole('button', {
-          name: `Add ${selectedCount} ingredients`, exact: true,
+          name: `${action} ${selectedCount} ingredients`, exact: true,
         });
         await expect(control).toBeEnabled();
         await control.click();
@@ -395,6 +395,27 @@ for (const viewport of [
         await page.goto('/recipes');
         const trigger = await cardMenu(main, 'Add to shopping list');
         await expect(yieldControl()).toHaveValue('4');
+        await shoppingDialog().getByRole('button', { name: `Increase yield for ${main.name}` }).click();
+        await expect(yieldControl()).toHaveValue('5');
+        await shoppingDialog().getByRole('button', { name: `Reset changes for ${main.name}` }).click();
+        await expect(yieldControl()).toHaveValue('4');
+        if (viewport.width === 390) {
+          stage = 'shopping selector: enlarged text';
+          const root = page.locator('html');
+          const originalSize = await root.evaluate(el => el.style.fontSize);
+          try {
+            await root.evaluate(el => { el.style.fontSize = '200%'; });
+            const last = shoppingDialog().getByRole('checkbox', { name: /ingredient 4$/ });
+            const checked = await last.isChecked();
+            await last.setChecked(!checked);
+            await last.setChecked(checked);
+            await expect.poll(() => shoppingDialog().evaluate(el => el.scrollWidth - el.clientWidth))
+              .toBeLessThanOrEqual(1);
+          } finally {
+            await root.evaluate((el, size) => { el.style.fontSize = size; }, originalSize);
+          }
+          stage = 'shopping selector: reset after enlarged text';
+        }
         await yieldControl().fill('5');
         await shoppingDialog().getByRole('button', { name: 'Deselect all', exact: true }).click();
         for (const ordinal of [1, 3]) {
@@ -502,7 +523,7 @@ for (const viewport of [
           }
           return route.continue();
         });
-        await submit(2);
+        await submit(2, 'Update');
         await expect(shoppingDialog()).toHaveCount(0);
         await expect(trigger).toBeFocused();
         await page.unroute('**/api/shopping');
@@ -514,7 +535,7 @@ for (const viewport of [
         expect(after.document.recipeEntries[main.id].ingredients).toHaveLength(2);
         await cardMenu(main, 'Add to shopping list');
         await yieldControl().fill('5');
-        await submit(2);
+        await submit(2, 'Update');
         await expect(shoppingDialog()).toHaveCount(0);
         await expect(trigger).toBeFocused();
       });
@@ -800,7 +821,7 @@ for (const viewport of [
           .eq('recipe_uuid', main.id)
           .eq('user_id', primary.id);
         requireResult(updated.error, true, 'change disposable recipe behind cached selector');
-        await submit(2);
+        await submit(2, 'Update');
         await expect(shoppingDialog().getByRole('alert')).toBeVisible();
         await expect(yieldControl()).toHaveValue('5');
         expect(await readShopping()).toEqual(before);

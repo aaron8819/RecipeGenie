@@ -123,6 +123,45 @@ describe('Shopping selection dialog', () => {
     ]);
   });
 
+  it('steps the yield without changing defaults and resets both choices', () => {
+    document.preferences.excludedIngredientKeys = ['olive oil'];
+    open();
+    const reset = screen.getByRole('button', { name: 'Reset changes for Soup' });
+    const oil = screen.getByLabelText('Soup: olive oil, ingredient 2');
+    expect(reset).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Increase yield for Soup' }));
+    expect(screen.getByLabelText('Selected yield for Soup')).toHaveValue(5);
+    expect(screen.getByText('1¼ cups')).toBeVisible();
+    expect(oil).not.toBeChecked();
+    fireEvent.click(oil);
+    expect(screen.getByText('2 of 2 selected')).toBeVisible();
+    fireEvent.click(reset);
+    expect(oil).not.toBeChecked();
+    expect(screen.getByLabelText('Selected yield for Soup')).toHaveValue(4);
+    expect(screen.getByText('1 cup')).toBeVisible();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('bounds the steppers and supports manual correction of invalid yields', () => {
+    open();
+    const input = screen.getByLabelText('Selected yield for Soup');
+    const less = screen.getByRole('button', { name: 'Decrease yield for Soup' });
+    const more = screen.getByRole('button', { name: 'Increase yield for Soup' });
+    fireEvent.change(input, { target: { value: '1' } });
+    expect(less).toBeDisabled();
+    fireEvent.change(input, { target: { value: '100' } });
+    expect(more).toBeDisabled();
+    fireEvent.click(less);
+    expect(input).toHaveValue(99);
+    fireEvent.change(input, { target: { value: '' } });
+    expect(less).toBeDisabled();
+    expect(more).toBeDisabled();
+    fireEvent.change(input, { target: { value: '6' } });
+    expect(more).toBeEnabled();
+    expect(less).toBeEnabled();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
   it('requires ingredients and a valid whole-number yield', () => {
     open();
     fireEvent.click(screen.getByLabelText('Soup: milk, ingredient 1'));
@@ -146,6 +185,17 @@ describe('Shopping selection dialog', () => {
     expect(screen.getByLabelText('Soup: milk, ingredient 1')).not.toBeChecked();
     expect(screen.getByLabelText('Soup: olive oil, ingredient 2')).toBeChecked();
     expect(screen.getByLabelText('Selected yield for Soup')).toHaveValue(8);
+  });
+
+  it('keeps a saved contribution intact when every occurrence is unchecked', () => {
+    document.recipeEntries[recipe.id] = createSelectedShoppingEntry(recipe, initialShoppingSelection(recipe).selection);
+    open();
+    fireEvent.click(screen.getByRole('button', { name: 'Deselect all' }));
+    expect(screen.getByRole('button', { name: 'Update 0 ingredients' })).toBeDisabled();
+    expect(screen.getByRole('alert')).toHaveTextContent('Choose at least one ingredient');
+    fireEvent.click(screen.getByRole('button', { name: 'Reset changes for Soup' }));
+    expect(screen.getByRole('button', { name: 'Update 2 ingredients' })).toBeEnabled();
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 
   it('reviews an entire week without changing selections when ingredients are hidden', async () => {
@@ -200,13 +250,13 @@ describe('Shopping selection dialog', () => {
     fireEvent.click(screen.getByLabelText('Soup: olive oil, ingredient 2'));
     const reset = screen.getByRole('button', { name: 'Reset changes for Soup' });
     fireEvent.change(screen.getByLabelText('Selected yield for Soup'), { target: { value: '' } });
-    expect(screen.getByRole('button', { name: 'Add 1 ingredient' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Update 1 ingredient' })).toBeDisabled();
     fireEvent.click(reset);
     expect(screen.getByLabelText('Selected yield for Soup')).toHaveValue(8);
     expect(screen.getByLabelText('Soup: milk, ingredient 1')).not.toBeChecked();
     expect(screen.getByLabelText('Soup: olive oil, ingredient 2')).toBeChecked();
     expect(onSubmit).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Add 1 ingredient' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Update 1 ingredient' }));
     await waitFor(() => expect(onSubmit).toHaveBeenCalledWith([saved]));
   });
 
@@ -360,6 +410,8 @@ describe('shopping review lifetime', () => {
     fireEvent.click(button);
     expect(onSubmit).toHaveBeenCalledOnce();
     expect(button).toBeDisabled();
+    expect(screen.getByRole('checkbox', { name: 'Soup' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Increase yield for Soup' })).toBeDisabled();
     settle();
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
   });
