@@ -15,6 +15,7 @@ import {
   instructionAmounts,
   type InstructionStep,
 } from "@/lib/recipe-instruction-quantities"
+import { eggName, readingIngredient, readingQuantity } from "@/lib/recipe-reading-quantity"
 import { RecipeCookingGuide } from "./recipe-cooking-guide"
 import Image from "next/image"
 import { useIsDesktop } from "@/hooks/use-is-desktop"
@@ -50,7 +51,6 @@ import {
 } from "@/components/ui/alert-dialog"
 import {
   recipePlainText,
-  readableRecipeQuantity,
 } from "@/lib/recipe-plain-text"
 import {
   Dialog,
@@ -91,7 +91,6 @@ import {
 } from "@/lib/recipe-detail-navigation"
 import {
   assertRecipeScalingFeasible,
-  formatRecipeQuantity,
   getAuthoredYieldText,
   getScalingBasis,
   getSelectedYieldText,
@@ -114,24 +113,37 @@ function renderInstruction(step: InstructionStep, basis: number, servings: numbe
   const content = []
   let accessibleText = ""
   let cursor = 0
-  for (const { start, end, text } of amounts) {
+  for (const amount of amounts) {
+    const { start, end, text } = amount
     const before = step.text.slice(cursor, start)
-    const space = /\p{L}/u.test(step.text.charAt(end)) ? " " : ""
-    content.push(before, <strong key={start}>{text}</strong>, space)
-    accessibleText += before + text + space
-    cursor = end
+    const egg = /^(?:(?:large|medium|small|whole) )?eggs?\b(?! (?:white|yolk|wash|noodle))/i.exec(step.text.slice(end))?.[0]
+    const suffix = egg ? " " + eggName(egg, amount) : /\p{L}/u.test(step.text.charAt(end)) ? " " : ""
+    content.push(before, <strong key={start}>{text}</strong>, suffix)
+    accessibleText += before + text + suffix
+    cursor = end + (egg?.length ?? 0)
   }
   const tail = step.text.slice(cursor)
   content.push(tail)
   const ingredients = new Map<number, string | null>()
+  const writtenIngredients: { name: string; quantity: string }[] = []
   for (const ref of step.references) {
     const id = ref.ingredientIndex
-    if (id === null || ingredients.has(id)) continue
+    if (id === null) {
+      // Keep an explicit amount by its authored name, without guessing which
+      // ingredient row to debit or adding it to the full checklist.
+      const measure = amounts.find(a => a.start === ref.measurement?.start)
+      if (measure) writtenIngredients.push({
+        name: step.text.slice(ref.start, ref.end),
+        quantity: measure.text,
+      })
+      continue
+    }
+    if (ingredients.has(id)) continue
     const matches = amounts.filter(amount => amount.ingredientIndex === id)
     // Multiple spans can represent alternate units or separate portions. Never add them.
-    ingredients.set(id, matches.length === 1 ? matches[0].text : null)
+    ingredients.set(id, matches.length === 1 ? matches[0].portionText : null)
   }
-  return { accessibleText: accessibleText + tail, content, ingredients }
+  return { accessibleText: accessibleText + tail, content, ingredients, writtenIngredients }
 }
 
 const SHOPPING_ITEM_LABEL = {
@@ -401,7 +413,10 @@ export function RecipeDetailContent({
   const selectYield = (nextYield: number) => {
     try {
       assertRecipeScalingFeasible(
-        flattenRecipeIngredients(recipe.ingredientSections),
+        flattenRecipeIngredients(recipe.ingredientSections).flatMap(item => {
+          const projected = readingIngredient(item).ingredient
+          return projected === item ? [item] : [item, projected]
+        }),
         scalingBasis,
         nextYield
       )
@@ -508,11 +523,15 @@ export function RecipeDetailContent({
               if (portions && !portions.has(id)) return null
               const amount = portions?.get(id)
               const itemKey = groupIndex + ":" + index
-              const formattedQuantity = formatRecipeQuantity(
-                ingredient,
+              const reading = readingIngredient(ingredient)
+              const citrus = reading.citrus
+              const formattedQuantity = readingQuantity(
+                reading.ingredient,
                 scalingBasis,
                 servings
               )
+              const quantity = amount ?? formattedQuantity.text
+              const itemName = citrus ? `${citrus.fruit} (${citrus.part})` : eggName(reading.ingredient.item, formattedQuantity)
               return (
                 <li key={index}>
                   <IngredientRow>
@@ -530,14 +549,18 @@ export function RecipeDetailContent({
                       />
                     )}
                     <span className="detail-amount">
-                      {portions && !amount && formattedQuantity.text && <small>Total</small>}
-                      {amount ?? readableRecipeQuantity(formattedQuantity.text)}
+                      {reading.upperBound ? <small>Up to</small> :
+                        portions && !amount && formattedQuantity.exact && /\d|[¼-¾⅐-⅞]/.test(quantity) && <small>Total</small>}
+                      {quantity}
                       {!amount && formattedQuantity.hardToMeasure ? (
                         <small>hard to measure</small>
                       ) : null}
                     </span>
                     <span className="detail-ingredient-name">
-                      {ingredient.item}
+                      {itemName}
+                      {"eggHint" in formattedQuantity && formattedQuantity.eggHint && (
+                        <small className="block">{formattedQuantity.eggHint}</small>
+                      )}
                       {ingredient.modifier ? (
                         <span className="detail-preparation">
                           , {ingredient.modifier}

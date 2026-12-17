@@ -1266,11 +1266,16 @@ function roundedDecimal(
   digits: number
 ): { text: string; approximate: boolean } {
   const number = Number(value.numerator) / Number(value.denominator)
-  const factor = 10 ** digits
-  const rounded = Math.round(number * factor) / factor
+  // Never round a nonzero ingredient to zero or move it by more than 2%.
+  while (
+    digits < 18 &&
+    Math.abs(Number(number.toFixed(digits)) - number) > Math.abs(number) * 0.02
+  ) digits++
+  const decimal = number.toFixed(digits)
+  const rounded = Number(decimal)
   return {
-    text: rounded.toFixed(digits).replace(/\.?0+$/, ""),
-    approximate: Math.abs(number - rounded) > 1e-10,
+    text: digits ? decimal.replace(/\.?0+$/, "") : decimal,
+    approximate: number !== rounded,
   }
 }
 
@@ -1295,7 +1300,7 @@ function formatRational(
   let terminatingDenominator = value.denominator
   while (terminatingDenominator % 2n === 0n) terminatingDenominator /= 2n
   while (terminatingDenominator % 5n === 0n) terminatingDenominator /= 5n
-  if (terminatingDenominator === 1n) {
+  if (terminatingDenominator === 1n && value.denominator !== 16n) {
     return roundedDecimal(value, 4)
   }
   if (value.denominator <= 16n) {
@@ -1312,7 +1317,7 @@ function formatRational(
   const nearestEighth = Math.round(number * 8) / 8
   const tolerance =
     unit === "tsp" ? 0.03 : unit === "count" ? 0.01 : 0.015
-  if (Math.abs(number - nearestEighth) <= tolerance) {
+  if (Math.abs(number - nearestEighth) <= Math.min(tolerance, number * 0.02)) {
     return {
       ...formatRational(
         rational(BigInt(Math.round(nearestEighth * 8)), 8n),
@@ -1387,7 +1392,7 @@ function chooseUnit(values: Rational[], authoredUnit: string): string {
     const hasAwkwardCup = values.some(
       (value) => value.denominator > 8n
     )
-    if (hasAwkwardCup) {
+    if (hasAwkwardCup && values.every(value => compare(value, rational(1n, 2n)) <= 0)) {
       const tablespoons = values.map((value) => convertUnit(value, unit, "tbsp"))
       if (
         tablespoons.every(
@@ -1404,7 +1409,7 @@ function chooseUnit(values: Rational[], authoredUnit: string): string {
     const hasFractionalTablespoon = values.some(
       (value) => value.denominator !== 1n
     )
-    if (hasFractionalTablespoon) {
+    if (hasFractionalTablespoon && compare(values[0], rational(1n, 1n)) < 0) {
       const teaspoons = values.map((value) => convertUnit(value, unit, "tsp"))
       if (
         teaspoons.every(
@@ -1434,6 +1439,11 @@ function pluralizeUnit(unit: string, values: Rational[]): string {
   if (singular) return unit
   const irregular: Record<string, string> = {
     box: "boxes",
+    pinch: "pinches",
+    dash: "dashes",
+    large: "large",
+    medium: "medium",
+    small: "small",
   }
   return irregular[unit] || (unit.endsWith("s") ? unit : `${unit}s`)
 }
@@ -1443,9 +1453,7 @@ function formatMetricRounded(
   unit: string
 ): { text: string; approximate: boolean } | null {
   if (!["mL", "g"].includes(unit) || value.denominator === 1n) return null
-  const number = Number(value.numerator) / Number(value.denominator)
-  const rounded = Math.round(number / 5) * 5
-  return { text: String(rounded), approximate: Math.abs(number - rounded) > 1e-10 }
+  return roundedDecimal(value, 2)
 }
 
 function formatPackage(

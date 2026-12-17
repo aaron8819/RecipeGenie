@@ -45,6 +45,11 @@ This is a domain reference. Canonical project-wide boundaries live in [`./ARCHIT
   A saved session resumes its step, servings and timers in the same browser tab.
   The guide uses the same scaled inline quantities as Instructions. A quantity
   labeled Total is for the recipe, not a direction to use it all in that step.
+  Recipe detail can interpret citrus counts, optional upper bounds and
+  corroborated legacy ranges for display without rewriting saved ingredients.
+  Whole-batch shaping counts scale when the count divides evenly by the
+  original yield. Per-serving instructions, equipment, times and temperatures
+  stay fixed. Approximate amounts use ≈ and a 2% relative rounding limit.
   Return to Recipe to pause navigation while timers continue. Timers use
   on-screen countdowns and do not schedule system alarms. Screen wake lock
   depends on browser support and permission. All steps → End session clears

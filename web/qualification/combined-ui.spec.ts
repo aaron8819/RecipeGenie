@@ -861,7 +861,7 @@ for (const viewport of [
       await page.getByRole('menuitem', { name: 'Edit recipe', exact: true }).click();
       await importDialog.getByRole('tab', { name: 'Replace text', exact: true }).click();
       await importDialog.getByLabel('Recipe text', { exact: true }).fill(
-        `# ${importedName}\nCategory: Beef\nTags: Quick\n\n## Ingredients\n1 cup rice\n\n## Instructions\n1. Stir rice.\n2. Rest for 2 minutes.`
+        `# ${importedName}\nServings: 4\nCategory: Beef\nTags: Quick\n\n## Ingredients\n1 cup rice\n6 g salt\n2 tbsp olive oil\n\n## Instructions\n1. Mix rice, salt and olive oil. Form 4 patties.\n2. Rest for 2 minutes.`
       );
       await importDialog.getByRole('button', { name: 'Review changes', exact: true }).click();
       await expect(importDialog.getByTestId('replacement-review')).toContainText('Quick');
@@ -873,13 +873,20 @@ for (const viewport of [
       stage = 'detail: inline quantity after replacement and reload';
       const replaced = page.getByTestId('recipe-detail-page');
       await replaced.getByRole('link', { name: 'Instructions', exact: true }).click();
-      await expect(replaced.locator('.detail-step-text strong')).toHaveText('1 cup');
+      const inline = replaced.locator('.detail-step-text strong');
+      await expect(inline).toHaveText(['1 cup', '6 g', '2 tbsp', '4']);
+      const scaled = ['1¼ cups', '7.5 g', '2½ tbsp'];
+      await replaced.getByRole('button', { name: 'Increase yield' }).click();
+      await expect(inline).toHaveText([...scaled, '5']);
+      await expect(replaced.locator('.detail-step-text').first()).toContainText('Form 5 patties.');
+      await replaced.getByRole('link', { name: 'Ingredients', exact: true }).click();
+      await expect(replaced.locator('.detail-amount')).toHaveText(scaled);
       stage = 'guided cooking: replacement, timer, resume, history and Undo';
       const historyBeforeCooking = await readHistory();
       await replaced.getByRole('button', { name: 'Start cooking', exact: true }).click();
       const guide = page.locator('.cooking-guide');
-      await expect(guide.locator('.cooking-direction strong')).toHaveText('1 cup');
-      await expect(guide.locator('.detail-amount')).toHaveText('1 cup');
+      await expect(guide.locator('.cooking-direction strong')).toHaveText([...scaled, '5']);
+      await expect(guide.locator('.detail-amount')).toHaveText(scaled);
       await guide.getByRole('button', { name: 'Next step' }).click();
       await guide.getByRole('button', { name: 'Start timer for 2 minutes' }).click();
       await guide.getByRole('button', { name: 'Recipe', exact: true }).click();
@@ -888,6 +895,9 @@ for (const viewport of [
       await replaced.getByRole('button', { name: 'Resume cooking' }).click();
       await expect(guide.getByRole('timer')).toBeVisible();
       await expect(guide.locator('.cooking-direction')).toContainText('Rest for');
+      await guide.getByRole('button', { name: 'Previous', exact: true }).click();
+      await expect(guide.locator('.detail-amount')).toHaveText(scaled);
+      await guide.getByRole('button', { name: 'Next step' }).click();
       expect(await readHistory()).toEqual(historyBeforeCooking);
       await guide.getByRole('button', { name: 'Mark made', exact: true }).click();
       await expect(guide).toBeHidden();

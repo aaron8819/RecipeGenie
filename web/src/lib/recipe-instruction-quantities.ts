@@ -1,4 +1,5 @@
 import type { CanonicalIngredient, RationalV1, RecipeStructure } from "@/types/database"
+import { readingIngredient, readingQuantity } from "./recipe-reading-quantity"
 import { getIngredientDisplayUnit } from "./ingredient-units"
 import {
   findInstructionIngredients,
@@ -6,7 +7,6 @@ import {
   type IngredientReference,
 } from "./recipe-instruction-ingredients"
 import {
-  formatRecipeQuantity,
   multiplyRationals,
   parseIngredientQuantityPrefix,
   type ParsedIngredientQuantityPrefix,
@@ -22,11 +22,17 @@ type Measurement = {
   start: number
   end?: number
   ingredient: CanonicalIngredient
+  countUnit?: string
+  totalOnly?: boolean
+  citrus?: { fruit: string; part: string }
 }
 
 export type InstructionStep = {
   text: string
-  references: (IngredientReference & { measurement?: Measurement; alternate?: Measurement })[]
+  references: (IngredientReference & {
+    measurement?: Measurement
+    alternate?: Measurement
+  })[]
 }
 
 const relative =
@@ -36,7 +42,7 @@ const uncertain =
 // Restrict inferred totals to a noun slot, not the tail of an unrelated
 // compound ("almond milk", "garlic salt") or an unknown unit ("a knob of").
 const nounSlot =
-  /(?:(?:^|:\s+)[\p{L}-]+|[,;:(]|\b(?:cube|mash|add|adding|mix|stir|whisk|pour|fold|blend|beat|combine|cook|fry|sauté|saut\u00C3\u00A9|simmer|bring|place|layer|spread|scatter|sprinkle|drizzle|toss|use|heat|melt|slice|squeeze|chop|serve|top|garnish|and|with|in|into|on|over|to|from|through|plus|together|between|under|around|then|the))\s+$/iu
+  /(?:(?:^|:\s+)[\p{L}-]+|[,;:(]|\b(?:mixing|cube|mash|add|adding|mix|stir|whisk|pour|fold|blend|beat|combine|cook|fry|sauté|saut\u00C3\u00A9|simmer|bring|place|layer|spread|scatter|sprinkle|drizzle|toss|use|heat|melt|slice|squeeze|chop|serve|top|garnish|and|with|in|into|on|over|to|from|through|plus|together|between|under|around|then|the))\s+$/iu
 const numberStart = /(?:^|[\s,(])(?=[\d¼-¾⅐-⅞]|about\b|approx(?:imately)?\.?\s)/gi
 
 // Only accept a complete adjacent measure. Never search-and-replace numbers in a step.
@@ -81,9 +87,10 @@ function parenthetical(text: string, ref: IngredientReference): WrittenAmount | 
   if (/^\s+at a time\b/i.test(after)) return
   const paren = after.match(/^\s*\(\s*([^()]{1,48})\)/)
   if (paren) {
-    const parsed = parseIngredientQuantityPrefix(paren[1])
+    const contents = paren[1].replace(/^start with\s+/i, "")
+    const parsed = parseIngredientQuantityPrefix(contents)
     if (parsed?.authoredUnit && !parsed.rest && parsed.confidence === "high") {
-      const start = ref.end + paren[0].indexOf("(") + 1
+      const start = ref.end + paren[0].indexOf(contents)
       return { start, end: ref.end + paren[0].length - 1, parsed }
     }
   }
@@ -168,17 +175,33 @@ function allocate(ingredient: CanonicalIngredient, uses: Use[], ambiguousPortion
               /\b(?:add|mix|stir|sear|toss|blend|heat|toast)\b[^.;]*$/i.test(prefix) &&
               !/\b(?:to|into) the $/i.test(prefix)
           )))
+  // Cooking noodles or mixing a filling uses the whole supply before
+  // the prepared component is distributed across layers.
+  const preparedForLayers =
+    uses.length > 1 &&
+    ((/\b(?:cook|boil)\s+(?:the\s+)?$/i.test(uses[0].prefix) &&
+      /\bnoodles?\b/i.test(ingredient.item)) ||
+      (/^mix\b.*$/i.test(uses[0].prefix) && /\bricotta\b/i.test(ingredient.item))) &&
+    uses
+      .slice(1)
+      .every(
+        (use) =>
+          /^(?:layer|top)\b/i.test(use.step.text) &&
+          (!use.amount || (use.part && !use.amount.parsed.authoredUnit))
+      )
   const divided =
-    repeated ||
+    (repeated && !preparedForLayers) ||
     /\bdivided\b/i.test(
       [ingredient.item, ingredient.modifier, ingredient.originalText].join(" ")
     ) ||
     uses.some(
       (use) =>
-        use.amount || use.part || /\b(?:more|some|another|extra|reserved)\s+$/i.test(use.prefix)
+        (!preparedForLayers && (use.amount || use.part)) ||
+        /\b(?:more|some|another|extra|reserved)\s+$/i.test(use.prefix)
     )
 
   for (const [i, { ref, prefix, amount, part, step, uncertainBalance, fixed }] of uses.entries()) {
+    if (preparedForLayers && i > 0) continue
     if (fixed) {
       balance = null
       continue
@@ -249,6 +272,18 @@ function allocate(ingredient: CanonicalIngredient, uses: Use[], ambiguousPortion
     // (e.g. "slice the chicken") are still linked, never allocated a second total.
     balance = null
     const context = prefix.replace(/\(\s*$/, "")
+    if (
+      i === 1 &&
+      !divided &&
+      !ambiguousPortion &&
+      total &&
+      /\b(?:splash|drizzle) of\s+$/i.test(uses[0].prefix) &&
+      /\bif\b/i.test(uses[0].step.text.slice(uses[0].ref.end)) &&
+      /\b(?:stir in|pour in|add)\s+$/i.test(prefix)
+    ) {
+      ref.measurement = { start: ref.end, end: ref.end, kind: "whole", ingredient, totalOnly: true }
+      continue
+    }
     if (i || divided || ambiguousPortion || !nounSlot.test(context) || uncertain.test(context))
       continue
     if (
@@ -263,15 +298,37 @@ function allocate(ingredient: CanonicalIngredient, uses: Use[], ambiguousPortion
       continue
     if (quantity?.kind !== "exact" && quantity?.kind !== "range") continue
     if (/^\s+[\d¼-¾⅐-⅞][^,;.]{0,14}\bat a time\b/i.test(after)) continue
-    ref.measurement = { start: ref.start, kind: "whole", ingredient }
+    const mentioned = step.text.slice(ref.start, ref.end)
+    const countUnit =
+      /^sheets? lasagna /i.test(ingredient.item) && !/sheets?/i.test(mentioned)
+        ? "sheet"
+        : /^packet /i.test(ingredient.item) && !/packet/i.test(mentioned)
+        ? "packet"
+        : /garlic cloves?$/i.test(ingredient.item) && /^garlic$/i.test(mentioned)
+        ? "clove"
+        : undefined
+    ref.measurement = { start: ref.start, kind: "whole", ingredient, countUnit }
   }
 }
 
 /** Analyze once per recipe revision. References are scoped to ingredient occurrences, not names. */
 export function analyzeRecipeInstructions(recipe: RecipeStructure) {
-  const sections: { label: string | null; steps: InstructionStep[] }[] =
-    findInstructionIngredients(recipe)
-  const ingredients = recipe.ingredientSections.flatMap((section) => section.ingredients)
+  const citrus: ReturnType<typeof readingIngredient>["citrus"][] = []
+  const ingredientSections = recipe.ingredientSections.map((section) => ({
+    ...section,
+    ingredients: section.ingredients.map((item) => {
+      const reading = readingIngredient(item)
+      citrus.push(reading.citrus)
+      // A cap is useful in the ingredient panel, but cannot fund a portion or remainder.
+      return reading.upperBound
+        ? { ...reading.ingredient, quantityV1: undefined, originalText: undefined }
+        : reading.ingredient
+    }),
+  }))
+  const sections: { label: string | null; steps: InstructionStep[] }[] = findInstructionIngredients(
+    { ...recipe, ingredientSections }
+  )
+  const ingredients = ingredientSections.flatMap((section) => section.ingredients)
   const uses = new Map<number, Use[]>()
   const uncertainBalances = new Set<number>()
   // An explicit portion with no unique owner also rules out allocating a
@@ -309,8 +366,9 @@ export function analyzeRecipeInstructions(recipe: RecipeStructure) {
             uncertainBalances.add(index)
             if (amount) ambiguousPortions.add(index)
           }
-          if (!fixed && amount?.parsed.authoredUnit)
-            ref.measurement = explicitMeasurement(step.text.slice(ref.start, ref.end), amount)
+          if (!fixed && amount?.parsed.authoredUnit) {
+            ref.measurement = explicitMeasurement(name, amount)
+          }
           continue
         }
         const group = uses.get(ref.ingredientIndex) ?? []
@@ -338,7 +396,7 @@ export function analyzeRecipeInstructions(recipe: RecipeStructure) {
       group.length === 1 &&
       !group[0].amount &&
       /\b(?:garnish|finish with|top with)\b/i.test(group[0].prefix) &&
-      recipe.ingredientSections.some(
+      ingredientSections.some(
         (section) =>
           section.ingredients.includes(ingredient) &&
           section.label &&
@@ -346,7 +404,22 @@ export function analyzeRecipeInstructions(recipe: RecipeStructure) {
       )
     )
       continue
-    allocate(ingredient, group, ambiguousPortions.has(index))
+    const source = citrus[index]
+    // A citrus count in a named rice component doesn't belong to a prior pickle.
+    const section = source && ingredientSections.find((s) => s.ingredients.includes(ingredient))
+    const scoped =
+      section && /\brice$/i.test(section.label ?? "") && group.length > 1
+        ? group.filter((use) => /\brice\b/i.test(use.step.text) || use.amount)
+        : group
+    allocate(ingredient, scoped, ambiguousPortions.has(index))
+    if (source) {
+      for (const { ref } of group) {
+        if (ref.measurement && ref.measurement.kind !== "explicit") {
+          ref.measurement.citrus = source
+          ref.measurement.end = ref.end
+        }
+      }
+    }
   }
   return sections
 }
@@ -357,19 +430,24 @@ export function instructionAmounts(
   scalingBasis: number,
   selectedYield: number
 ) {
-  return step.references.flatMap(({ ingredientIndex, start, measurement, alternate }) => {
+  const amounts = step.references.flatMap(({ ingredientIndex, start, measurement, alternate }) => {
     if (!measurement) return []
     const spans = alternate ? [measurement, alternate] : [measurement]
     try {
       return spans.flatMap((span) => {
-        const formatted = formatRecipeQuantity(span.ingredient, scalingBasis, selectedYield)
+        const formatted = readingQuantity(span.ingredient, scalingBasis, selectedYield)
         if (!formatted.text || !formatted.exact) return []
         // Separate the count from the package size in prose, e.g. "2 (14 oz) cans".
         const size = span.ingredient.packageV1?.size
         const sizeText = size && `${size.lexeme} ${size.authoredUnit}`
-        const text = sizeText
-          ? formatted.text.replace(` ${sizeText} `, ` (${sizeText}) `)
-          : formatted.text
+        const display =
+          span.countUnit && (!span.ingredient.unit || span.ingredient.unit === "count")
+            ? formatted.text + " " + span.countUnit + (formatted.text === "1" ? "" : "s")
+            : formatted.text
+        const text = sizeText ? formatted.text.replace(` ${sizeText} `, ` (${sizeText}) `) : display
+        const phrase = span.citrus
+          ? `${span.citrus.part} of ${text} ${span.citrus.fruit}${text === "1" ? "" : "s"}`
+          : text
         const end = span.end ?? start
         const connector = size && /\s+of\s+$/i.exec(step.text.slice(span.start, end))
         return [
@@ -379,9 +457,8 @@ export function instructionAmounts(
             end: connector ? span.start + connector.index : end,
             kind: span.kind,
             ...formatted,
-            text: text
-              .replace(/ (?:count|counts)$/i, "")
-              .replace(/ (large|medium|small)s$/i, " $1"),
+            portionText: span.totalOnly ? null : span.countUnit ? formatted.text : text,
+            text: span.totalOnly ? ` (${phrase} total)` : phrase,
           },
         ]
       })
@@ -390,4 +467,43 @@ export function instructionAmounts(
       throw error
     }
   })
+
+  // Only whole-batch shaping counts with an integral number per serving.
+  // Equipment sizes, batches, ranges, and "per person" amounts stay authored.
+  for (const match of step.text.matchAll(
+    /\b(?:form|shape|roll|divide)(?: (?:it|the (?:mixture|dough)))?(?: into)? (\d{1,3}) (?:equal )?(patties|meatballs|rolls|portions|balls)(?=[.,;!]|$)/gi
+  )) {
+    const count = Number(match[1])
+    if (
+      !count ||
+      !Number.isSafeInteger(scalingBasis) ||
+      scalingBasis <= 0 ||
+      !Number.isSafeInteger(selectedYield) ||
+      selectedYield <= 0 ||
+      count % scalingBasis ||
+      /^[.,;!]\s*(?:repeat\b|(?:for\s+)?(?:per|each|every)\b|at a time\b)/i.test(
+        step.text.slice(match.index + match[0].length)
+      ) ||
+      /\b(?:each|per|batch)\b/i.test(step.text.slice(0, match.index).split(/[.!?]/).at(-1) ?? "")
+    )
+      continue
+    const start = match.index + match[0].indexOf(match[1])
+    const end = start + match[1].length
+    if (amounts.some((a) => a.start < end && a.end > start)) continue
+    const scaled = String((count / scalingBasis) * selectedYield)
+    const singular =
+      scaled === "1" ? match[2].toLowerCase().replace(/ies$/, "y").replace(/s$/, "") : null
+    amounts.push({
+      start,
+      end: singular ? match.index + match[0].length : end,
+      ingredientIndex: null,
+      kind: "explicit",
+      text: singular ? "1 " + singular : scaled,
+      portionText: scaled,
+      approximate: false,
+      hardToMeasure: false,
+      exact: parseQuantityV1(scaled, "legacy-synthesized"),
+    })
+  }
+  return amounts.sort((a, b) => a.start - b.start)
 }
