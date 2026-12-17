@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import type { CanonicalIngredient } from "@/types/database"
 import { parseIngredientLine, parseRecipeText } from "../recipe-parser"
 import { analyzeRecipeInstructions, instructionAmounts } from "../recipe-instruction-quantities"
 import { formatRecipeQuantity } from "../recipe-quantity"
@@ -10,6 +11,60 @@ function analyze(lines: string[], ...steps: string[]) {
     instructionSections: [{ label: null, steps }],
   })[0].steps
 }
+
+describe("measured choices and adjustments", () => {
+  const curry = { item: "Brand green curry paste", unit: "tbsp", amount: 2,
+    modifier: "adjust to taste", originalText: "2–3 tbsp Brand green curry paste" }
+  const fish = { item: "fish sauce", unit: "tsp", amount: 1.5,
+    modifier: "adjust to taste", originalText: "1–2 tsp fish sauce (plus more to taste)" }
+  const sugar = { item: "brown sugar", unit: "tsp", amount: 1.5, modifier: "adjust to taste",
+    alternatives: ["brown)"], originalText: "1–2 tsp sugar (palm or brown)" }
+  const broccoli = { item: "broccoli", unit: "1-2 cups", amount: 1,
+    alternatives: ["snap peas"], originalText: "1–2 cups broccoli or snap peas" }
+  function amounts(ingredients: CanonicalIngredient[], ...steps: string[]) {
+    return analyzeRecipeInstructions({
+      ingredientSections: [{ label: null, ingredients }],
+      instructionSections: [{ label: null, steps }],
+    })[0].steps.flatMap(step => instructionAmounts(step, 4, 5).map(a => a.text))
+  }
+
+  it("scales only the starting ranges, leaving later seasoning suggestions unmeasured", () => {
+    const step = "Season with fish sauce and sugar. Taste and adjust (more fish sauce for salt, more sugar for balance)."
+    expect(amounts([curry, fish, sugar], "Add curry paste and cook 1–2 minutes.", step))
+      .toEqual(["2½–3¾ tbsp", "1¼–2½ tsp", "1¼–2½ tsp"])
+    expect(amounts([{ ...sugar, alternatives: ["palm sugar"] }], "Stir in sugar.")).toEqual(["1¼–2½ tsp"])
+    expect(amounts([{ ...sugar, alternatives: ["white sugar"] }], "Stir in sugar.")).toEqual([])
+  })
+
+  it("does not infer totals for split, unmeasured, or ambiguous amounts", () => {
+    expect(amounts([fish], "Add fish sauce.", "Add more fish sauce.")).toEqual([])
+    expect(amounts([fish], "Add fish sauce to taste.")).toEqual([])
+    expect(amounts([{ ...fish, modifier: "optional" }], "Add fish sauce.")).toEqual([])
+    expect(amounts([{ ...fish, originalText: undefined }], "Add fish sauce.")).toEqual([])
+    expect(amounts([curry], "Add red curry paste.")).toEqual([])
+    expect(amounts([curry, { ...curry, item: "red curry paste" }], "Add curry paste.")).toEqual([])
+    expect(amounts([curry], "Add green curry paste.")).toEqual(["2½–3¾ tbsp"])
+  })
+
+  it("does not assign a generic sugar mention when another sugar could own it", () => {
+    for (const other of ["white sugar", "palm sugar", "coconut sugar"]) {
+      expect(amounts([sugar, parseIngredientLine("1 cup " + other)], "Add sugar.")).toEqual([])
+    }
+  })
+
+  it("requires a matching alternative and no competing occurrence", () => {
+    expect(amounts([broccoli], "Add onion and broccoli/snap peas.")).toEqual(["1¼–2½ cups"])
+    expect(amounts([broccoli], "Add broccoli / snap peas.")).toEqual(["1¼–2½ cups"])
+    expect(amounts([broccoli], "Add broccoli.")).toEqual([])
+    for (const qualifier of ["as needed", "as desired", "to taste"]) {
+      expect(amounts([broccoli], "Add broccoli/snap peas, " + qualifier + ".")).toEqual([])
+    }
+    const peas = parseIngredientLine("1 cup snap peas")
+    expect(amounts([broccoli, peas, { ...peas }], "Add broccoli/snap peas.")).toEqual([])
+    expect(amounts([broccoli], "Add broccoli/carrots.")).toEqual([])
+    expect(amounts([broccoli, parseIngredientLine("2 cups snap peas")], "Add broccoli/snap peas.")).toEqual([])
+  })
+})
 
 describe("recipe instruction corpus", () => {
   it("covers at least 100 distinct recipes and 500 annotated references", () => {

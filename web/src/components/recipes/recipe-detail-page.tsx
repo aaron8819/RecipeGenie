@@ -15,7 +15,7 @@ import {
   instructionAmounts,
   type InstructionStep,
 } from "@/lib/recipe-instruction-quantities"
-import { readingAlternatives } from "@/lib/recipe-quantity"
+import { readingAlternatives, readingModifier } from "@/lib/recipe-quantity"
 import { eggName, readingIngredient, readingQuantity } from "@/lib/recipe-reading-quantity"
 import { RecipeCookingGuide } from "./recipe-cooking-guide"
 import Image from "next/image"
@@ -525,6 +525,7 @@ export function RecipeDetailContent({
               const amount = portions?.get(id)
               const itemKey = groupIndex + ":" + index
               const alternatives = readingAlternatives(ingredient)
+              const modifier = readingModifier(ingredient)
               const reading = readingIngredient(ingredient)
               const citrus = reading.citrus
               const formattedQuantity = readingQuantity(
@@ -568,9 +569,9 @@ export function RecipeDetailContent({
                       {"eggHint" in formattedQuantity && formattedQuantity.eggHint && (
                         <small className="block">{formattedQuantity.eggHint}</small>
                       )}
-                      {ingredient.modifier ? (
+                      {modifier ? (
                         <span className="detail-preparation">
-                          , {ingredient.modifier}
+                          , {modifier}
                         </span>
                       ) : null}
                       {alternatives?.length ? (

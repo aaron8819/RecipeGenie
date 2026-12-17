@@ -13,6 +13,7 @@ import {
   parseQuantityV1,
   parseRationalLexeme,
   RecipeQuantityScaleError,
+  readingAlternatives,
   remainingRecipeAmount,
   resolveIngredientQuantity,
 } from "./recipe-quantity"
@@ -155,7 +156,37 @@ type Use = {
   part: RegExpMatchArray | null
 }
 
-function allocate(ingredient: CanonicalIngredient, uses: Use[], ambiguousPortion: boolean) {
+// Keep the full phrase boundary so qualifiers after either choice still apply.
+function choiceEnd(
+  ingredient: CanonicalIngredient,
+  step: InstructionStep,
+  ref: IngredientReference,
+  ingredients: CanonicalIngredient[]
+) {
+  const choices = readingAlternatives(ingredient)
+  if (choices?.length !== 1) return
+  const mention = step.text.slice(ref.start, ref.end)
+  if (/^sugar$/i.test(mention) && [ingredient.item, choices[0]].every(
+    name => /^(?:palm|white|brown|granulated|coconut) sugar$/i.test(name)
+  )) {
+    const competingSugar = ingredients.some((other, index) =>
+      index !== ref.ingredientIndex && [other.item, ...(other.alternatives ?? [])].some(
+        name => /\bsugar\b/i.test(name)
+      )
+    )
+    return competingSugar ? undefined : ref.end
+  }
+
+  const phrase = step.text.slice(ref.start).split(/[,.;:!?]/, 1)[0]
+  if (phrase.toLowerCase().replace(/\s*\/\s*/g, "/") !==
+      (ingredient.item + "/" + choices[0]).toLowerCase()) return
+  const end = ref.start + phrase.length
+  if (step.references.some(other => other.start > ref.start && other.start < end)) return
+  return end
+}
+
+function allocate(ingredients: CanonicalIngredient[], index: number, uses: Use[], ambiguousPortion: boolean) {
+  const ingredient = ingredients[index]
   const { quantity, authoredUnit, packageV1 } = resolveIngredientQuantity(ingredient)
   const unit = getIngredientDisplayUnit(authoredUnit)
   const total =
@@ -189,15 +220,21 @@ function allocate(ingredient: CanonicalIngredient, uses: Use[], ambiguousPortion
           /^(?:layer|top)\b/i.test(use.step.text) &&
           (!use.amount || (use.part && !use.amount.parsed.authoredUnit))
       )
+  // A measured starting range can precede optional adjustments in the same step.
+  const adjustable = quantity?.kind === "range" &&
+    /^adjust to taste$/i.test(ingredient.modifier ?? "") &&
+    uses.slice(1).every(use => use.step === uses[0].step &&
+      /\btaste and adjust\b[^.;]*\bmore\s+$/i.test(use.prefix))
   const divided =
     (repeated && !preparedForLayers) ||
     /\bdivided\b/i.test(
       [ingredient.item, ingredient.modifier, ingredient.originalText].join(" ")
     ) ||
     uses.some(
-      (use) =>
+      (use, index) =>
         (!preparedForLayers && (use.amount || use.part)) ||
-        /\b(?:more|some|another|extra|reserved)\s+$/i.test(use.prefix)
+        (/\b(?:more|some|another|extra|reserved)\s+$/i.test(use.prefix) &&
+          !(adjustable && index > 0))
     )
 
   for (const [i, { ref, prefix, amount, part, step, uncertainBalance, fixed }] of uses.entries()) {
@@ -207,7 +244,6 @@ function allocate(ingredient: CanonicalIngredient, uses: Use[], ambiguousPortion
       continue
     }
     if (uncertainBalance) balance = null
-    const after = step.text.slice(ref.end)
     if (
       amount &&
       !(
@@ -286,20 +322,19 @@ function allocate(ingredient: CanonicalIngredient, uses: Use[], ambiguousPortion
     }
     if (i || divided || ambiguousPortion || !nounSlot.test(context) || uncertain.test(context))
       continue
+    const end = ingredient.alternatives?.length ? choiceEnd(ingredient, step, ref, ingredients) : ref.end
+    if (end === undefined) continue
+    const suffix = step.text.slice(end)
     if (
       /[\d¼-¾⅐-⅞]\S*(?:\s+\w+){0,2}\s*$/.test(prefix) ||
-      /^,?\s+(?:to taste|as needed|as desired)\b/i.test(after) ||
+      /^,?\s+(?:to taste|as needed|as desired)\b/i.test(suffix) ||
       (/\b(?:salt|pepper)$/i.test(step.text.slice(ref.start, ref.end)) &&
-        /^\s+and\s+(?:black )?(?:salt|pepper),?\s+(?:to taste|as needed|as desired)\b/i.test(after))
+        /^\s+and\s+(?:black )?(?:salt|pepper),?\s+(?:to taste|as needed|as desired)\b/i.test(suffix))
     )
       continue
-    if (
-      ingredient.alternatives?.length ||
-      /\b(?:optional|to taste|as needed)\b/i.test(ingredient.modifier ?? "")
-    )
-      continue
+    if (!adjustable && /\b(?:optional|to taste|as needed)\b/i.test(ingredient.modifier ?? "")) continue
     if (quantity?.kind !== "exact" && quantity?.kind !== "range") continue
-    if (/^\s+[\d¼-¾⅐-⅞][^,;.]{0,14}\bat a time\b/i.test(after)) continue
+    if (/^\s+[\d¼-¾⅐-⅞][^,;.]{0,14}\bat a time\b/i.test(suffix)) continue
     const mentioned = step.text.slice(ref.start, ref.end)
     const countUnit =
       /^sheets? lasagna /i.test(ingredient.item) && !/sheets?/i.test(mentioned)
@@ -406,9 +441,6 @@ export function analyzeRecipeInstructions(recipe: RecipeStructure) {
         })
         uses.set(ref.ingredientIndex, group)
       }
-      step.references = step.references.filter(
-        (ref) => ref.ingredientIndex !== null || ref.measurement
-      )
     }
   }
   for (const [index, group] of uses) {
@@ -434,7 +466,7 @@ export function analyzeRecipeInstructions(recipe: RecipeStructure) {
       section && /\brice$/i.test(section.label ?? "") && group.length > 1
         ? group.filter((use) => /\brice\b/i.test(use.step.text) || use.amount)
         : group
-    allocate(ingredient, scoped, ambiguousPortions.has(index))
+    allocate(ingredients, index, scoped, ambiguousPortions.has(index))
     if (source) {
       for (const { ref } of group) {
         if (ref.measurement && ref.measurement.kind !== "explicit") {
@@ -442,6 +474,12 @@ export function analyzeRecipeInstructions(recipe: RecipeStructure) {
           ref.measurement.end = ref.end
         }
       }
+    }
+  }
+  // Ambiguous mentions can still rule out a shared choice during allocation.
+  for (const { steps } of sections) {
+    for (const step of steps) {
+      step.references = step.references.filter(ref => ref.ingredientIndex !== null || ref.measurement)
     }
   }
   return sections

@@ -54,6 +54,11 @@ This is a domain reference. Canonical project-wide boundaries live in [`./ARCHIT
   Structured quantities take precedence. A different exact amount in a
   matching original line triggers a review note beside the ingredient.
   The saved amount still scales, including exact repeating kitchen fractions.
+  Reading views and copied recipes omit a modifier that exactly repeats
+  the full range and unit. This leaves stored modifiers and shopping keys intact.
+  Inline quantities can cover a named pair of alternatives separated by a slash.
+  For a measured starting range, later optional seasoning suggestions in the
+  same step do not repeat the quantity.
   Whole-batch shaping counts scale for integral counts per serving. Ranges
   retain whole pieces within the scaled interval. Explicit egg parts and measured
   sauce portions can appear in the guide without creating ingredient rows.
