@@ -1439,6 +1439,7 @@ function pluralizeUnit(unit: string, values: Rational[]): string {
   if (singular) return unit
   const irregular: Record<string, string> = {
     box: "boxes",
+    inch: "inches",
     pinch: "pinches",
     dash: "dashes",
     large: "large",

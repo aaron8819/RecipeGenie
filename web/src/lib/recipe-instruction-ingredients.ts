@@ -53,6 +53,13 @@ const preparation = new Set([
 // Only shorten familiar names. Arbitrary last-word matching turns e.g.
 // "chicken stock" into "stock" and "garlic powder" into "powder".
 const shortNames: Record<string, string> = {
+  "flank steak": "steak",
+  "skirt steak": "steak",
+  "soy sauce": "soy",
+  "oyster sauce": "oyster",
+  "hoisin sauce": "hoisin",
+  "rice vinegar": "vinegar",
+  "monterey jack cheese": "monterey jack",
   "ground chicken": "chicken",
   "ground beef": "ground meat",
   "sheet lasagna noodle": "lasagna noodle",
@@ -208,6 +215,12 @@ export function findInstructionIngredients(recipe: RecipeStructure) {
     )
     const sentences = Array.from(text.matchAll(/.+?(?:[.!?;]\s+|$)/gs), (match) => ({
       end: match.index + match[0].length,
+      pickle:
+        labels.length > 1 &&
+        /\b(?:toss|mix|combine) (?:thinly sliced )?(?:red )?onions? with [^.!?;]*(?:lemon|lime) juice\b[^.!?;]*[.;]\s*$/i.test(
+          match[0]
+        ) &&
+        /^let sit\b/i.test(text.slice(match.index + match[0].length)),
       section: sectionKey(label) || namedSection(match[0].trim()) || headingKey,
     }))
     let sentenceIndex = 0
@@ -240,7 +253,11 @@ export function findInstructionIngredients(recipe: RecipeStructure) {
       if (!match) continue
       const { last, candidates } = match
       const end = tokens[last].end
-      if (hasCompoundSuffix(text.slice(end))) {
+      if (
+        hasCompoundSuffix(text.slice(end)) ||
+        (tokens[last].word === "steak" &&
+          /^[\s-]+(?:fries|fry|seasonings?|knives|knife|rub)\b/i.test(text.slice(end)))
+      ) {
         i = last
         continue
       }
@@ -248,7 +265,26 @@ export function findInstructionIngredients(recipe: RecipeStructure) {
       while (sentences[sentenceIndex]?.end < end) sentenceIndex++
       const section = sentences[sentenceIndex]?.section
       const local = section ? candidates.filter((c) => c.section === section) : []
-      const choices = local.length ? local : candidates
+      let choices = local.length ? local : candidates
+      if (sentences[sentenceIndex]?.pickle && !local.length) {
+        choices = candidates.filter((c) => /\bpickled? onions?\b/.test(c.section))
+        if (!choices.length) continue
+      }
+      // Bare sauce aliases are only safe in an ingredient enumeration.
+      if (/^(?:soy|oyster|hoisin)$/.test(tokens[i].word) && i === last) {
+        const tail = text.slice(end)
+        const previous = matches.at(-1)
+        const followsIngredient =
+          previous && /^\s+and\s+$/i.test(text.slice(previous.end, tokens[i].start))
+        const inList =
+          /^\s*(?:,|and\b)/i.test(tail) ||
+          ((followsIngredient || /,\s*(?:and\s+)?$/i.test(text.slice(0, tokens[i].start))) &&
+            /^(?:[.;]|$)/.test(tail))
+        if (!inList || /s$/i.test(text.slice(tokens[i].start, end))) {
+          choices = choices.filter((c) => !/\bsauce\b/i.test(ingredients[c.index].item))
+          if (!choices.length) continue
+        }
+      }
       let first = i
       while (
         first > 0 &&
@@ -277,6 +313,8 @@ export function findInstructionIngredients(recipe: RecipeStructure) {
       )
         continue
       const mention = text.slice(start, end)
+      if (/^vinegar$/i.test(mention) && /\b(?:balsamic|cider|wine|white|malt)\s+$/i.test(before))
+        continue
       const conflict = /\bcooked\b/i.test(mention)
         ? /\b(?:raw|uncooked)\b/i
         : /\b(?:raw|uncooked)\b/i.test(mention)

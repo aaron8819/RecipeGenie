@@ -170,12 +170,12 @@ export function readingQuantity(item: CanonicalIngredient, basis: number, select
 export function eggName(name: string, quantity: ReturnType<typeof readingQuantity>) {
   if (
     quantity.exact?.kind !== "exact" ||
-    !/^(?:(?:large|medium|small|whole) )?eggs?$/i.test(name) ||
+    !/^(?:(?:large|medium|small|whole) )?egg(?: white| yolk)?s?$/i.test(name) ||
     !/^[≈\d\s./¼-¾⅐-⅞]+(?: (?:large|medium|small))?$/i.test(quantity.text)
   )
     return name
   const count = rationalToNumber(quantity.exact.value)
   return count && count > 1
-    ? name.replace(/egg$/i, "$&s")
-    : name.replace(/eggs$/i, (word) => word.slice(0, -1))
+    ? name.replace(/(egg|white|yolk)$/i, "$&s")
+    : name.replace(/(egg|white|yolk)s$/i, (word) => word.slice(0, -1))
 }
