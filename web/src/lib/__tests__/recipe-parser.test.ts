@@ -16,6 +16,19 @@ const flatInstructions = (result: ReturnType<typeof parseRecipeText>) =>
   result.instructionSections.flatMap((section) => section.steps);
 
 describe('parseIngredientLine', () => {
+  it.each(['1 packet', '2 packets'])('recognizes %s separately from yeast', (prefix) => {
+    expect(parseIngredientLine(prefix + ' active dry yeast or instant yeast')).toMatchObject({
+      amount: Number(prefix[0]), unit: prefix.split(' ')[1], item: 'active dry yeast',
+      alternatives: ['instant yeast'],
+    });
+  });
+
+  it('keeps packet size separate from the count', () => {
+    expect(parseIngredientLine('2 (7 g) packets yeast')).toMatchObject({
+      amount: 2, item: 'yeast', unit: '(7 g) packets',
+    });
+  });
+
   it.each([
     ['½–1', '0.5–1'],
     ['½ – 1', '0.5–1'],

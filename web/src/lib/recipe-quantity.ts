@@ -83,6 +83,8 @@ const UNIT_ALIASES: Record<string, string> = {
   kilograms: "kg",
   can: "can",
   cans: "can",
+  packet: "packet",
+  packets: "packet",
   package: "package",
   packages: "package",
   pkg: "package",
@@ -115,7 +117,7 @@ const UNIT_ALIASES: Record<string, string> = {
   "whole items": "count",
 }
 
-const CANONICAL_UNITS = new Set(Object.values(UNIT_ALIASES))
+const PACKAGE_SIZE_UNITS = new Set(Object.values(UNIT_ALIASES).filter(unit => unit !== "packet"))
 
 const SORTED_UNIT_ALIASES = Object.keys(UNIT_ALIASES).sort(
   (left, right) => right.length - left.length
@@ -799,7 +801,7 @@ export function normalizePackageV1(value: unknown): PackageV1 | null {
     !parsedSizeLexeme ||
     !sameRational(sizeValue, parsedSizeLexeme) ||
     !sizeUnit ||
-    !CANONICAL_UNITS.has(sizeUnit) ||
+    !PACKAGE_SIZE_UNITS.has(sizeUnit) ||
     normalizeRecipeUnit(sizeUnit) !== sizeUnit ||
     !authoredUnit ||
     normalizeRecipeUnit(authoredUnit) !== sizeUnit ||
@@ -927,13 +929,24 @@ export function parseIngredientQuantityPrefix(
   let remaining = text.slice(match[0].length).trim()
   const packageMatch = remaining.match(
     new RegExp(
-      String.raw`^\((${QUANTITY_ENDPOINT})\s+([^)]+)\)\s*(can|cans|package|packages|pkg|pkgs|jar|jars|bottle|bottles|bag|bags|box|boxes)\b`,
+      String.raw`^\((${QUANTITY_ENDPOINT})\s+([^)]+)\)\s*(can|cans|packets?|package|packages|pkg|pkgs|jar|jars|bottle|bottles|bag|bags|box|boxes)\b`,
       "i"
     )
   )
   if (packageMatch) {
     const size = parseRationalLexeme(packageMatch[1])
     const packageType = UNIT_ALIASES[packageMatch[3].toLowerCase()]
+    // Packet is a valid free-form unit, but not a persisted PackageV1 type or size.
+    if (packageType === "packet" || normalizeRecipeUnit(packageMatch[2]) === "packet") {
+      const authoredUnit = packageMatch[0].trim()
+      return {
+        quantityV1,
+        authoredUnit,
+        unit: authoredUnit,
+        rest: remaining.slice(packageMatch[0].length).trim(),
+        confidence: "high",
+      }
+    }
     if (size && PACKAGE_TYPES.has(packageType)) {
       const authoredUnit = packageMatch[0].trim()
       const packageV1: PackageV1 = {
@@ -1436,6 +1449,9 @@ function pluralizeUnit(unit: string, values: Rational[]): string {
   const singular = values.every(
     (value) => compare(value, rational(1n, 1n)) <= 0
   )
+  if (/^\([^)]+\)\s+packets?$/i.test(unit)) {
+    return unit.replace(/packets?$/i, singular ? "packet" : "packets")
+  }
   if (singular) return unit
   const irregular: Record<string, string> = {
     box: "boxes",

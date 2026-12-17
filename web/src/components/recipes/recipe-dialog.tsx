@@ -636,6 +636,17 @@ export function RecipeDialog({
     notes,
     imageUrl,
   };
+  const previewWarnings = replacementWarnings.flatMap((warning) => {
+    if (!warning.startsWith("No instructions found")) return [warning];
+    const hasSteps = instructionGroups.some((group) =>
+      group.steps.some((step) => step.trim()),
+    );
+    if (!hasSteps) return [warning];
+    return JSON.stringify(instructionGroups) ===
+      JSON.stringify(replacementBaseline?.instructionGroups)
+      ? ["Existing instructions kept."]
+      : [];
+  });
   const draftCorrected =
     !!appliedDraftSnapshot &&
     isEditingRecipeDialogDirty(appliedDraftSnapshot, {
@@ -1754,7 +1765,7 @@ export function RecipeDialog({
                     <RecipeReplacementReview
                       updated={currentDraft}
                       unparsed={replacementUnparsed}
-                      warnings={replacementWarnings}
+                      warnings={previewWarnings}
                       onEdit={isSubmitting ? undefined : (section) => {
                         setSaveError(null);
                         setEditTab(section);

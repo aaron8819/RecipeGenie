@@ -926,6 +926,26 @@ for (const viewport of [
       await expect(importDialog).toBeHidden();
       expect((await readImported()).category).toBe('beef');
       expect((await readImported()).tags).toEqual(['Quick']);
+      stage = 'detail: partial replacement retains instructions and packet quantities';
+      await replaced.getByRole('button', { name: 'More', exact: true }).click();
+      await page.getByRole('menuitem', { name: 'Edit recipe', exact: true }).click();
+      await importDialog.getByRole('tab', { name: 'Replace text', exact: true }).click();
+      await importDialog.getByLabel('Recipe text', { exact: true }).fill(
+        `# ${importedName}\n\n## Ingredients\n1 packet of active dry yeast\n2 (7 g) packets of seasoning`
+      );
+      await importDialog.getByRole('button', { name: 'Review changes', exact: true }).click();
+      await expect(preview).toContainText('Existing instructions kept.');
+      await expect(preview).not.toContainText('No instructions found');
+      await expect(preview).toContainText('Serve.');
+      await expect(preview.locator('[data-ingredient-group] li strong')).toHaveText(['1 packet', '2 (7 g) packets']);
+      await importDialog.getByRole('button', { name: 'Save changes', exact: true }).click();
+      await expect(importDialog).toBeHidden();
+      const partial = await readImported();
+      expect(partial.instruction_sections).toMatchObject([{ steps: ['Serve.'] }]);
+      expect(partial.ingredient_sections).toMatchObject([{ ingredients: [
+        { item: 'active dry yeast', unit: 'packet', amount: 1 },
+        { item: 'seasoning', unit: '(7 g) packets', amount: 2 },
+      ] }]);
       checks.push('recipe-sort-and-import-metadata');
 
       await test.step('shopping checkoffs preserve touch targets through a delayed save', async () => {

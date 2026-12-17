@@ -12,6 +12,7 @@ import {
   type ShoppingRecipeIngredientV2,
 } from '../shopping-document'
 import {
+  normalizeShoppingUnit,
   exclusionSemanticsMatch,
   pluralizeShoppingPurchaseName,
   shoppingIdentityCompatibilityKeys,
@@ -90,6 +91,12 @@ function historicalV3Line(
 }
 
 describe('Shopping ingredient semantics V3 regression contract', () => {
+  it('groups plural packets separately from generic packages', () => {
+    expect(normalizeShoppingUnit('packets')).toBe('packet')
+    expect(normalizeShoppingUnit('(7 g) packets')).toBe('packet (7 g)')
+    expect(normalizeShoppingUnit('packets')).not.toBe(normalizeShoppingUnit('packages'))
+  })
+
   const mustMerge: Array<[string, string, string?, string?]> = [
     ['cilantro', 'fresh cilantro'],
     ['chopped fresh cilantro', 'cilantro', '', 'chopped'],

@@ -92,6 +92,8 @@ const SIMPLE_UNIT_MAP: Record<string, string> = {
   stalks: 'stalk',
   sprig: 'sprig',
   sprigs: 'sprig',
+  packet: 'packet',
+  packets: 'packet',
   package: 'package',
   packages: 'package',
   pkg: 'package',
@@ -111,7 +113,7 @@ const SIMPLE_UNIT_MAP: Record<string, string> = {
 }
 
 const SIZED_PACKAGE_PATTERN =
-  /^(can|cans|jar|jars|bottle|bottles|package|packages|pkg|pkgs|bag|bags|box|boxes)\s*\(([^)]+)\)$/
+  /^(can|cans|jar|jars|bottle|bottles|packets?|package|packages|pkg|pkgs|bag|bags|box|boxes)\s*\(([^)]+)\)$/
 
 const CONTROLLED_NOUN_ALIASES: Record<string, string> = {
   apples: 'apple',
@@ -199,6 +201,7 @@ const PACKAGE_UNITS = new Set([
   'box',
   'can',
   'jar',
+  'packet',
   'package',
 ])
 
@@ -257,7 +260,8 @@ function normalizeText(value: string): string {
 }
 
 function normalizeSizedPackageUnit(unit: string): string | null {
-  const match = unit.match(SIZED_PACKAGE_PATTERN)
+  const typeFirst = unit.replace(/^\(([^)]+)\)\s+(packets?)$/, '$2 ($1)')
+  const match = typeFirst.match(SIZED_PACKAGE_PATTERN)
   if (!match) return null
 
   const packageUnit = SIMPLE_UNIT_MAP[match[1]] || match[1]

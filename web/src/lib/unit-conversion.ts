@@ -81,6 +81,8 @@ const UNIT_CONVERSIONS: Record<string, { family: UnitFamily; toBase: number }> =
   "stalks": { family: "count", toBase: 1 },
   "sprig": { family: "count", toBase: 1 },
   "sprigs": { family: "count", toBase: 1 },
+  "packet": { family: "count", toBase: 1 },
+  "packets": { family: "count", toBase: 1 },
   "package": { family: "count", toBase: 1 },
   "packages": { family: "count", toBase: 1 },
   "pkg": { family: "count", toBase: 1 },
