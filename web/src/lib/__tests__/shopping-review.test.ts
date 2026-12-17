@@ -143,6 +143,96 @@ describe('shopping review defaults and canonical boundaries', () => {
   });
 });
 
+describe('shopping review matching without purchase changes', () => {
+  const owned = ['cornstarch', 'brown sugar', 'flour', 'rice', 'fish sauce', 'hoisin sauce', 'tahini',
+    'milk', 'butter', 'sesame oil', 'sugar'].map((item) => ({ ...pantry[0], item }));
+  const document = configured();
+  document.preferences.excludedIngredientKeys = ['cinnamon', 'ginger', 'nutmeg', 'allspice', 'sumac', 'water', 'basil'];
+  function example(item: string, modifier?: string, originalText?: string) {
+    return canonicalizeRecipeFixture({
+      fixtureIngredients: [{ item, modifier, originalText, amount: 1, unit: 'tsp' }],
+    });
+  }
+
+  it.each([
+    ['brown sugar', 'packed'],
+    ['packed brown sugar'],
+    ['cornstarch', 'enough to coat'],
+    ['fish sauce', 'adjust to taste'],
+    ['brown sugar', 'adjust to taste'],
+    ['flour', '(use 1.75 if bananas are very large)'],
+    ['cooked day-old jasmine rice', 'chilled'],
+    ['hoisin', 'or oyster sauce'],
+    ['brown sugar or granulated sugar'],
+  ])('recognizes a stocked ingredient in %s / %s', (item: string, modifier?: string) => {
+    expect(shoppingSelectionReasons(example(item, modifier), document, owned)).toEqual([['In pantry']]);
+  });
+
+  it.each([
+    ['salt', 'pinch'],
+    ['Diamond Crystal kosher salt', 'divided'],
+    ['warm water 100-110 F'],
+    ['ginger', 'less if ground'],
+    ['ground cinnamon'],
+    ['ground nutmeg'],
+    ['ground allspice'],
+    ['ground sumac'],
+    ['cinammon', undefined, 'Pinch cinnamon (about ⅛ tsp)'],
+  ])('matches exclusions for %s / %s', (item: string, modifier?: string, original?: string) => {
+    expect(shoppingSelectionReasons(example(item, modifier, original), document, owned)).toEqual([['Excluded']]);
+  });
+
+  it('retains structured alternatives when removing preparation notes', () => {
+    const source = canonicalizeRecipeFixture({
+      fixtureIngredients: [{
+        item: 'brown sugar', modifier: 'adjust to taste', alternatives: ['palm sugar'], amount: 1, unit: 'tsp',
+      }],
+    });
+    expect(shoppingSelectionReasons(source, document, owned)).toEqual([['In pantry']]);
+    expect(shoppingSelectionReasons(source, document, [{ ...pantry[0], item: 'palm sugar' }])).toEqual([['In pantry']]);
+  });
+
+  it('uses the primary for legacy choices even when both items are stocked', () => {
+    const source = example('peanut butter', 'or tahini');
+    const primary = { ...pantry[0], item: 'Peanut butter' };
+    expect(shoppingSelectionReasons(source, document, [primary])).toEqual([['In pantry']]);
+    expect(shoppingSelectionReasons(source, document, [...owned, primary])).toEqual([['In pantry']]);
+    expect(shoppingSelectionReasons(source, document, owned)).toEqual([[]]);
+  });
+
+  it('prefers an exact pantry match over a broader spice exclusion', () => {
+    const stock = [{ ...pantry[0], item: 'ground cinnamon' }];
+    expect(shoppingSelectionReasons(example('ground cinnamon'), document, stock)).toEqual([['In pantry']]);
+  });
+
+  it('retains both optional and exclusion reasons and honors disabled settings', () => {
+    const flaky = example('Flaky salt', 'optional');
+    expect(shoppingSelectionReasons(flaky, document, owned)).toEqual([['Optional', 'Excluded']]);
+    expect(shoppingSelectionReasons(flaky, createEmptyShoppingDocument(), [])).toEqual([['Optional']]);
+    expect(shoppingSelectionReasons(example('salt', 'pinch'), createEmptyShoppingDocument(), [])).toEqual([[]]);
+  });
+
+  it.each([
+    ['garlic salt', 'pinch'], ['coconut water'], ['warm water chestnuts'], ['ground ginger'],
+    ['ground cinnamon sugar'], ['cinammon'], ['brown sugar syrup', 'packed'],
+    ['peanut butter', 'or tahini'], ['whole milk'], ['unsalted butter'], ['toasted sesame oil'],
+    ['fresh basil'], ['flour tortillas'], ['granulated sugar'], ['chilled rice noodles'],
+  ])('keeps distinct products selectable for %s / %s', (item: string, modifier?: string) => {
+    expect(shoppingSelectionReasons(example(item, modifier), document, owned)).toEqual([[]]);
+  });
+
+  it('keeps the original purchase key, explicit inclusion, and saved yield on reopen', () => {
+    const source = example('brown sugar', 'packed');
+    const original = initialShoppingSelection(source).selection;
+    const reasons = shoppingSelectionReasons(source, document, owned);
+    expect(initialShoppingSelection(source, undefined, 1, reasons).selection.ingredientOrdinals).toEqual([]);
+    const selected = { ...original, selectedYield: 8 };
+    const saved = createSelectedShoppingEntry(source, selected);
+    expect(saved.ingredients[0].purchaseKey).toBe('packed brown sugar');
+    expect(initialShoppingSelection(source, saved, 1, reasons).selection).toEqual(selected);
+  });
+});
+
 describe.each([3, 4])('reviewed shopping command persistence V%s', (version) => {
   it('manual inclusion reaches buyable aggregated rows without changing preferences or other sources', () => {
     const other = canonicalizeRecipeFixture({

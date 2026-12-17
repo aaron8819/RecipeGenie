@@ -1,4 +1,4 @@
-import type { PantryItem, Recipe } from '@/types/database';
+import type { CanonicalIngredient, PantryItem, Recipe } from '@/types/database';
 import {
   createShoppingRecipeEntry,
   shoppingIngredientDefaultBucket,
@@ -10,6 +10,7 @@ import {
   getScalingBasis,
   selectedYieldRatio,
 } from './recipe-quantity';
+import { resolveShoppingIngredient } from './shopping-ingredient-resolution';
 import { flattenRecipeIngredients } from './recipe-structure';
 
 export interface ShoppingRecipeSelection {
@@ -106,6 +107,69 @@ export function isShoppingIngredientOptional(label: string | null, modifier?: st
   );
 }
 
+// Fallbacks are for review defaults only. Changing purchase keys would also
+// change saved selections, aggregation, manual visibility and shopping commands.
+function reviewMatch(ingredient: CanonicalIngredient, key: string): string | undefined {
+  const item = ingredient.item.trim().toLowerCase();
+  const modifier = ingredient.modifier?.trim().toLowerCase() ?? '';
+  if (/^(?:adjust to taste|enough to coat)$/.test(modifier)) return item;
+  if (item === 'ginger' && modifier === 'less if ground') return item;
+  if (item === 'flour' && /^\(use \d+(?:\.\d+)? if .+\)$/.test(modifier)) return item;
+
+  if (key === 'packed brown sugar') return 'brown sugar';
+  if (key === 'pinch salt' || key === 'flaky salt') return 'salt';
+  if (key === 'diamond crystal kosher salt') return 'kosher salt';
+  if (/^ground (?:cinnamon|nutmeg|allspice|sumac)$/.test(key)) return key.slice(7);
+  if (/^warm water \d+\s*[-–]\s*\d+\s*°?\s*[fc]$/.test(key)) return 'water';
+  if (/^chilled (?:cooked |day old )+/.test(key)) {
+    const rice = key.slice('chilled '.length);
+    if (/^(?:cooked |day old )+(?:jasmine |basmati |long grain |white )?rice$/.test(rice)) return rice;
+  }
+
+  // Only correct the legacy spelling when the original line confirms it.
+  if (key === 'cinammon' && /\bcinnamon\b/i.test(ingredient.originalText ?? '')) return 'cinnamon';
+  return undefined;
+}
+
+export function legacyShoppingChoice(ingredient: CanonicalIngredient) {
+  if (ingredient.alternatives?.length) return;
+  const item = ingredient.item.trim().toLowerCase();
+  const modifier = ingredient.modifier?.trim().toLowerCase();
+  if (item === 'brown sugar or granulated sugar' && !modifier) {
+    return { primary: 'brown sugar', alternative: 'granulated sugar' };
+  }
+  const alternative = modifier?.match(/^or\s+(.+)$/)?.[1];
+  if (alternative) return { primary: item === 'hoisin' ? 'hoisin sauce' : item, alternative };
+}
+
+function reviewBucket(
+  ingredient: CanonicalIngredient,
+  recipeId: string,
+  document: ShoppingDocumentV3,
+  pantryItems: PantryItem[],
+) {
+  const resolved = resolveShoppingIngredient({ ingredient, recipeId });
+  const bucket = shoppingIngredientDefaultBucket(resolved, document, pantryItems);
+  if (bucket !== 'items') return bucket;
+
+  const match = reviewMatch(ingredient, resolved.purchaseKey);
+  if (match) {
+    const candidate = resolveShoppingIngredient({
+      ingredient: { item: match, amount: null, unit: '', alternatives: ingredient.alternatives },
+      recipeId,
+    });
+    return shoppingIngredientDefaultBucket(candidate, document, pantryItems);
+  }
+
+  // These legacy choices were stored in free text. A pantry match for
+  // the primary ingredient is sufficient, an exclusion for it is not.
+  const choice = legacyShoppingChoice(ingredient);
+  if (choice && pantryItems.some(row => row.item.trim().toLowerCase() === choice.primary)) {
+    return 'already_have';
+  }
+  return bucket;
+}
+
 /** Source ordinals are stable across scaling, sections and alternatives. */
 export function shoppingSelectionReasons(
   recipe: Recipe,
@@ -114,15 +178,7 @@ export function shoppingSelectionReasons(
 ): string[][] {
   return recipe.ingredientSections.flatMap((section) =>
     section.ingredients.map((ingredient) => {
-      const entry = createShoppingRecipeEntry(
-        {
-          ...recipe,
-          ingredientSections: [{ label: null, ingredients: [ingredient] }],
-        },
-        recipe.servings,
-        { numerator: '1', denominator: '1' },
-      );
-      const bucket = shoppingIngredientDefaultBucket(entry.ingredients[0], document, pantryItems);
+      const bucket = reviewBucket(ingredient, recipe.id, document, pantryItems);
       return [
         ...(isShoppingIngredientOptional(section.label, ingredient.modifier) ? ['Optional'] : []),
         ...(bucket === 'already_have' ? ['In pantry'] : []),

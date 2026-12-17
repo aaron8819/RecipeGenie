@@ -106,6 +106,28 @@ describe('Shopping selection dialog', () => {
     expect(onSubmit.mock.calls[0][0][0].ingredientOrdinals).toEqual([0, 1]);
   });
 
+  it('shows an owned modifier alternative without deselecting the primary ingredient', () => {
+    pantryItems = [{ id: '1', user_id: 'owner', item: 'tahini', created_at: '' }];
+    const source = canonicalizeRecipeFixture({
+      name: 'Noodles',
+      fixtureIngredients: [{ item: 'peanut butter', modifier: 'or tahini', unit: 'tbsp', amount: 2 }],
+    });
+    render(<ShoppingSelectionDialog open recipes={[source]} onSubmit={onSubmit} onOpenChange={onOpenChange} />);
+    expect(screen.getByText('or tahini (in pantry)')).toBeVisible();
+    expect(screen.getByLabelText('Noodles: peanut butter, ingredient 1')).toBeChecked();
+  });
+
+  it('identifies a stocked alternative embedded in a legacy name', () => {
+    pantryItems = [{ id: '1', user_id: 'owner', item: 'granulated sugar', created_at: '' }];
+    const source = canonicalizeRecipeFixture({
+      name: 'Cookies',
+      fixtureIngredients: [{ item: 'brown sugar or granulated sugar', unit: 'cup', amount: 1 }],
+    });
+    render(<ShoppingSelectionDialog open recipes={[source]} onSubmit={onSubmit} onOpenChange={onOpenChange} />);
+    expect(screen.getByText('granulated sugar (in pantry)')).toBeVisible();
+    expect(screen.getByLabelText('Cookies: brown sugar or granulated sugar, ingredient 1')).toBeChecked();
+  });
+
   it('submits a source subset at the selected yield, then closes', async () => {
     open(2);
     fireEvent.change(screen.getByLabelText('Selected yield for Soup'), {

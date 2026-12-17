@@ -185,6 +185,11 @@ review recognizes an explicit `optional` modifier, a section beginning with
 `Optional`, or a section ending with `(optional)`. Garnish/serving wording alone
 does not imply optional. Pantry and exclusions use Shopping's canonical resolver
 and classification, including its exact controlled alternatives/family policy.
+When that yields no match, review also recognizes a narrow set of preparation
+notes, spice forms, salt variants and source-confirmed spelling corrections.
+For legacy free-text choices, a stocked alternative such as tahini is a hint
+and leaves the primary ingredient selectable by default. These fallbacks only
+affect the review. Purchase keys, saved selections and aggregation stay intact.
 
 The loaded defaults are frozen for a live review. Background loading or errors
 cannot reset choices; cancel writes nothing. Servings only change scale, never
