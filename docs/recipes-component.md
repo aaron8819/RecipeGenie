@@ -47,6 +47,13 @@ This is a domain reference. Canonical project-wide boundaries live in [`./ARCHIT
   labeled Total is for the recipe, not a direction to use it all in that step.
   Recipe detail can interpret citrus counts, optional upper bounds and
   corroborated legacy ranges for display without rewriting saved ingredients.
+  Recipe detail and Add to Shopping share range recovery. For legacy numeric
+  rows, the source must agree with the item and unit, and the stored value
+  must be an endpoint or midpoint. A range embedded in the unit must agree
+  on both endpoints and use the lower bound as the stored amount.
+  Structured quantities take precedence. A different exact amount in a
+  matching original line triggers a review note beside the ingredient.
+  The saved amount still scales, including exact repeating kitchen fractions.
   Whole-batch shaping counts scale for integral counts per serving. Ranges
   retain whole pieces within the scaled interval. Explicit egg parts and measured
   sauce portions can appear in the guide without creating ingredient rows.

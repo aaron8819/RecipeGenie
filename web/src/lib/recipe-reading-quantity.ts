@@ -4,6 +4,7 @@ import {
   parseQuantityV1,
   rationalToNumber,
   formatRecipeQuantity,
+  resolveIngredientQuantity,
 } from "./recipe-quantity"
 
 // Read-only interpretation of legacy items such as "juice of 1 lime".
@@ -77,39 +78,27 @@ export function readingIngredient(item: CanonicalIngredient) {
       }
     }
   }
+  if (!item.quantityV1 && !item.packageV1 && item.originalText && typeof item.amount === "number") {
+    const resolved = resolveIngredientQuantity(item)
+    if (resolved.provenance === "original-text" && resolved.quantity?.kind === "range") {
+      return {
+        ingredient: {
+          ...item,
+          quantityV1: resolved.quantity,
+          unit: resolved.authoredUnit,
+          authoredUnit: resolved.authoredUnit,
+        },
+      }
+    }
+  }
   if (
     !item.quantityV1 &&
     !item.packageV1 &&
     item.originalText &&
-    (item.amount == null || /^\d/.test(item.unit ?? ""))
+    item.amount == null
   ) {
     const parsed = parseIngredientQuantityPrefix(item.originalText)
     if (parsed?.confidence === "high" && parsed.quantityV1.kind === "range" && !parsed.packageV1) {
-      // Some older imports put the entire range in the unit and its
-      // lower bound in amount. Require independent agreement before recovery.
-      if (item.amount != null) {
-        const stored = parseIngredientQuantityPrefix(item.unit ?? "")
-        const range = stored?.quantityV1
-        const name = [item.item, ...(item.alternatives ?? [])].join(" or ")
-        if (
-          stored?.rest ||
-          range?.kind !== "range" ||
-          stored?.unit !== parsed.unit ||
-          name !== parsed.rest ||
-          rationalToNumber(range.start) !== Number(item.amount) ||
-          rationalToNumber(range.start) !== rationalToNumber(parsed.quantityV1.start) ||
-          rationalToNumber(range.end) !== rationalToNumber(parsed.quantityV1.end)
-        )
-          return { ingredient: item }
-        return {
-          ingredient: {
-            ...item,
-            quantityV1: parsed.quantityV1,
-            unit: parsed.unit,
-            authoredUnit: parsed.authoredUnit,
-          },
-        }
-      }
       const alternate = /^\(([^()]+)\)\s+/.exec(parsed.rest)
       const name = parsed.rest.slice(alternate?.[0].length ?? 0)
       const measure =

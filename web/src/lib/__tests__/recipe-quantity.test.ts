@@ -21,6 +21,7 @@ import {
   RECIPE_SCALE_ERROR_MESSAGE,
   rationalFromIntegers,
   resolveIngredientQuantity,
+  readingAlternatives,
   scalePackageV1,
   scaleQuantityV1,
 } from "@/lib/recipe-quantity"
@@ -474,6 +475,59 @@ describe("legacy quantity adapter", () => {
     expect(
       resolveIngredientQuantity({ ...trustworthy, item: "cream" }).provenance
     ).toBe("legacy-synthesized")
+  })
+
+  it("scales a repeating legacy fraction without silently adopting a conflicting original", () => {
+    const row = { item: "grated Parmesan", unit: "cup", amount: 1 / 3, originalText: "¼ cup grated Parmesan" }
+    const result = formatRecipeQuantity(row, 4, 5)
+    expect(result.sourceConflict).toBe("¼ cup")
+    expect(result.text).toContain("cup")
+    expect(result.exact).toMatchObject({ kind: "exact", value: { numerator: "5", denominator: "12" } })
+    expect(formatRecipeQuantity(row, 4, 8).exact).toMatchObject({ value: { numerator: "2", denominator: "3" } })
+    expect(formatRecipeQuantity({ ...row, amount: 0.25 }, 4, 5).sourceConflict).toBeUndefined()
+    expect(formatRecipeQuantity({ ...row, item: "milk" }, 4, 5).sourceConflict).toBeUndefined()
+    expect(resolveIngredientQuantity({ ...row, amount: 0.333333333333 }).quantity?.kind).toBe("unparsed")
+  })
+
+  it.each([
+    { item: "cornstarch", unit: "tbsp", amount: 3, originalText: "3–4 tbsp cornstarch" },
+    { item: "water", unit: "1-2 tbsp", amount: 1, originalText: "1–2 tbsp water" },
+    { item: "broccoli", unit: "1-2 cups", amount: 1, alternatives: ["snap peas"], originalText: "1–2 cups broccoli or snap peas" },
+    { item: "fish sauce", unit: "tsp", amount: 1.5, originalText: "1–2 tsp fish sauce (plus more to taste)" },
+    { item: "garlic", unit: "clove", amount: 2, modifier: "minced", originalText: "1–2 cloves garlic, minced" },
+  ])("recovers source-confirmed $item ranges at both yields", row => {
+    const base = formatRecipeQuantity(row, 4, 4)
+    const doubled = formatRecipeQuantity(row, 4, 8)
+    expect(base.exact?.kind).toBe("range")
+    expect(doubled.exact).toMatchObject({
+      kind: "range",
+      start: { numerator: row.amount === 3 ? "6" : "2" },
+      end: { numerator: row.amount === 3 ? "8" : "4" },
+    })
+    expect(doubled.text).not.toContain("1-2")
+  })
+
+  it("rejects stale, conflicting or structured range evidence", () => {
+    const row = { item: "water", unit: "tbsp", amount: 1, originalText: "1–2 tbsp water" }
+    for (const override of [
+      { amount: 9 }, { item: "oil" }, { unit: "cup" }, { unit: "1-3 tbsp" },
+      { originalText: "1–2 tbsp water chestnuts" }, { quantityV1: parseQuantityV1("1") },
+    ]) {
+      expect(resolveIngredientQuantity({ ...row, ...override }).quantity?.kind).toBe("exact")
+    }
+  })
+
+  it("keeps the saved choice while correctly parsing new parenthetical sugar choices", () => {
+    const originalText = "1–2 tsp sugar (palm or brown)"
+    const row = { item: "brown sugar", unit: "tsp", amount: 1.5, originalText, alternatives: ["brown)"] }
+    expect(readingAlternatives(row)).toEqual(["palm sugar"])
+    expect(row.alternatives).toEqual(["brown)"])
+    expect(formatRecipeQuantity(row, 4, 8).exact?.kind).toBe("range")
+    expect(parseIngredientLine(originalText)).toMatchObject({ item: "palm sugar", alternatives: ["brown sugar"] })
+    expect(parseIngredientLine("2 cups berries (fresh or frozen)").alternatives).toBeUndefined()
+    expect(parseIngredientLine("1 cup stock or water (hot or cold)")).toMatchObject({
+      item: "stock", alternatives: ["water (hot or cold)"],
+    })
   })
 
   it("fails safely for missing and malformed legacy values", () => {

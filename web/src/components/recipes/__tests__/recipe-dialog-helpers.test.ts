@@ -1204,3 +1204,21 @@ Cook Time: 20 minutes
     expect(applyParsedRecipeToFormValues(current, { ...parsed, tags: [] }).tags).toEqual(["Family"])
   })
 })
+it("retains recovered units, alternatives and source warnings across unrelated edits", () => {
+  const recipe = canonicalizeRecipeFixture({
+    name: "Original",
+    fixtureIngredients: [
+      { item: "water", unit: "1-2 tbsp", amount: 1, originalText: "1–2 tbsp water" },
+      { item: "grated Parmesan", unit: "cup", amount: 1 / 3, originalText: "¼ cup grated Parmesan" },
+      { item: "brown sugar", unit: "tsp", amount: 1.5, alternatives: ["brown)"], originalText: "1–2 tsp sugar (palm or brown)" },
+    ],
+  })
+  const draft = buildEditingRecipeDialogFormValues(recipe)
+  const saved = buildRecipeSubmissionData({ ...draft, name: "Renamed" })
+  const [water, cheese, sugar] = saved.ingredient_sections![0].ingredients
+  expect(water).toMatchObject({ unit: "tbsp", authoredUnit: "tbsp" })
+  expect(formatRecipeQuantity(water, 4, 4).text).toBe("1–2 tbsp")
+  expect(formatRecipeQuantity(cheese, 4, 5)).toMatchObject({ text: "5/12 cup", sourceConflict: "¼ cup" })
+  expect(sugar.alternatives).toEqual(["palm sugar"])
+  expect(formatRecipeQuantity(updateRecipeIngredientField(cheese, "amount", "1/2"), 4, 4).sourceConflict).toBeUndefined()
+})

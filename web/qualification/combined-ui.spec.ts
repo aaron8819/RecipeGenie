@@ -228,6 +228,10 @@ for (const viewport of [
       replacement.ingredient_sections = [{ label: 'Sauce', ingredients: [
         { item: 'brown sugar', modifier: 'packed', amount: '1', unit: 'cup', quantityV1: parseQuantityV1('1') },
         { item: 'peanut butter', modifier: 'or tahini', amount: '1', unit: 'cup', quantityV1: parseQuantityV1('1') },
+        { item: 'grated Parmesan', amount: 1 / 3, unit: 'cup', originalText: '¼ cup grated Parmesan' },
+        { item: 'water', amount: 1, unit: '1-2 tbsp', originalText: '1–2 tbsp water' },
+        { item: 'white sugar', amount: 1.5, unit: 'tsp', alternatives: ['white)'],
+          originalText: '1–2 tsp sugar (palm or white)' },
       ] }];
       const stock = await primary.client.from('pantry_items').insert(
         ['brown sugar', 'tahini'].map(item => ({ user_id: primary.id, item })),
@@ -407,9 +411,16 @@ for (const viewport of [
         await expect(shoppingDialog().getByText('In pantry', { exact: true })).toBeVisible();
         await expect(shoppingDialog().getByRole('checkbox', { name: /peanut butter, ingredient 2$/ })).toBeChecked();
         await expect(shoppingDialog().getByText('or tahini (in pantry)')).toBeVisible();
+        stage = 'shopping: recover legacy quantities and choices';
+        await expect(shoppingDialog().getByText('1/3 cup', { exact: true })).toBeVisible();
+        await expect(shoppingDialog().getByText('1–2 tbsp', { exact: true })).toBeVisible();
+        await expect(shoppingDialog().getByText('or palm sugar', { exact: true })).toBeVisible();
         await sugar.check();
         await shoppingDialog().getByRole('button', { name: `Increase yield for ${replacement.name}` }).click();
         await expect(sugar).toBeChecked();
+        await expect(shoppingDialog().getByText('5/12 cup', { exact: true })).toBeVisible();
+        await expect(shoppingDialog().getByText('1¼–2½ tbsp', { exact: true })).toBeVisible();
+        await expect(shoppingDialog().getByText(/Original recipe says ¼ cup/)).toBeVisible();
         await cancelFocus(trigger);
       });
 
