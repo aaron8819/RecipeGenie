@@ -68,7 +68,7 @@ describe("portion accounting", () => {
     ["1 cup butter", "Melt 4 tbsp butter.", "Add the rest of the butter.", "¾ cup"],
     ["1 lb butter", "Melt 8 oz butter.", "Add remaining butter.", "½ lb"],
     ["1 kg butter", "Melt 250 g butter.", "Add remaining butter.", "750 g"],
-    ["12 tbsp butter", "Melt 1/3 cup butter.", "Add remaining butter.", "20 tsp"],
+    ["12 tbsp butter", "Melt 1/3 cup butter.", "Add remaining butter.", "6 2/3 tbsp"],
   ])("subtracts %s using exact compatible units", (line, first, last, remaining) => {
     expect(amounts([line], first, last)[1]).toEqual([remaining])
   })
@@ -211,7 +211,7 @@ describe("authored quantities", () => {
     const [a] = instructionAmounts(step, 4, 8)
     expect(a.text).toBe(doubled + (doubled === "1" ? " cup" : " cups"))
     expect(step.text.slice(a.start, a.end)).toBe(amount + " cups ")
-    expect(instructionAmounts(step, 4, 4)[0].text).toBe(amount + " cups")
+    expect(instructionAmounts(step, 4, 4)[0].text).toBe(amount.replace(/ ?1\/2$/, "½") + " cups")
   })
 
   it("does not scale times, temperatures, dimensions, batch counts or step numbers", () => {
@@ -589,6 +589,135 @@ describe("independent review regressions", () => {
       ["2 tbsp"],
       ["4 tbsp"],
       [],
+    ])
+  })
+})
+
+describe("scaled cooking directions", () => {
+  function render(lines: string[], ...instructions: string[]) {
+    return analyze(lines, ...instructions).map((step) =>
+      instructionAmounts(step, 4, 8).reduceRight(
+        (text, a) =>
+          text.slice(0, a.start) +
+          a.text +
+          (/^\p{L}/u.test(text.slice(a.end)) ? " " : "") +
+          text.slice(a.end),
+        step.text
+      )
+    )
+  }
+  it.each([
+    ["Form 4 patties.", "Form 8 patties."],
+    ["Shape into 8 meatballs.", "Shape into 16 meatballs."],
+    ["Divide into 4 equal portions.", "Divide into 8 equal portions."],
+    ["Form 4 patties, per batch.", "Form 4 patties, per batch."],
+    ["Form 4 patties. Repeat for each batch.", "Form 4 patties. Repeat for each batch."],
+    ["Form 4 patties per batch.", "Form 4 patties per batch."],
+    ["For each serving, form 4 balls.", "For each serving, form 4 balls."],
+    ["Divide into 10–12 equal pieces.", "Divide into 10–12 equal pieces."],
+    ["Bake in 4 pans at 350°F for 20 minutes.", "Bake in 4 pans at 350°F for 20 minutes."],
+  ])("protects procedural numbers in %s", (text, expected) => {
+    expect(render(["1 lb beef"], text)).toEqual([expected])
+  })
+
+  it("handles a single patty without scaling per-person portions", () => {
+    const [step] = analyze(["1 lb chicken"], "Form 3 patties. Cook 5 minutes per side.")
+    const [amount] = instructionAmounts(step, 3, 1)
+    expect(step.text.slice(0, amount.start) + amount.text + step.text.slice(amount.end)).toBe(
+      "Form 1 patty. Cook 5 minutes per side."
+    )
+  })
+
+  it("does not transfer weights between cooked and raw ingredients", () => {
+    expect(amounts(["1 lb raw chicken"], "Add cooked chicken.")).toEqual([[]])
+    expect(amounts(["1 lb cooked chicken"], "Add raw chicken.")).toEqual([[]])
+  })
+
+  it("scopes ingredient cues to the sentence that names the component", () => {
+    const [step] = analyzeRecipeInstructions({
+      ingredientSections: [
+        { label: "Sauce", ingredients: ["1 tsp salt", "1 clove garlic"].map(parseIngredientLine) },
+        { label: "Filling", ingredients: ["2 tsp salt", "1 cup rice"].map(parseIngredientLine) },
+      ],
+      instructionSections: [
+        {
+          label: null,
+          steps: ["Make sauce with salt and garlic. For the filling, combine salt and rice."],
+        },
+      ],
+    })[0].steps
+    expect(
+      step.references
+        .filter((r) => step.text.slice(r.start, r.end) === "salt")
+        .map((r) => r.ingredientIndex)
+    ).toEqual([0, 2])
+  })
+
+  it("changes the starting amount without multiplying kneading times", () => {
+    expect(render(["4 cups flour"], "Add flour (start with 3¾ cups). Knead 5–7 minutes.")).toEqual([
+      "Add flour (start with 7½ cups). Knead 5–7 minutes.",
+    ])
+  })
+
+  it("resolves repeated ingredients using component names", () => {
+    const sections = [
+      { label: "Cake", ingredients: ["2 cups flour", "1 cup brown sugar"] },
+      { label: "Cinnamon Ribbon", ingredients: ["1 tbsp brown sugar"] },
+      { label: "Streusel Topping", ingredients: ["½ cup flour", "2 tbsp brown sugar"] },
+    ]
+    const result = analyzeRecipeInstructions({
+      ingredientSections: sections.map((s) => ({
+        ...s,
+        ingredients: s.ingredients.map(parseIngredientLine),
+      })),
+      instructionSections: [
+        {
+          label: null,
+          steps: [
+            "Make streusel by mixing flour and brown sugar.",
+            "Mix brown sugar for the ribbon.",
+            "Mix flour.",
+          ],
+        },
+      ],
+    })
+    expect(
+      result[0].steps.map((step) => instructionAmounts(step, 4, 8).map((x) => x.text))
+    ).toEqual([["1 cup", "4 tbsp"], ["2 tbsp"], []])
+  })
+
+  it("separates black pepper from plural bell peppers and matches sliced raw meat", () => {
+    expect(
+      amounts(
+        ["2 bell peppers", "1 tsp black pepper", "2 lb chicken breast"],
+        "Add sliced peppers and pepper.",
+        "Add sliced raw chicken breast."
+      )
+    ).toEqual([["2", "1 tsp"], ["2 lb"]])
+  })
+
+  it("identifies a conditional splash as part of a total, never a second can", () => {
+    expect(
+      render(
+        ["1 can coconut milk"],
+        "Add a splash of coconut milk if dry.",
+        "Stir in coconut milk."
+      )
+    ).toEqual(["Add a splash of coconut milk if dry.", "Stir in coconut milk (2 cans total)."])
+  })
+
+  it("keeps the fraction of prepared filling unchanged after scaling the initial supply", () => {
+    expect(
+      render(
+        ["10 oz ricotta cheese", "6 sheets lasagna noodles"],
+        "Mix ricotta.",
+        "Cook noodles.",
+        "Layer noodles and 1/3 ricotta. Repeat twice."
+      )
+    ).toEqual([
+      "Mix 20 oz ricotta.",
+      "Cook 12 sheets noodles.",
+      "Layer noodles and 1/3 ricotta. Repeat twice.",
     ])
   })
 })

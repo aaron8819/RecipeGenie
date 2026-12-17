@@ -355,6 +355,31 @@ describe("RecipeDetailContent", () => {
     expect(beans).toBeChecked()
   })
 
+  it("shows citrus, a duplicate measured oil and fractional egg guidance at the selected yield", async () => {
+    const steps = ["Mix lime juice, 1 tbsp olive oil and eggs.", "Heat 1 tbsp olive oil."]
+    renderDetail(makeRecipe({
+      id: "reading-quantities",
+      servings: 9,
+      fixtureIngredients: [
+        {item: "Juice of 1 lime", amount: null, unit: ""},
+        {item: "olive oil", amount: 1, unit: "tbsp"},
+        {item: "olive oil", amount: 1, unit: "tbsp"},
+        {item: "eggs", amount: 2, unit: "count"},
+      ],
+      fixtureInstructions: steps,
+      fixtureInstructionGroups: [{ label: "Mix", steps }],
+    }))
+    changeYield("Increase")
+    expect(screen.getByText(/Beat one egg/)).toBeVisible()
+    fireEvent.click(screen.getByRole("button", {name:"Start cooking"}))
+    const guide = await screen.findByRole("dialog")
+    expect(guide.querySelector(".cooking-direction")).toHaveTextContent("juice of 1 1/9 limes")
+    expect(guide.querySelector(".cooking-direction")).toHaveTextContent("≈2¼ eggs")
+    expect(within(guide).getByText("olive oil")).toBeVisible()
+    fireEvent.click(within(guide).getByRole("button", {name:"Next step"}))
+    expect(within(guide).getByText("olive oil")).toBeVisible()
+  })
+
   it("shows the portion for each step without rescaling the full list", async () => {
     const steps = ["Melt 1 tbsp butter.", "Stir in the remaining butter."]
     renderDetail(makeRecipe({
@@ -371,7 +396,7 @@ describe("RecipeDetailContent", () => {
     expect(within(guide).queryByRole("checkbox")).toBeNull()
     expect(guide.querySelector(".detail-amount")).toHaveTextContent("1½ tsp")
     fireEvent.click(within(guide).getByRole("button", { name: "Next step" }))
-    expect(guide.querySelector(".detail-amount")).toHaveTextContent("4½ tsp")
+    expect(guide.querySelector(".detail-amount")).toHaveTextContent("1½ tbsp")
     fireEvent.click(within(guide).getByRole("button", { name: /View full ingredient list/ }))
     expect(guide.querySelector(".detail-amount")).toHaveTextContent("2 tbsp")
     expect(within(guide).getByRole("checkbox")).not.toBeChecked()
@@ -548,6 +573,16 @@ describe("RecipeDetailContent", () => {
     expect(recipe).toEqual(originalRecipe)
   })
 
+  it("rejects a yield that overflows an inferred citrus count", () => {
+    renderDetail(makeRecipe({
+      servings: 1,
+      fixtureIngredients: [{item:"Juice of 99999999 limes", amount:null, unit:""}],
+    }))
+    changeYield("Increase")
+    expect(screen.getByRole("alert")).toHaveTextContent("Selected yield makes an ingredient quantity too large")
+    expect(screen.getAllByText("1 serving").length).toBeGreaterThan(0)
+  })
+
   it("keeps the selected yield unchanged after repeated overflow attempts", () => {
     renderDetail(makeRecipe({
       servings: 1,
@@ -583,13 +618,13 @@ describe("RecipeDetailContent", () => {
     changeYield('Decrease')
 
     for (const quantity of [
-      "3/4 lb",
-      "3/4 tsp",
-      "3/8 tsp",
+      "¾ lb",
+      "¾ tsp",
+      "⅜ tsp",
       "3 tbsp",
-      "4 1/2 cups",
-      "3/4 cup",
-      "3/4",
+      "4½ cups",
+      "¾ cup",
+      "¾",
     ]) {
       expect(screen.getAllByText(quantity).length).toBeGreaterThan(0)
     }
@@ -608,7 +643,7 @@ describe("RecipeDetailContent", () => {
 
     changeYield('Increase')
 
-    expect(screen.getByText("2 1/2-3 3/4")).toBeInTheDocument()
+    expect(screen.getByText("2½-3¾")).toBeInTheDocument()
     expect(screen.getByText("a pinch")).toBeInTheDocument()
     expect(screen.getByText("As needed")).toBeInTheDocument()
     expect(scaleIngredientAmount("0.5-1 tsp", 4, 8)).toBe("1-2 tsp")

@@ -16,6 +16,7 @@ type Candidate = {
 
 const preparation = new Set([
   "boneless",
+  "raw",
   "skinless",
   "minced",
   "grated",
@@ -52,6 +53,17 @@ const preparation = new Set([
 // Only shorten familiar names. Arbitrary last-word matching turns e.g.
 // "chicken stock" into "stock" and "garlic powder" into "powder".
 const shortNames: Record<string, string> = {
+  "ground chicken": "chicken",
+  "ground beef": "ground meat",
+  "sheet lasagna noodle": "lasagna noodle",
+  "lasagna noodle": "noodle",
+  "thai red curry paste": "red curry paste",
+  "thai green curry paste": "green curry paste",
+  "low sodium chicken broth": "chicken broth",
+  "low sodium vegetable broth": "vegetable broth",
+  "packet chicken fajita seasoning": "chicken fajita seasoning",
+  "vanilla extract": "vanilla",
+  "ground cinnamon": "cinnamon",
   "chicken thigh": "chicken",
   "chicken breast": "chicken",
   "yellow onion": "onion",
@@ -115,12 +127,17 @@ function sectionKey(label: string | null) {
 }
 
 function names(ingredient: CanonicalIngredient) {
-  const tokens = words(ingredient.item.replace(/^boneless,\s*/i, "").split(/[,(]/)[0]).map(
-    (token) => token.word
-  )
+  const item = ingredient.item
+    .replace(/^boneless,\s*/i, "")
+    .replace(/^\(\d+(?:\.\d+)?\s*(?:oz|g|ml)\)\s*/i, "")
+    .replace(/\s+\d+\s*[-–]\s*\d+\s*°?[FC]$/i, "")
+  const tokens = words(item.split(/[,(]/)[0]).map((token) => token.word)
   const full = tokens.join(" ")
   const plain = tokens.filter((word) => !preparation.has(word)).join(" ")
   const result = new Set([full, plain])
+  if (plain === "garlic clove") result.add("garlic")
+  if (plain === "bell pepper") result.add("peppers")
+  if (plain.endsWith(" cheese blend")) result.add("cheese")
   if (plain.endsWith(" oil")) result.add("oil")
   if (plain.endsWith(" teriyaki sauce")) result.add("teriyaki sauce")
   if (plain.endsWith(" kosher salt")) {
@@ -147,6 +164,7 @@ export function hasCompoundSuffix(after: string) {
 export function findInstructionIngredients(recipe: RecipeStructure) {
   const index = new Map<string, Candidate[]>()
   const components = new Set<string>()
+  const ingredients = recipe.ingredientSections.flatMap((section) => section.ingredients)
   let ordinal = 0
   let longest = 0
   for (const section of recipe.ingredientSections) {
@@ -164,14 +182,35 @@ export function findInstructionIngredients(recipe: RecipeStructure) {
   }
 
   const componentNames = [...components]
+  const labels = recipe.ingredientSections.map((s) => sectionKey(s.label)).filter(Boolean)
+  // A component can be named in prose even when instructions are ungrouped.
+  function namedSection(text: string) {
+    const rice = labels.filter((l) => /\brice$/.test(l))
+    if (rice.length === 1 && /\b(?:mix|stir|toss) (?:the )?(?:cooked )?rice with\b/i.test(text))
+      return rice[0]
+    const cue =
+      /^(?:make|prepare|mix) (?:the )?(streusel|topping|filling|marinade|dressing|sauce)\b|\bfor the (ribbon|streusel|topping|filling|marinade|dressing|sauce)\b/i.exec(
+        text
+      )
+    if (!cue) return ""
+    const word = (cue[1] || cue[2]).toLowerCase()
+    const matches = labels.filter((label) => label.split(" ").includes(word))
+    return matches.length === 1 ? matches[0] : ""
+  }
   function find(text: string, label: string | null) {
     const tokens = words(text)
     const matches: { start: number; end: number; choices: Candidate[] }[] = []
     // A short lead-in such as "Make the sauce:" supplies context, not a use.
     const heading = text.match(/^([^.!?;:\n]{1,55}):\s+/)
-    const section =
-      sectionKey(label) ||
-      sectionKey(heading?.[1] ?? null).replace(/^(?:make|prepare|cook|mix|assemble) (?:the )?/, "")
+    const headingKey = sectionKey(heading?.[1] ?? null).replace(
+      /^(?:make|prepare|cook|mix|assemble) (?:the )?/,
+      ""
+    )
+    const sentences = Array.from(text.matchAll(/.+?(?:[.!?;]\s+|$)/gs), (match) => ({
+      end: match.index + match[0].length,
+      section: sectionKey(label) || namedSection(match[0].trim()) || headingKey,
+    }))
+    let sentenceIndex = 0
     const body = heading?.[0].length ?? 0
     const lower = text.toLowerCase()
     for (let i = 0; i < tokens.length; i++) {
@@ -191,7 +230,11 @@ export function findInstructionIngredients(recipe: RecipeStructure) {
       for (let j = i; j < tokens.length && j - i < longest; j++) {
         if (j > i && !/^[\s-]+$/.test(text.slice(tokens[j - 1].end, tokens[j].start))) break
         phrase += (phrase ? " " : "") + tokens[j].word
-        const candidates = index.get(phrase)
+        const candidates = index.get(
+          phrase === "pepper" && /s$/i.test(text.slice(tokens[j].start, tokens[j].end))
+            ? "peppers"
+            : phrase
+        )
         if (candidates) match = { last: j, candidates }
       }
       if (!match) continue
@@ -201,6 +244,9 @@ export function findInstructionIngredients(recipe: RecipeStructure) {
         i = last
         continue
       }
+      // An ungrouped step can prepare multiple components in separate sentences.
+      while (sentences[sentenceIndex]?.end < end) sentenceIndex++
+      const section = sentences[sentenceIndex]?.section
       const local = section ? candidates.filter((c) => c.section === section) : []
       const choices = local.length ? local : candidates
       let first = i
@@ -230,25 +276,51 @@ export function findInstructionIngredients(recipe: RecipeStructure) {
         !section
       )
         continue
-      matches.push({ start, end, choices })
+      const mention = text.slice(start, end)
+      const conflict = /\bcooked\b/i.test(mention)
+        ? /\b(?:raw|uncooked)\b/i
+        : /\b(?:raw|uncooked)\b/i.test(mention)
+        ? /\bcooked\b/i
+        : null
+      const compatible = conflict
+        ? choices.filter(({ index }) => {
+            const ingredient = ingredients[index]
+            return !conflict.test(ingredient.item + " " + (ingredient.modifier ?? ""))
+          })
+        : choices
+      if (compatible.length) matches.push({ start, end, choices: compatible })
       i = last
     }
 
     // Disambiguate only within a single component. Two different unique
     // neighbors must agree, and even then there must be one local occurrence.
-    const anchors = matches.filter((m) => m.choices.length === 1).map((m) => m.choices[0])
-    const sections = new Set(anchors.map((a) => a.section))
-    const context =
-      sections.size === 1 &&
-      new Set(anchors.map((a) => a.index)).size >= 2 &&
-      !/[.!?;]\s+\p{L}/u.test(text.slice(body))
-        ? anchors[0].section
-        : ""
     const references: IngredientReference[] = []
     for (const { start, end, choices } of matches) {
-      const scoped =
-        context && choices.length > 1 ? choices.filter((c) => c.section === context) : choices
-      const selected = scoped.length === 1 ? scoped[0].index : null
+      const anchors =
+        choices.length === 1
+          ? []
+          : matches
+              .filter(
+                (m) =>
+                  m.choices.length === 1 &&
+                  !/[.!?;]\s+\p{L}/u.test(
+                    text.slice(Math.min(start, m.start), Math.max(start, m.start))
+                  )
+              )
+              .map((m) => m.choices[0])
+      const counts = new Map<string, Set<number>>()
+      for (const { section, index } of anchors) {
+        const ids = counts.get(section) ?? new Set<number>()
+        ids.add(index)
+        counts.set(section, ids)
+      }
+      const supported = choices.filter((c) => (counts.get(c.section)?.size ?? 0) >= 2)
+      const selected =
+        choices.length === 1
+          ? choices[0].index
+          : supported.length === 1 && supported[0].section
+          ? supported[0].index
+          : null
       references.push({
         ingredientIndex: selected,
         start,

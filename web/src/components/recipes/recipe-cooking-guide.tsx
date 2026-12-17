@@ -31,7 +31,13 @@ interface CookingProps {
   yieldLabel: string
   servings: number
   onRestoreYield: (yieldValue: number) => void
-  steps: { label: string | null; text: string; content: ReactNode[]; ingredients: Portions }[]
+  steps: {
+    label: string | null
+    text: string
+    content: ReactNode[]
+    ingredients: Portions
+    writtenIngredients?: { name: string; quantity: string }[]
+  }[]
   ingredients: ReactNode
   renderIngredients: (portions: Portions) => ReactNode
   pending: boolean
@@ -289,10 +295,24 @@ export function RecipeCookingGuide({
                   </Fragment>
                 ))}
               </p>
-              {step.ingredients.size > 0 && (
+              {(step.ingredients.size > 0 || !!step.writtenIngredients?.length) && (
                 <details className="cook-card" open>
                   <summary>Ingredients · {yieldLabel}</summary>
-                  {renderIngredients(step.ingredients)}
+                  {step.ingredients.size > 0 && renderIngredients(step.ingredients)}
+                  {!!step.writtenIngredients?.length && (
+                    <section className="detail-ingredient-group">
+                      <ul>
+                        {step.writtenIngredients.map(({ name, quantity }, i) => (
+                          <li key={i}>
+                            <div>
+                              <span className="detail-amount">{quantity}</span>
+                              <span className="detail-ingredient-name">{name}</span>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  )}
                 </details>
               )}
               <button className="cook-list-link" onClick={() => setPanel("ingredients")}>
