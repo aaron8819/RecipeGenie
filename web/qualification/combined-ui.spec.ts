@@ -861,10 +861,17 @@ for (const viewport of [
       await page.getByRole('menuitem', { name: 'Edit recipe', exact: true }).click();
       await importDialog.getByRole('tab', { name: 'Replace text', exact: true }).click();
       await importDialog.getByLabel('Recipe text', { exact: true }).fill(
-        `# ${importedName}\nServings: 4\nCategory: Beef\nTags: Quick\n\n## Ingredients\n1 cup rice\n6 g salt\n2 tbsp olive oil\n\n## Instructions\n1. Mix rice, salt and olive oil. Fold in 4 egg whites. Form approximately 8–12 meatballs.\n2. Rest for 2 minutes.`
+        `# ${importedName}\nServings: 4\nCategory: Beef\nTags: Quick\n\n## Ingredients\n1 cup rice\n6 g salt\n2 tbsp olive oil\n\n## Instructions\n1. Mix rice, salt and olive oil. Fold in 4 egg whites. Form approximately 8–12 meatballs.\n2. Rest for 3 minutes.`
       );
       await importDialog.getByRole('button', { name: 'Review changes', exact: true }).click();
-      await expect(importDialog.getByTestId('replacement-review')).toContainText('Quick');
+      const preview = importDialog.getByTestId('replacement-review');
+      await expect(preview).toContainText('Quick');
+      await expect(preview.locator('[data-ingredient-group] li strong')).toHaveText(['1 cup', '6 g', '2 tbsp']);
+      await preview.getByRole('button', { name: 'Edit instructions', exact: true }).click();
+      await importDialog.getByLabel('Instruction group 1 step 2', { exact: true }).fill('Rest for 2 minutes.');
+      await importDialog.getByRole('button', { name: 'Return to preview', exact: true }).click();
+      await expect(preview).toContainText('Rest for 2 minutes.');
+      expect((await readImported()).category).toBe('chicken');
       await importDialog.getByRole('button', { name: 'Save changes', exact: true }).click();
       await expect(importDialog).toBeHidden();
       expect((await readImported()).category).toBe('beef');

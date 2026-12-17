@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import dynamic from "next/dynamic";
-import { ArrowLeft, Plus, Trash2, X } from "lucide-react";
+import "./recipe-editor.css";
+import { ArrowLeft, ClipboardPaste, ListOrdered, NotebookPen, Plus, ShoppingBasket, Trash2, X } from "lucide-react";
 import type { DragEndEvent } from "@dnd-kit/core";
 import {
   Dialog,
@@ -658,8 +659,9 @@ export function RecipeDialog({
     setReviewSection("details");
   };
 
-  const creationPreviewError =
-    !isEditing && mobileImportPhase === "review"
+  const reviewing = isEditing && editTab === "replace" && replacementPhase === "review";
+  const previewError =
+    reviewing || (!isEditing && mobileImportPhase === "review")
       ? getRecipeCreationPreviewError(currentDraft)
       : null;
 
@@ -1053,6 +1055,25 @@ export function RecipeDialog({
   // Check if there's at least one valid ingredient
   const hasValidIngredients = hasValidRecipeIngredients(ingredientSections);
 
+  const correcting = isEditing && editTab !== "replace" && replacementPhase === "review";
+  const editorScroll = useRef<HTMLDivElement>(null);
+  const focusNotes = useRef(false);
+  useEffect(() => {
+    const panel = editorScroll.current;
+    if (!panel) return;
+    panel.scrollTop = 0;
+    if (focusNotes.current) {
+      focusNotes.current = false;
+      // Radix mounts the newly selected tab after the triggering click.
+      const frame = requestAnimationFrame(() => {
+        panel.querySelector<HTMLTextAreaElement>("#notes-edit")?.focus();
+      });
+      return () => cancelAnimationFrame(frame);
+    } else if (reviewing || (correcting && document.activeElement?.getAttribute("role") !== "tab")) {
+      panel.focus({ preventScroll: true });
+    }
+  }, [editTab, replacementPhase, reviewing, correcting]);
+
   const dialogTitle = isEditing ? "Edit Recipe" : "Add Recipe";
 
   const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
@@ -1271,6 +1292,7 @@ export function RecipeDialog({
         <DialogContent
           onCloseAutoFocus={onCloseAutoFocus}
           hideCloseButton
+          data-recipe-editor={isEditing ? "" : undefined}
           className={
             isEditing || isMobileImportReview
               ? "max-w-6xl w-full sm:w-[calc(100%-2rem)] p-0 gap-0 border border-stone-200 dark:border-zinc-800 shadow-2xl rounded-t-3xl rounded-b-none sm:rounded-3xl overflow-hidden bg-card h-[100dvh] max-h-[100dvh] sm:h-[90vh] sm:max-h-[90vh] flex flex-col !top-0 !translate-y-0 sm:!top-1/2 sm:!-translate-y-1/2"
@@ -1279,55 +1301,20 @@ export function RecipeDialog({
         >
           <DialogTitle className="sr-only">{dialogTitle}</DialogTitle>
           {isEditing && (
-            <div className="sticky top-0 z-20 px-4 sm:px-8 pt-[max(1rem,env(safe-area-inset-top))] pb-4 sm:py-6 flex justify-between items-center border-b border-stone-200 dark:border-zinc-800 flex-shrink-0 bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80">
-              {editTab === "replace" && replacementPhase === "review" ? (
-                <>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="min-h-11 px-0"
-                    disabled={isSubmitting}
-                    onClick={() => setReplacementPhase("input")}
-                  >
-                    <ArrowLeft className="mr-2 h-4 w-4" />
-                    Back to edit
-                  </Button>
-                  <h1 className="font-display text-2xl font-medium">
-                    Preview recipe
-                  </h1>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="min-h-11 px-0"
-                    disabled={isSubmitting}
-                    onClick={() => handleOpenChange(false)}
-                  >
-                    Cancel
-                  </Button>
-                </>
+            <header className="editor-heading">
+              <h1 className="font-display">{reviewing ? "Preview recipe" : "Edit Recipe"}</h1>
+              {reviewing ? (
+                <Button type="button" variant="ghost" disabled={isSubmitting} onClick={() => handleOpenChange(false)}>
+                  Cancel
+                </Button>
               ) : (
-                <>
-                  <div>
-                    <h1 className="font-display text-2xl font-medium text-primary">
-                      Edit Recipe
-                    </h1>
-                    <p className="text-sm text-muted-foreground">
-                      Edit details or replace with recipe text.
-                    </p>
-                  </div>
-                  <DialogClose asChild>
-                    <button
-                      ref={closeButtonRef}
-                      type="button"
-                      className="w-11 h-11 flex items-center justify-center rounded-full hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
-                      aria-label="Close"
-                    >
-                      <X className="h-5 w-5" />
-                    </button>
-                  </DialogClose>
-                </>
+                <DialogClose asChild>
+                  <button ref={closeButtonRef} type="button" aria-label="Close" className="editor-close">
+                    <X aria-hidden className="h-5 w-5" />
+                  </button>
+                </DialogClose>
               )}
-            </div>
+            </header>
           )}
 
           {isMobileImportReview && (
@@ -1683,209 +1670,82 @@ export function RecipeDialog({
               }}
               className="flex flex-1 min-h-0 flex-col"
             >
-              <div
-                hidden={editTab === "replace" && replacementPhase === "review"}
-                className="border-b border-stone-200 bg-card px-4 py-3 dark:border-zinc-800 sm:px-8"
-              >
-                <TabsList className="grid h-auto w-full grid-cols-2 gap-1 rounded-xl bg-muted p-1 sm:inline-grid sm:w-auto sm:grid-cols-4">
-                  <TabsTrigger
-                    value="details"
-                    className="rounded-lg text-xs font-semibold"
-                  >
-                    Details
-                  </TabsTrigger>
-                  <TabsTrigger
-                    value="ingredients"
-                    className="rounded-lg text-xs font-semibold"
-                  >
-                    Ingredients
-                  </TabsTrigger>
-                  <TabsTrigger
-                    value="instructions"
-                    className="rounded-lg text-xs font-semibold"
-                  >
-                    Instructions
-                  </TabsTrigger>
-                  <TabsTrigger
-                    value="replace"
-                    className="rounded-lg text-xs font-semibold"
-                  >
-                    Replace text
-                  </TabsTrigger>
+              <div hidden={reviewing}>
+                <TabsList className="editor-tabs" aria-label="Recipe sections">
+                  {([
+                    ["details", "Details", NotebookPen],
+                    ["ingredients", "Ingredients", ShoppingBasket],
+                    ["instructions", "Instructions", ListOrdered],
+                    ["replace", "Replace text", ClipboardPaste],
+                  ] as const).map(([value, label, Icon]) => (
+                    <TabsTrigger key={value} value={value} disabled={isSubmitting}>
+                      <Icon aria-hidden size={17} />
+                      {label}
+                    </TabsTrigger>
+                  ))}
                 </TabsList>
               </div>
-              <div className="flex-1 min-h-0 overflow-y-auto px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-4 sm:p-6 lg:p-8 scrollbar-recipe-dialog">
-                <TabsContent
-                  value="details"
-                  className="mt-0 data-[state=inactive]:hidden"
-                >
-                  <RecipeFormContent
-                    editSection="details"
-                    name={name}
-                    setName={setName}
-                    category={category}
-                    setCategory={setCategory}
-                    servings={servings}
-                    setServings={setServings}
-                    yieldText={yieldText}
-                    setYieldText={setYieldText}
-                    prepTimeMinutes={prepTimeMinutes}
-                    setPrepTimeMinutes={setPrepTimeMinutes}
-                    cookTimeMinutes={cookTimeMinutes}
-                    setCookTimeMinutes={setCookTimeMinutes}
-                    totalTimeMinutes={totalTimeMinutes}
-                    setTotalTimeMinutes={setTotalTimeMinutes}
-                    tags={tags}
-                    setTags={setTags}
-                    allTags={allTags}
-                    tagCounts={tagCounts}
-                    ingredientSections={ingredientSections}
-                    instructionGroups={instructionGroups}
-                    setInstructionGroups={setInstructionGroups}
-                    notes={notes}
-                    setNotes={setNotes}
-                    categories={categories}
-                    onAddIngredient={handleAddIngredient}
-                    onAddUnsectionedIngredient={handleAddUnsectionedIngredient}
-                    onAddIngredientSection={handleAddIngredientSection}
-                    onIngredientSectionLabelChange={
-                      handleIngredientSectionLabelChange
-                    }
-                    onRemoveIngredientSection={handleRemoveIngredientSection}
-                    onMoveIngredient={handleMoveIngredient}
-                    onRemoveIngredient={handleRemoveIngredient}
-                    onIngredientChange={handleIngredientChange}
-                    onIngredientAlternativesChange={
-                      handleIngredientAlternativesChange
-                    }
-                    onIngredientParsed={handleIngredientParsed}
-                    isEditing={true}
-                    onReorderIngredients={handleReorderIngredients}
-                    onBulkPasteIngredients={handleBulkPasteIngredients}
-                    handleAutoFix={handleAutoFix}
-                    onRemoveExactDuplicates={handleRemoveExactDuplicates}
-                    isWideViewport={isDesktop}
-                    imagePreview={imagePreview}
-                    imageUrl={imageUrl}
-                    onImageSelect={handleImageSelect}
-                    onRemoveImage={handleRemoveImage}
-                    fileInputRef={fileInputRef}
-                  />
-                </TabsContent>
-                <TabsContent
-                  value="ingredients"
-                  className="mt-0 data-[state=inactive]:hidden"
-                >
-                  <RecipeFormContent
-                    editSection="ingredients"
-                    name={name}
-                    setName={setName}
-                    category={category}
-                    setCategory={setCategory}
-                    servings={servings}
-                    setServings={setServings}
-                    yieldText={yieldText}
-                    setYieldText={setYieldText}
-                    prepTimeMinutes={prepTimeMinutes}
-                    setPrepTimeMinutes={setPrepTimeMinutes}
-                    cookTimeMinutes={cookTimeMinutes}
-                    setCookTimeMinutes={setCookTimeMinutes}
-                    totalTimeMinutes={totalTimeMinutes}
-                    setTotalTimeMinutes={setTotalTimeMinutes}
-                    tags={tags}
-                    setTags={setTags}
-                    allTags={allTags}
-                    tagCounts={tagCounts}
-                    ingredientSections={ingredientSections}
-                    instructionGroups={instructionGroups}
-                    setInstructionGroups={setInstructionGroups}
-                    notes={notes}
-                    setNotes={setNotes}
-                    categories={categories}
-                    onAddIngredient={handleAddIngredient}
-                    onAddUnsectionedIngredient={handleAddUnsectionedIngredient}
-                    onAddIngredientSection={handleAddIngredientSection}
-                    onIngredientSectionLabelChange={
-                      handleIngredientSectionLabelChange
-                    }
-                    onRemoveIngredientSection={handleRemoveIngredientSection}
-                    onMoveIngredient={handleMoveIngredient}
-                    onRemoveIngredient={handleRemoveIngredient}
-                    onIngredientChange={handleIngredientChange}
-                    onIngredientAlternativesChange={
-                      handleIngredientAlternativesChange
-                    }
-                    onIngredientParsed={handleIngredientParsed}
-                    isEditing={true}
-                    onReorderIngredients={handleReorderIngredients}
-                    onBulkPasteIngredients={handleBulkPasteIngredients}
-                    handleAutoFix={handleAutoFix}
-                    onRemoveExactDuplicates={handleRemoveExactDuplicates}
-                    isWideViewport={isDesktop}
-                    imagePreview={imagePreview}
-                    imageUrl={imageUrl}
-                    onImageSelect={handleImageSelect}
-                    onRemoveImage={handleRemoveImage}
-                    fileInputRef={fileInputRef}
-                  />
-                </TabsContent>
-                <TabsContent
-                  value="instructions"
-                  className="mt-0 data-[state=inactive]:hidden"
-                >
-                  <RecipeFormContent
-                    editSection="instructions"
-                    name={name}
-                    setName={setName}
-                    category={category}
-                    setCategory={setCategory}
-                    servings={servings}
-                    setServings={setServings}
-                    yieldText={yieldText}
-                    setYieldText={setYieldText}
-                    prepTimeMinutes={prepTimeMinutes}
-                    setPrepTimeMinutes={setPrepTimeMinutes}
-                    cookTimeMinutes={cookTimeMinutes}
-                    setCookTimeMinutes={setCookTimeMinutes}
-                    totalTimeMinutes={totalTimeMinutes}
-                    setTotalTimeMinutes={setTotalTimeMinutes}
-                    tags={tags}
-                    setTags={setTags}
-                    allTags={allTags}
-                    tagCounts={tagCounts}
-                    ingredientSections={ingredientSections}
-                    instructionGroups={instructionGroups}
-                    setInstructionGroups={setInstructionGroups}
-                    notes={notes}
-                    setNotes={setNotes}
-                    categories={categories}
-                    onAddIngredient={handleAddIngredient}
-                    onAddUnsectionedIngredient={handleAddUnsectionedIngredient}
-                    onAddIngredientSection={handleAddIngredientSection}
-                    onIngredientSectionLabelChange={
-                      handleIngredientSectionLabelChange
-                    }
-                    onRemoveIngredientSection={handleRemoveIngredientSection}
-                    onMoveIngredient={handleMoveIngredient}
-                    onRemoveIngredient={handleRemoveIngredient}
-                    onIngredientChange={handleIngredientChange}
-                    onIngredientAlternativesChange={
-                      handleIngredientAlternativesChange
-                    }
-                    onIngredientParsed={handleIngredientParsed}
-                    isEditing={true}
-                    onReorderIngredients={handleReorderIngredients}
-                    onBulkPasteIngredients={handleBulkPasteIngredients}
-                    handleAutoFix={handleAutoFix}
-                    onRemoveExactDuplicates={handleRemoveExactDuplicates}
-                    isWideViewport={isDesktop}
-                    imagePreview={imagePreview}
-                    imageUrl={imageUrl}
-                    onImageSelect={handleImageSelect}
-                    onRemoveImage={handleRemoveImage}
-                    fileInputRef={fileInputRef}
-                  />
-                </TabsContent>
+              <div ref={editorScroll} tabIndex={-1} className="editor-scroll scrollbar-recipe-dialog">
+                {(["details", "ingredients", "instructions"] as const).map(section => (
+                  <TabsContent
+                    key={section}
+                    value={section}
+                    className="mt-0 data-[state=inactive]:hidden"
+                  >
+                    <RecipeFormContent
+                      editSection={section}
+                      name={name}
+                      setName={setName}
+                      category={category}
+                      setCategory={setCategory}
+                      servings={servings}
+                      setServings={setServings}
+                      yieldText={yieldText}
+                      setYieldText={setYieldText}
+                      prepTimeMinutes={prepTimeMinutes}
+                      setPrepTimeMinutes={setPrepTimeMinutes}
+                      cookTimeMinutes={cookTimeMinutes}
+                      setCookTimeMinutes={setCookTimeMinutes}
+                      totalTimeMinutes={totalTimeMinutes}
+                      setTotalTimeMinutes={setTotalTimeMinutes}
+                      tags={tags}
+                      setTags={setTags}
+                      allTags={allTags}
+                      tagCounts={tagCounts}
+                      ingredientSections={ingredientSections}
+                      instructionGroups={instructionGroups}
+                      setInstructionGroups={setInstructionGroups}
+                      notes={notes}
+                      setNotes={setNotes}
+                      categories={categories}
+                      onAddIngredient={handleAddIngredient}
+                      onAddUnsectionedIngredient={handleAddUnsectionedIngredient}
+                      onAddIngredientSection={handleAddIngredientSection}
+                      onIngredientSectionLabelChange={
+                        handleIngredientSectionLabelChange
+                      }
+                      onRemoveIngredientSection={handleRemoveIngredientSection}
+                      onMoveIngredient={handleMoveIngredient}
+                      onRemoveIngredient={handleRemoveIngredient}
+                      onIngredientChange={handleIngredientChange}
+                      onIngredientAlternativesChange={
+                        handleIngredientAlternativesChange
+                      }
+                      onIngredientParsed={handleIngredientParsed}
+                      isEditing={true}
+                      onReorderIngredients={handleReorderIngredients}
+                      onBulkPasteIngredients={handleBulkPasteIngredients}
+                      handleAutoFix={handleAutoFix}
+                      onRemoveExactDuplicates={handleRemoveExactDuplicates}
+                      isWideViewport={isDesktop}
+                      imagePreview={imagePreview}
+                      imageUrl={imageUrl}
+                      onImageSelect={handleImageSelect}
+                      onRemoveImage={handleRemoveImage}
+                      fileInputRef={fileInputRef}
+                    />
+                  </TabsContent>
+                ))}
                 <TabsContent
                   value="replace"
                   className="mt-0 data-[state=inactive]:hidden"
@@ -1895,6 +1755,16 @@ export function RecipeDialog({
                       updated={currentDraft}
                       unparsed={replacementUnparsed}
                       warnings={replacementWarnings}
+                      onEdit={isSubmitting ? undefined : (section) => {
+                        setSaveError(null);
+                        setEditTab(section);
+                      }}
+                      onEditNotes={() => {
+                        focusNotes.current = true;
+                        setSaveError(null);
+                        setEditTab("details");
+                      }}
+                      onEditSource={isSubmitting ? undefined : () => setReplacementPhase("input")}
                     />
                   ) : (
                     <RecipeImportSection
@@ -1943,6 +1813,7 @@ export function RecipeDialog({
             isMobileImportInput ||
             isMobileImportReview) && (
             <DialogFooter
+              data-editor-footer={isEditing ? "" : undefined}
               className={
                 isEditing || isMobileImportReview
                   ? "sticky bottom-0 z-20 px-4 sm:px-8 py-4 sm:py-6 pb-[max(1rem,env(safe-area-inset-bottom))] bg-muted/85 dark:bg-zinc-900/85 border-t border-stone-200 dark:border-zinc-800 backdrop-blur supports-[backdrop-filter]:bg-muted/70 flex flex-col items-end flex-shrink-0"
@@ -1957,7 +1828,11 @@ export function RecipeDialog({
                   {saveError}
                 </p>
               )}
-              {isEditing && editTab === "replace" ? (
+              {correcting ? (
+                <Button type="button" className="w-full" disabled={isSubmitting} onClick={() => setEditTab("replace")}>
+                  Return to preview
+                </Button>
+              ) : isEditing && editTab === "replace" ? (
                 <div className="w-full space-y-2">
                   <div className="flex w-full gap-3">
                     <Button
@@ -1987,8 +1862,10 @@ export function RecipeDialog({
                         isSubmitting ||
                         !rawSource.trim() ||
                         (replacementPhase === "review" &&
-                          (replacementUnparsed.length > 0 ||
+                          (previewError !== null ||
+                            replacementUnparsed.length > 0 ||
                             replacementSource !== rawSource ||
+                            !category ||
                             !name.trim() ||
                             !hasValidIngredients))
                       }
@@ -2047,7 +1924,7 @@ export function RecipeDialog({
                       !category ||
                       !hasValidIngredients ||
                       creationUnparsed.length > 0 ||
-                      creationPreviewError !== null ||
+                      previewError !== null ||
                       isSubmitting
                     }
                     className="flex-1"
@@ -2086,7 +1963,11 @@ export function RecipeDialog({
                     : "Choose a category in Details."}
                 </p>
               )}
+              {reviewing && (!name.trim() || !category) && (
+                <p role="status">Check the recipe name and category in Details.</p>
+              )}
               {!isMobileImportInput &&
+                !(isEditing && editTab === "replace" && !reviewing) &&
                 !hasValidIngredients &&
                 !isSubmitting && (
                   <p className="text-xs text-muted-foreground text-right mt-1">
@@ -2378,7 +2259,7 @@ function RecipeFormContent({
     if (activeEditSection === "details") {
       return (
         <div className="grid gap-6 lg:grid-cols-[minmax(18rem,0.85fr)_minmax(0,1.15fr)]">
-          <div className="space-y-6">
+          <div className="editor-photo">
             <RecipeImageField
               variant="edit"
               imagePreview={imagePreview}
@@ -2389,7 +2270,7 @@ function RecipeFormContent({
             />
           </div>
           <div className="space-y-6">
-            <div className="rounded-2xl border border-stone-200 bg-background p-4 dark:border-zinc-800 sm:p-6">
+            <div className="editor-fields">
               <RecipeMetadataSection
                 variant="edit"
                 name={name}

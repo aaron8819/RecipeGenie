@@ -536,26 +536,26 @@ function SortableIngredientRow({
         )}
       >
         {stackedGroupBadge}
-        <div className="grid min-w-0 grid-cols-[40px_minmax(0,1fr)_40px] items-center gap-x-1 gap-y-1 sm:grid-cols-[40px_minmax(0,2fr)_76px_120px_minmax(0,1.2fr)_40px] sm:gap-x-2 sm:gap-y-2">
+        <div className="grid min-w-0 grid-cols-[40px_80px_minmax(0,1fr)_40px] items-center gap-1 sm:grid-cols-[40px_76px_112px_minmax(0,2fr)_minmax(0,1.2fr)_40px] sm:gap-2">
           <div className="row-start-1">{dragHandle}</div>
-          <div className="col-start-2 row-start-1 min-w-0">{itemInput}</div>
-          <div className="col-span-2 col-start-2 row-start-2 grid min-w-0 grid-cols-[64px_80px_minmax(0,1fr)] items-center gap-1.5 sm:contents">
-            <div className="min-w-0 sm:col-start-3 sm:row-start-1">{amountInput}</div>
-            <div className="min-w-0 sm:col-start-4 sm:row-start-1">{unitInput}</div>
-            <div className="hidden min-w-0 sm:col-start-5 sm:row-start-1 sm:block">{modifierInput}</div>
+          <div className="col-start-2 row-start-1 min-w-0 font-semibold text-primary">{amountInput}</div>
+          <div className="col-start-2 row-start-2 min-w-0 sm:col-start-3 sm:row-start-1">{unitInput}</div>
+          <div className="col-start-3 row-start-1 min-w-0 sm:col-start-4">{itemInput}</div>
+          <div className="hidden min-w-0 sm:col-start-5 sm:row-start-1 sm:block">{modifierInput}</div>
+          <div className="col-span-2 col-start-3 row-start-2 min-w-0 sm:hidden">
             <button type="button"
               aria-label={`Edit prep for ingredient ${index + 1}`}
               title={ingredient.modifier || 'Add prep'}
               onClick={() => setMobilePrepOpen(true)}
               className={cn(
-                "flex h-11 min-w-0 items-center rounded-lg px-1 text-left text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:hidden",
+                "flex h-11 w-full min-w-0 items-center rounded-lg px-1 text-left text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:hidden",
                 ingredient.modifier ? "text-foreground" : "font-semibold text-primary"
               )}
             >
               <span className="truncate">{ingredient.modifier ? `Prep: ${ingredient.modifier}` : '+ Prep'}</span>
             </button>
           </div>
-          <div className="col-start-3 row-start-1 sm:col-start-6">{actions}</div>
+          <div className="col-start-4 row-start-1 sm:col-start-6">{actions}</div>
           {mobilePrepOpen && (
             <div className="col-span-2 col-start-2 row-start-3 min-w-0 sm:hidden">
               <Input
@@ -820,11 +820,11 @@ export function SortableIngredientList({
           </div>
         ) : editDocumentLayout ? (
           <div>
-            <div className="hidden grid-cols-[40px_minmax(0,2fr)_76px_120px_minmax(0,1.2fr)_40px] gap-2 px-1 pb-1 text-[10px] font-bold uppercase text-muted-foreground sm:grid">
+            <div className="hidden grid-cols-[40px_76px_112px_minmax(0,2fr)_minmax(0,1.2fr)_40px] gap-2 px-1 pb-1 text-[10px] font-bold uppercase text-muted-foreground sm:grid">
               <span aria-hidden="true" />
-              <span>Ingredient</span>
               <span>Amount</span>
               <span>Unit</span>
+              <span>Ingredient</span>
               <span>Prep</span>
               <span aria-hidden="true" />
             </div>

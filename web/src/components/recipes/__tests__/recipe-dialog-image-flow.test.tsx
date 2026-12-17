@@ -544,6 +544,86 @@ describe("RecipeDialog image orchestration", () => {
       ))
     }
   })
+  it("shows detected counts after Paste and clears clipboard feedback on manual edits", async () => {
+    const original = Object.getOwnPropertyDescriptor(navigator, "clipboard")
+    const source = "# Rice\nIngredients:\n1 cup rice\nInstructions:\n1. Cook."
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { readText: vi.fn().mockResolvedValue(source) },
+    })
+    try {
+      render(<RecipeDialog open onOpenChange={vi.fn()} recipe={recipeFixture()} categories={["Dinner"]} />)
+      fireEvent.click(screen.getByRole("tab", { name: "Replace text" }))
+      fireEvent.click(screen.getByRole("button", { name: "Paste" }))
+      await screen.findByText("Text pasted. Review before saving.")
+      expect(screen.getByTestId("replacement-input")).toHaveTextContent("1 ingredient · 1 step detected")
+      fireEvent.change(screen.getByLabelText("Recipe text"), { target: { value: source + "\n2. Serve." } })
+      expect(screen.getByTestId("replacement-input")).toHaveTextContent("1 ingredient · 2 steps detected")
+      expect(screen.queryByText(/Text pasted/)).not.toBeInTheDocument()
+    } finally {
+      if (original) Object.defineProperty(navigator, "clipboard", original)
+      else Reflect.deleteProperty(navigator, "clipboard")
+    }
+  })
+
+  it("reviews corrections across sections and only writes on the final save", async () => {
+    const recipe = recipeFixture({ tags: ["weeknight"], notes: ["Keep chilled."] })
+    render(<RecipeDialog open onOpenChange={vi.fn()} recipe={recipe} categories={["Dinner"]} />)
+    const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }))
+    const source = "# Lemon Orzo\nIngredients:\n1 cup orzo\nInstructions:\n1. Cook."
+    fireEvent.click(screen.getByRole("tab", { name: "Replace text" }))
+    fireEvent.change(screen.getByLabelText("Recipe text"), { target: { value: source } })
+    click("Review changes")
+    const draft = () => screen.getByTestId("replacement-draft")
+    expect(draft().querySelector("li strong")).toHaveTextContent("1 cup")
+    expect(draft()).toHaveTextContent("Keep chilled.")
+    expect(draft()).toHaveTextContent("weeknight")
+    click("Edit ingredients")
+    fireEvent.change(screen.getByLabelText("Ingredient 1"), { target: { value: "pasta" } })
+    click("Return to preview")
+    click("Edit instructions")
+    fireEvent.change(screen.getByLabelText("Instructions"), { target: { value: "Simmer gently." } })
+    click("Return to preview")
+    click("Edit notes")
+    expect(screen.getAllByLabelText("Notes")[0]).toHaveValue("Keep chilled.")
+    click("Return to preview")
+    click("Edit details")
+    fireEvent.change(screen.getByLabelText("Recipe Name"), { target: { value: "Lemon Pasta" } })
+    click("Return to preview")
+    click("Back to edit")
+    expect(screen.getByLabelText("Recipe text")).toHaveValue(source)
+    click("Review changes")
+    expect(draft()).toHaveTextContent("Lemon Pasta")
+    expect(draft()).toHaveTextContent("1 cup pasta")
+    expect(draft()).toHaveTextContent("Simmer gently.")
+    expect(updateRecipeMutateAsync).not.toHaveBeenCalled()
+    click("Save changes")
+    await waitFor(() => expect(updateRecipeMutateAsync).toHaveBeenCalledTimes(1))
+    const payload = updateRecipeMutateAsync.mock.calls[0][0]
+    expect(payload).toMatchObject({ updates: {
+      name: "Lemon Pasta",
+      ingredient_sections: [{ ingredients: [{ item: "pasta" }] }],
+      instruction_sections: [{ steps: ["Simmer gently."] }],
+    } })
+    // Unchanged notes are retained by omitting them from the update patch.
+    expect(payload).not.toHaveProperty("updates.notes")
+  })
+
+  it("keeps unmatched source visible and blocks saving through a correction round trip", () => {
+    render(<RecipeDialog open onOpenChange={vi.fn()} recipe={recipeFixture()} categories={["Dinner"]} />)
+    const source = "# Rice\nIngredients:\n1 cup rice\nInstructions:\n1. Cook.\n\n## Nutrition\nProtein 10g"
+    fireEvent.click(screen.getByRole("tab", { name: "Replace text" }))
+    fireEvent.change(screen.getByLabelText("Recipe text"), { target: { value: source } })
+    fireEvent.click(screen.getByRole("button", { name: "Review changes" }))
+    expect(screen.getByTestId("replacement-review")).toHaveTextContent("Protein 10g")
+    fireEvent.click(screen.getByRole("button", { name: "Edit instructions" }))
+    fireEvent.click(screen.getByRole("button", { name: "Return to preview" }))
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled()
+    fireEvent.click(screen.getByRole("button", { name: "Fix in text" }))
+    expect(screen.getByLabelText("Recipe text")).toHaveValue(source)
+    expect(updateRecipeMutateAsync).not.toHaveBeenCalled()
+  })
+
   it("uploads a selected image through the storage hook before creating a new recipe", async () => {
     const onOpenChange = vi.fn();
     const onRecipeCreated = vi.fn();

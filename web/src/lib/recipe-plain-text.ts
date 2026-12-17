@@ -15,11 +15,17 @@ export function readableRecipeQuantity(text: string): string {
       `${whole ? `${whole} ` : ''}${FRACTIONS[fraction]}`)
 }
 
-export function recipeIngredientText(ingredient: Ingredient, basis: number, yieldValue: number): string {
+export function recipeIngredientParts(ingredient: Ingredient, basis: number, yieldValue: number) {
   const quantity = readableRecipeQuantity(formatRecipeQuantity(ingredient, basis, yieldValue).text)
-  return [quantity, ingredient.item].filter(Boolean).join(' ') +
+  const description = ingredient.item +
     (ingredient.modifier ? `, ${ingredient.modifier}` : '') +
     (ingredient.alternatives?.length ? ` (or ${ingredient.alternatives.join(' or ')})` : '')
+  return { quantity, description }
+}
+
+export function recipeIngredientText(ingredient: Ingredient, basis: number, yieldValue: number): string {
+  const { quantity, description } = recipeIngredientParts(ingredient, basis, yieldValue)
+  return [quantity, description].filter(Boolean).join(' ')
 }
 
 export function recipePlainText(recipe: Recipe, selectedYield = getScalingBasis(recipe.yield_metadata, recipe.servings)): string {
