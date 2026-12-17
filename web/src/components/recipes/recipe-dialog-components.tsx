@@ -33,7 +33,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { clampRecipeServings } from "./recipe-dialog.defaults";
 import type { Ingredient, RecipeInstructionGroup } from "@/types/database";
 import type { ParsedRecipe } from "@/lib/recipe-parser";
-import { formatRecipeQuantity } from "@/lib/recipe-quantity";
+import { formatRecipeQuantity, readingAlternatives } from "@/lib/recipe-quantity";
 import { readableRecipeQuantity } from "@/lib/recipe-plain-text";
 import { getIngredientDisplayUnit } from "@/lib/ingredient-units";
 import {
@@ -267,9 +267,10 @@ function formatIngredientAmount(ingredient: Ingredient): string {
 }
 
 function formatIngredientText(ingredient: Ingredient): string {
+  const choices = readingAlternatives(ingredient);
   const alternatives =
-    ingredient.alternatives && ingredient.alternatives.length > 0
-      ? ` or ${ingredient.alternatives.join(" or ")}`
+    choices?.length
+      ? ` or ${choices.join(" or ")}`
       : "";
   const modifier = ingredient.modifier ? `, ${ingredient.modifier}` : "";
 

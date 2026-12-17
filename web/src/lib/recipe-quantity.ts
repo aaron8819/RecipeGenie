@@ -138,9 +138,11 @@ export type IngredientQuantityResolution = {
   authoredUnit: string
   packageV1?: PackageV1
   provenance: QuantitySourceV1 | "missing"
+  sourceConflict?: string
 }
 
 export type FormattedRecipeQuantity = {
+  sourceConflict?: string
   text: string
   hardToMeasure: boolean
   approximate: boolean
@@ -1061,29 +1063,76 @@ function cloneQuantitySource(
   return { ...quantity, source }
 }
 
+// Only reconstruct a kitchen fraction if it round-trips to the exact stored
+// number. A decimal approximation or an edited amount must never be rounded.
+function legacyQuantity(amount: NonNullable<Ingredient["amount"]>) {
+  const quantity = parseQuantityV1(String(amount), "legacy-synthesized")
+  if (quantity.kind !== "unparsed" || typeof amount !== "number" || !Number.isFinite(amount))
+    return quantity
+  for (const denominator of [3, 6, 12, 24]) {
+    const numerator = Math.round(amount * denominator)
+    if (numerator > 0 && Number.isSafeInteger(numerator) && numerator / denominator === amount)
+      return parseQuantityV1(numerator + "/" + denominator, "legacy-synthesized")
+  }
+  return quantity
+}
+
+// Keep the saved primary and repair only a dangling, source-confirmed choice.
+export function sugarChoices(text: string) {
+  const match = /^sugar \((brown|palm|white|granulated|coconut) or (brown|palm|white|granulated|coconut)\)$/i.exec(text)
+  if (!match || match[1].toLowerCase() === match[2].toLowerCase()) return
+  return [match[1] + " sugar", match[2] + " sugar"]
+}
+
+function recoveredSugarAlternative(ingredient: Ingredient, rest: string) {
+  const choices = sugarChoices(rest)
+  if (!choices || ingredient.alternatives?.length !== 1 ||
+      ingredient.alternatives[0].toLowerCase() !== choices[1].split(" ")[0] + ")") return
+  const primary = ingredient.item.toLowerCase()
+  if (choices.includes(primary)) return choices.find(choice => choice !== primary)
+}
+
+export function readingAlternatives(ingredient: Ingredient) {
+  if (ingredient.originalText && ingredient.alternatives?.[0]?.endsWith(")")) {
+    const parsed = parseIngredientQuantityPrefix(ingredient.originalText)
+    const other = parsed && recoveredSugarAlternative(ingredient, parsed.rest.toLowerCase())
+    if (other) return [other]
+  }
+  return ingredient.alternatives
+}
+
+// Older imports stored either an endpoint or the midpoint. Some also put
+// the whole range in the unit field. Never use a range from a different item.
+function matchesLegacyRange(ingredient: Ingredient, parsed: ParsedIngredientQuantityPrefix) {
+  const range = parsed.quantityV1
+  if (range.kind !== "range" || parsed.packageV1 || ingredient.packageV1 ||
+      ingredient.quantityV1 || typeof ingredient.amount !== "number") return false
+  const start = rationalToNumber(range.start)
+  const end = rationalToNumber(range.end)
+  if (start == null || end == null ||
+      ![start, end, (start + end) / 2].includes(ingredient.amount)) return false
+  const unit = ingredient.unit ?? ""
+  if (normalizeRecipeUnit(unit) !== normalizeRecipeUnit(parsed.unit)) {
+    const stored = parseIngredientQuantityPrefix(unit)
+    if (!stored || stored.rest || stored.packageV1 || stored.unit !== parsed.unit ||
+        !sameQuantityValue(range, stored.quantityV1) || ingredient.amount !== start) return false
+  }
+  const rest = parsed.rest.toLowerCase().trim()
+  const name = [ingredient.item, ...(ingredient.alternatives ?? [])].join(" or ").toLowerCase().trim()
+  if (!name) return false
+  return rest === name || rest === name + ", " + ingredient.modifier?.toLowerCase() ||
+    rest === name + " (plus more to taste)" ||
+    (recoveredSugarAlternative(ingredient, rest) !== undefined)
+}
+
 export function resolveIngredientQuantity(
   ingredient: Ingredient
 ): IngredientQuantityResolution {
+  let sourceConflict: string | undefined
   const quantity = normalizeQuantityV1(ingredient.quantityV1)
   const packageV1 = normalizePackageV1(ingredient.packageV1)
-  if (quantity) {
-    return {
-      quantity,
-      authoredUnit:
-        typeof ingredient.authoredUnit === "string"
-          ? ingredient.authoredUnit
-          : typeof ingredient.unit === "string"
-            ? ingredient.unit
-            : "",
-      packageV1:
-        packageV1 && sameQuantityValue(quantity, packageV1.count)
-          ? packageV1
-          : undefined,
-      provenance: quantity.source,
-    }
-  }
-
   if (
+    (!quantity || quantity.source === "legacy-synthesized") &&
     typeof ingredient.originalText === "string" &&
     ingredient.originalText.length <=
       RECIPE_QUANTITY_LIMITS.authoredYieldLength * 8
@@ -1102,9 +1151,9 @@ export function resolveIngredientQuantity(
       )
     if (
       parsed?.confidence === "high" &&
-      quantityMatchesLegacy(parsed.quantityV1, ingredient.amount) &&
-      unitMatches &&
-      (!currentItem || originalRest.includes(currentItem))
+      !quantity && (matchesLegacyRange(ingredient, parsed) ||
+        (quantityMatchesLegacy(parsed.quantityV1, ingredient.amount) &&
+          unitMatches && (!currentItem || originalRest.includes(currentItem))))
     ) {
       return {
         quantity: cloneQuantitySource(parsed.quantityV1, "original-text"),
@@ -1113,15 +1162,38 @@ export function resolveIngredientQuantity(
         provenance: "original-text",
       }
     }
+    if (parsed?.confidence === "high" && parsed.quantityV1.kind === "exact" &&
+        !parsed.packageV1 && unitMatches && currentItem && currentItem === originalRest &&
+        (quantity?.kind === "exact"
+          ? !sameRational(quantity.value, parsed.quantityV1.value)
+          : !quantity && typeof ingredient.amount === "number" &&
+            !quantityMatchesLegacy(parsed.quantityV1, ingredient.amount))) {
+      sourceConflict = [parsed.quantityV1.authored, parsed.authoredUnit].filter(Boolean).join(" ")
+    }
+  }
+
+  if (quantity) {
+    return {
+      quantity,
+      ...(sourceConflict && { sourceConflict }),
+      authoredUnit:
+        typeof ingredient.authoredUnit === "string"
+          ? ingredient.authoredUnit
+          : typeof ingredient.unit === "string"
+            ? ingredient.unit
+            : "",
+      packageV1:
+        packageV1 && sameQuantityValue(quantity, packageV1.count)
+          ? packageV1
+          : undefined,
+      provenance: quantity.source,
+    }
   }
 
   if (ingredient.amount != null) {
-    const synthesized = parseQuantityV1(
-      String(ingredient.amount),
-      "legacy-synthesized"
-    )
     return {
-      quantity: synthesized,
+      ...(sourceConflict && { sourceConflict }),
+      quantity: legacyQuantity(ingredient.amount),
       authoredUnit:
         typeof ingredient.unit === "string" ? ingredient.unit : "",
       provenance: "legacy-synthesized",
@@ -1681,11 +1753,14 @@ export function formatRecipeQuantity(
   }
 
   const scaled = scaleQuantity(resolved.quantity, ratio)
-  return formatScaledQuantity(
+  const formatted = formatScaledQuantity(
     scaled,
     resolved.authoredUnit ||
       (typeof ingredient.unit === "string" ? ingredient.unit : "")
   )
+  return resolved.sourceConflict
+    ? { ...formatted, sourceConflict: resolved.sourceConflict }
+    : formatted
 }
 
 export function assertRecipeScalingFeasible(

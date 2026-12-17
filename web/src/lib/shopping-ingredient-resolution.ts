@@ -18,6 +18,7 @@ import {
   parseRationalLexeme,
   parseQuantityV1,
   rationalToNumber,
+  readingAlternatives,
   resolveIngredientQuantity,
   scalePackageV1,
   scaleQuantityV1,
@@ -171,7 +172,9 @@ export function resolveShoppingIngredient({
       : null
   const compatibilityUnit = exactPackage
     ? `${exactPackage.type} (${exactPackage.size.lexeme} ${exactPackage.size.authoredUnit})`
-    : ingredient.unit || ""
+    : structuredQuantity?.kind === "range" && resolved.provenance === "original-text"
+      ? resolved.authoredUnit
+      : ingredient.unit || ""
   const requestedQuantityKind: ShoppingQuantityKind | undefined = exactPackage
     ? 'package'
     : structuredQuantity?.kind === 'range'
@@ -200,7 +203,7 @@ export function resolveShoppingIngredient({
     ? purchase.purchaseQuantity ?? 0
     : (purchase.purchaseQuantity ?? 0) * scale
   const purchaseUnit = normalizeUnit(purchase.purchaseUnit || "")
-  const alternativeSemantics = ingredient.alternatives
+  const alternativeSemantics = readingAlternatives(ingredient)
     ?.map((alternative) => resolveShoppingIngredientSemantics({ item: alternative }))
   const alternatives = alternativeSemantics
     ?.map((alternative) => alternative.purchaseName)

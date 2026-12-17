@@ -27,6 +27,7 @@ import {
   parseQuantityV1,
   parseYieldMetadata,
   quantityToPersistenceAmount,
+  readingAlternatives,
   resolveIngredientQuantity,
 } from "@/lib/recipe-quantity";
 import {
@@ -338,7 +339,10 @@ export function normalizeRecipeIngredient(
   const safeIngredient =
     normalizeIngredient(ingredient, "hydrate") || EMPTY_RECIPE_INGREDIENT;
   const item = normalizeIngredientWhitespace(safeIngredient.item);
-  const normalizedUnit = normalizeIngredientUnit(safeIngredient.unit);
+  const resolved = resolveIngredientQuantity(safeIngredient);
+  const recoveredUnit = !safeIngredient.quantityV1 && resolved.quantity?.kind === "range" &&
+    resolved.provenance === "original-text" ? resolved.authoredUnit : undefined;
+  const normalizedUnit = normalizeIngredientUnit(recoveredUnit ?? safeIngredient.unit);
   const unit =
     normalizedUnit ||
     (item && hasIngredientAmount(safeIngredient.amount)
@@ -346,7 +350,7 @@ export function normalizeRecipeIngredient(
       : "");
   const groupLabel = normalizeIngredientWhitespace(safeIngredient.groupLabel);
   const modifier = normalizeIngredientWhitespace(safeIngredient.modifier);
-  const alternatives = safeIngredient.alternatives
+  const alternatives = readingAlternatives(safeIngredient)
     ?.map((alternative) => normalizeIngredientWhitespace(alternative))
     .filter(Boolean);
 
@@ -354,7 +358,6 @@ export function normalizeRecipeIngredient(
     typeof safeIngredient.amount === "string"
       ? parseQuantityV1(safeIngredient.amount)
       : null;
-  const resolved = resolveIngredientQuantity(safeIngredient);
   const structuredQuantity = isValidQuantityV1(safeIngredient.quantityV1)
     ? safeIngredient.quantityV1
     : null;
@@ -376,6 +379,7 @@ export function normalizeRecipeIngredient(
         : safeIngredient.amount,
     quantityV1,
     authoredUnit:
+      recoveredUnit ||
       normalizeIngredientWhitespace(safeIngredient.authoredUnit) ||
       normalizeIngredientWhitespace(safeIngredient.unit) ||
       undefined,

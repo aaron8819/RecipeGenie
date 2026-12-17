@@ -10,6 +10,7 @@ import {
 } from "@/lib/ingredient-units"
 import {
   parseIngredientQuantityPrefix,
+  sugarChoices,
   RECIPE_QUANTITY_LIMITS,
   parseQuantityV1,
   parseYieldMetadata,
@@ -1605,6 +1606,8 @@ function extractModifier(item: string): { item: string; modifier: string | null 
 }
 
 function extractAlternatives(item: string): { item: string; alternatives?: string[] } {
+  const choices = sugarChoices(item)
+  if (choices) return { item: choices[0], alternatives: choices.slice(1) }
   const commaSuffix = classifyIngredientCommaSuffix(item)
   if (commaSuffix && commaSuffix.segmentCount > 1) {
     return { item }
@@ -1638,7 +1641,8 @@ function extractAlternatives(item: string): { item: string; alternatives?: strin
   }
   if (hasCommaChoiceSyntax) return { item }
 
-  const alternativeMatch = item.match(/^(.+?)\s+\bor\b\s+(.+)$/i)
+  // Parenthesized preparation choices belong to the item on either side.
+  const alternativeMatch = item.match(/^((?:[^()]|\([^()]*\))+?)\s+or\s+(.+)$/i)
   if (!alternativeMatch) {
     return { item }
   }

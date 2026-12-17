@@ -34,6 +34,32 @@ describe("resolveShoppingIngredient", () => {
     expect(ingredient).toEqual(original)
   })
 
+  it("uses the recovered alternative without changing the primary purchase", () => {
+    const result = resolveShoppingIngredient({
+      ingredient: {
+        item: "brown sugar", amount: 1.5, unit: "tsp", alternatives: ["brown)"],
+        originalText: "1–2 tsp sugar (palm or brown)",
+      },
+      recipeId: "recipe-a",
+    })
+    expect(result.purchaseKey).toBe("brown sugar")
+    expect(result.displayName).toBe("brown sugar (or palm sugar)")
+    expect(result.pantryMatchKeys).toEqual(["brown sugar", "palm sugar"])
+  })
+
+  it("separates a recovered range from the legacy purchase unit", () => {
+    const result = resolveShoppingIngredient({
+      ingredient: { item: "water", amount: 1, unit: "1-2 tbsp", originalText: "1–2 tbsp water" },
+      recipeId: "recipe-a",
+      scale: 2,
+    })
+    expect(result.purchaseKey).toBe("water")
+    expect(result.quantity).toMatchObject({
+      unit: "tbsp",
+      exactQuantityV1: { kind: "range", start: { numerator: "2" }, end: { numerator: "4" } },
+    })
+  })
+
   it("retains exact range/package metadata and separates their aggregate identities", () => {
     const range = parseIngredientLine("1-2 cups milk")
     const packaged = parseIngredientLine("2 (14 oz) cans tomatoes")

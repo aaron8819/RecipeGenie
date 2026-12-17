@@ -24,6 +24,7 @@ import {
 } from '@/lib/shopping-selection';
 import {
   formatRecipeQuantity,
+  readingAlternatives,
   getScalingBasis,
   getSelectedYieldText,
   RECIPE_QUANTITY_LIMITS,
@@ -443,14 +444,18 @@ function SelectionForm({
                     const alternative = legacyShoppingChoice(ingredient)?.alternative;
                     const ownedAlternative = alternative && !reasons[recipe.id][index].includes('In pantry') &&
                       pantryItems.some(row => row.item.trim().toLowerCase() === alternative);
+                    const alternatives = readingAlternatives(ingredient);
+                    let sourceConflict: string | undefined;
                     let quantity = 'Review yield';
                     if (validYield) {
                       try {
-                        quantity = formatRecipeQuantity(
+                        const formatted = formatRecipeQuantity(
                           ingredient,
                           basis,
                           draft.selection.selectedYield,
-                        ).text;
+                        );
+                        quantity = formatted.text;
+                        sourceConflict = formatted.sourceConflict;
                       } catch {
                         quantity = 'Quantity cannot be scaled';
                       }
@@ -480,6 +485,11 @@ function SelectionForm({
                         />
                         <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                           <span>{ingredient.item}</span>
+                          {sourceConflict && (
+                            <span className="block text-xs text-foreground/80">
+                              Check amount. Original recipe says {sourceConflict} before scaling.
+                            </span>
+                          )}
                           {!!reasons[recipe.id][index]?.length && (
                             <span className={single ? 'mt-1 block w-fit rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary' : 'block text-xs text-foreground/80'}>
                               {reasons[recipe.id][index].join(' · ')}
@@ -493,9 +503,9 @@ function SelectionForm({
                               {ingredient.modifier}{ownedAlternative && ' (in pantry)'}
                             </span>
                           )}
-                          {!!ingredient.alternatives?.length && (
+                          {!!alternatives?.length && (
                             <span className="block text-xs text-foreground/80">
-                              or {ingredient.alternatives.join(' or ')}
+                              or {alternatives.join(' or ')}
                             </span>
                           )}
                         </span>

@@ -15,6 +15,7 @@ import {
   instructionAmounts,
   type InstructionStep,
 } from "@/lib/recipe-instruction-quantities"
+import { readingAlternatives } from "@/lib/recipe-quantity"
 import { eggName, readingIngredient, readingQuantity } from "@/lib/recipe-reading-quantity"
 import { RecipeCookingGuide } from "./recipe-cooking-guide"
 import Image from "next/image"
@@ -523,6 +524,7 @@ export function RecipeDetailContent({
               if (portions && !portions.has(id)) return null
               const amount = portions?.get(id)
               const itemKey = groupIndex + ":" + index
+              const alternatives = readingAlternatives(ingredient)
               const reading = readingIngredient(ingredient)
               const citrus = reading.citrus
               const formattedQuantity = readingQuantity(
@@ -558,6 +560,11 @@ export function RecipeDetailContent({
                     </span>
                     <span className="detail-ingredient-name">
                       {itemName}
+                      {formattedQuantity.sourceConflict && (
+                        <small className="block">
+                          Check amount. Original recipe says {formattedQuantity.sourceConflict} before scaling.
+                        </small>
+                      )}
                       {"eggHint" in formattedQuantity && formattedQuantity.eggHint && (
                         <small className="block">{formattedQuantity.eggHint}</small>
                       )}
@@ -566,9 +573,9 @@ export function RecipeDetailContent({
                           , {ingredient.modifier}
                         </span>
                       ) : null}
-                      {ingredient.alternatives?.length ? (
+                      {alternatives?.length ? (
                         <span className="detail-alternatives">
-                          or {ingredient.alternatives.join(" or ")}
+                          or {alternatives.join(" or ")}
                         </span>
                       ) : null}
                     </span>

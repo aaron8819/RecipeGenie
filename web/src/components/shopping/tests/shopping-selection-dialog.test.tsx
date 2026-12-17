@@ -128,6 +128,23 @@ describe('Shopping selection dialog', () => {
     expect(screen.getByLabelText('Cookies: brown sugar or granulated sugar, ingredient 1')).toBeChecked();
   });
 
+  it('flags conflicting original measures while scaling the saved amounts', async () => {
+    const source = canonicalizeRecipeFixture({
+      name: 'Tenders', servings: 4,
+      fixtureIngredients: [
+        { item: 'grated Parmesan', amount: 1 / 3, unit: 'cup', originalText: '¼ cup grated Parmesan' },
+        { item: 'panko breadcrumbs', amount: 1, unit: 'cup', originalText: '¾ cup panko breadcrumbs' },
+      ],
+    });
+    render(<ShoppingSelectionDialog open recipes={[source]} onSubmit={onSubmit} onOpenChange={onOpenChange} />);
+    expect(screen.getByText('1/3 cup')).toBeVisible();
+    expect(screen.getByText(/Original recipe says ¾ cup/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Increase yield for Tenders' }));
+    expect(await screen.findByText('5/12 cup')).toBeVisible();
+    expect(screen.getByText(/Original recipe says ¼ cup/)).toBeVisible();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
   it('submits a source subset at the selected yield, then closes', async () => {
     open(2);
     fireEvent.change(screen.getByLabelText('Selected yield for Soup'), {
