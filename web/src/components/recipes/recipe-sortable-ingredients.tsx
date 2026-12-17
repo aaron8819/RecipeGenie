@@ -51,7 +51,7 @@ const COMMON_UNITS = [
   "tsp", "tbsp", "cup", "oz", "fl oz", "lb",
   "g", "kg", "ml", "l",
   "pt", "qt", "gal",
-  "can", "clove", "head", "piece", "slice", "pinch", "dash", "pkg",
+  "can", "clove", "head", "piece", "slice", "pinch", "dash", "pkg", "packet",
 ]
 
 function getUnitOptionLabel(unit: string): string {

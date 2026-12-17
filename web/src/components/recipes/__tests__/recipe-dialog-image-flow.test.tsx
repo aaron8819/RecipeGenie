@@ -544,6 +544,32 @@ describe("RecipeDialog image orchestration", () => {
       ))
     }
   })
+  it.each([true, false])("reports retained steps only when present (has steps: %s)", (hasSteps) => {
+    const recipe = recipeFixture({ fixtureInstructions: hasSteps ? ["Mix well."] : [] })
+    render(<RecipeDialog open onOpenChange={vi.fn()} recipe={recipe} categories={["Dinner"]} />)
+    fireEvent.click(screen.getByRole("tab", { name: "Replace text" }))
+    fireEvent.change(screen.getByLabelText("Recipe text"), {
+      target: { value: "# Dough\nIngredients:\n1 packet active dry yeast" },
+    })
+    fireEvent.click(screen.getByRole("button", { name: "Review changes" }))
+    const preview = screen.getByTestId("replacement-review")
+    expect(preview).toHaveTextContent("1 packet")
+    if (hasSteps) {
+      expect(preview).toHaveTextContent("Existing instructions kept.")
+      expect(preview).toHaveTextContent("Mix well.")
+      expect(preview).not.toHaveTextContent("No instructions found")
+    } else {
+      expect(preview).toHaveTextContent("No instructions found")
+      expect(preview).not.toHaveTextContent("Existing instructions kept.")
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Edit instructions" }))
+    fireEvent.change(screen.getByLabelText("Instructions"), { target: { value: "Knead." } })
+    fireEvent.click(screen.getByRole("button", { name: "Return to preview" }))
+    const corrected = screen.getByTestId("replacement-review")
+    expect(corrected).toHaveTextContent("Knead.")
+    expect(corrected).not.toHaveTextContent(/Existing instructions kept|No instructions found/)
+  })
+
   it("shows detected counts after Paste and clears clipboard feedback on manual edits", async () => {
     const original = Object.getOwnPropertyDescriptor(navigator, "clipboard")
     const source = "# Rice\nIngredients:\n1 cup rice\nInstructions:\n1. Cook."

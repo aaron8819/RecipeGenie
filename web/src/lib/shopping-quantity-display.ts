@@ -47,6 +47,7 @@ const DISPLAY_UNIT_PLURALS: Record<string, string> = {
   head: "heads",
   stalk: "stalks",
   sprig: "sprigs",
+  packet: "packets",
   package: "packages",
   bag: "bags",
   box: "boxes",
@@ -200,7 +201,7 @@ export function formatShoppingPurchaseAmount(item: ShoppingItem): string {
   const purchasableUnits = new Set([
     'bag', 'bags', 'box', 'boxes', 'bottle', 'bottles', 'bunch', 'bunches',
     'can', 'cans', 'clove', 'cloves', 'head', 'heads', 'jar', 'jars',
-    'package', 'packages', 'stalk', 'stalks',
+    'packet', 'packets', 'package', 'packages', 'stalk', 'stalks',
   ])
   const purchasable = parts.map(part => {
     // Structured package semantics outrank the author's unit word order.
@@ -208,7 +209,8 @@ export function formatShoppingPurchaseAmount(item: ShoppingItem): string {
     if (part.amount == null && (!part.exactQuantityV1 ||
       part.exactQuantityV1.kind === 'qualitative')) return false
     const unit = getIngredientDisplayUnit(part.exactAuthoredUnit ?? part.unit).toLowerCase()
-    if (purchasableUnits.has(unit) || /^(?:bag|box|bottle|can|jar|package) \(/.test(unit)) return true
+    if (/^\([^)]+\)\s+packets?$/.test(unit)) return true
+    if (purchasableUnits.has(unit) || /^(?:bag|box|bottle|can|jar|packet|package) \(/.test(unit)) return true
     if ((category === 'produce' || /^(?:large )?eggs?$/.test(item.item)) &&
       (!unit || unit === 'count')) return true
     return category === 'protein' && ['lb', 'lbs', 'pound', 'pounds'].includes(unit)

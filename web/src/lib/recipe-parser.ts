@@ -1279,6 +1279,8 @@ const UNIT_ABBREVIATIONS = [
   "gallons",
   "can",
   "cans",
+  "packet",
+  "packets",
   "package",
   "packages",
   "pkg",
@@ -1342,7 +1344,9 @@ export function parseIngredientLine(line: string): Ingredient {
     }
 
     const { item: baseItem, modifier } = extractModifier(
-      normalizeUnicode(structured.rest)
+      normalizeUnicode(/\bpackets?$/i.test(structured.unit)
+        ? structured.rest.replace(/^of\s+(?=\S)/i, "")
+        : structured.rest)
     )
     const { item: finalItem, alternatives } = extractAlternatives(baseItem)
 

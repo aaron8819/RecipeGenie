@@ -261,6 +261,18 @@ describe("recipe import helpers", () => {
 })
 
 describe("recipe dialog defaults helpers", () => {
+  it.each(["packet", "packets", "(7 g) packets", "(2 packets) box"])(
+    "preserves %s without unsupported package metadata", (unit) => {
+      const parsed = parseRecipeImportPreview(
+        `Dough\nIngredients:\n2 ${unit} yeast\nInstructions:\nMix`
+      )!
+      const form = applyParsedRecipeToFormValues(buildNewRecipeDialogFormValues(["Dinner"]), parsed)
+      const row = buildRecipeSubmissionData(form).ingredient_sections![0].ingredients[0]
+      expect(row).toMatchObject({ item: "yeast", unit, authoredUnit: unit })
+      expect(row.packageV1).toBeUndefined()
+    }
+  )
+
   it("rebuilds package metadata through edit, save, hydrate, resave, and scaling", () => {
     const created = normalizeRecipeIngredient(
       {

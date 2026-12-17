@@ -309,6 +309,14 @@ describe("exact recipe quantities", () => {
 })
 
 describe("recipe quantity formatting", () => {
+  it("scales packet counts independently of size and strips the connective", () => {
+    const line = "2 (7 g) packets of active dry yeast"
+    expect(parseIngredientLine(line).item).toBe("active dry yeast")
+    expect(parseIngredientLine("1 packet of yeast").item).toBe("yeast")
+    expect(format(line, 4, 2)).toBe("1 (7 g) packet")
+    expect(format(line, 4, 6)).toBe("3 (7 g) packets")
+  })
+
   it("fails explicitly at scaling boundaries without returning unscaled values", () => {
     const maximum = parseQuantityV1("100000000")
     const boundary = parseQuantityV1("1000000")

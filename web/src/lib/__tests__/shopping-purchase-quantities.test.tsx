@@ -48,6 +48,7 @@ describe('complete purchase quantities from captured package demand', () => {
     [['1–2 (14 ounce) cans beans', '3 (14 ounce) cans beans'], '1–2 14 ounce cans + 3 14 ounce cans'],
     [['about 2 (14 ounce) cans beans', '3 (14 ounce) cans beans'], 'about 2 14 ounce cans + 3 14 ounce cans'],
     [['2 cans beans', '3 cans beans'], '2 cans + 3 cans'],
+    [['2 (7 g) packets of yeast'], '2 (7 g) packets'],
     [['2 carrots', '3 cups carrots'], 'See sources for quantities'],
     [['2 (14 ounce) cans beans', '100 g beans'], 'See sources for quantities'],
     [['2 lb beef', '3 oz beef'], 'See sources for quantities'],
