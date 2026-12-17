@@ -225,6 +225,14 @@ for (const viewport of [
       const cooked = recipe(primary.id, 'Qualification cooked chicken');
       const unassigned = recipe(primary.id, 'Qualification unassigned chicken');
       const replacement = recipe(primary.id, 'Qualification replacement chicken');
+      replacement.ingredient_sections = [{ label: 'Sauce', ingredients: [
+        { item: 'brown sugar', modifier: 'packed', amount: '1', unit: 'cup', quantityV1: parseQuantityV1('1') },
+        { item: 'peanut butter', modifier: 'or tahini', amount: '1', unit: 'cup', quantityV1: parseQuantityV1('1') },
+      ] }];
+      const stock = await primary.client.from('pantry_items').insert(
+        ['brown sugar', 'tahini'].map(item => ({ user_id: primary.id, item })),
+      );
+      requireResult(stock.error, true, 'seed pantry');
       const rows = [main, cooked, unassigned, replacement];
       stage = 'seed canonical recipes';
       const inserted = await primary.client.from('recipes').insert(rows);
@@ -390,6 +398,20 @@ for (const viewport of [
       expect(document.manualItems).toHaveLength(1);
       expect(document.manualItems[0]).toMatchObject(manual);
       stage = 'browser acceptance';
+
+      await test.step('shopping: pantry defaults and alternatives survive yield changes', async () => {
+        await page.goto('/recipes');
+        const trigger = await cardMenu(replacement, 'Add to shopping list');
+        const sugar = shoppingDialog().getByRole('checkbox', { name: /brown sugar, ingredient 1$/ });
+        await expect(sugar).not.toBeChecked();
+        await expect(shoppingDialog().getByText('In pantry', { exact: true })).toBeVisible();
+        await expect(shoppingDialog().getByRole('checkbox', { name: /peanut butter, ingredient 2$/ })).toBeChecked();
+        await expect(shoppingDialog().getByText('or tahini (in pantry)')).toBeVisible();
+        await sugar.check();
+        await shoppingDialog().getByRole('button', { name: `Increase yield for ${replacement.name}` }).click();
+        await expect(sugar).toBeChecked();
+        await cancelFocus(trigger);
+      });
 
       await test.step('cards: invalid admission retains draft; retry writes real DB', async () => {
         await page.goto('/recipes');

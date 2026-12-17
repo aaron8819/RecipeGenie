@@ -18,6 +18,7 @@ import { useShoppingDocumentState } from '@/hooks/shopping/use-shopping-document
 import {
   createSelectedShoppingEntry,
   initialShoppingSelection,
+  legacyShoppingChoice,
   shoppingSelectionReasons,
   type ShoppingRecipeSelection,
 } from '@/lib/shopping-selection';
@@ -439,6 +440,9 @@ function SelectionForm({
                         .slice(0, sectionIndex)
                         .reduce((count, section) => count + section.ingredients.length, 0) +
                       localIndex;
+                    const alternative = legacyShoppingChoice(ingredient)?.alternative;
+                    const ownedAlternative = alternative && !reasons[recipe.id][index].includes('In pantry') &&
+                      pantryItems.some(row => row.item.trim().toLowerCase() === alternative);
                     let quantity = 'Review yield';
                     if (validYield) {
                       try {
@@ -481,9 +485,12 @@ function SelectionForm({
                               {reasons[recipe.id][index].join(' · ')}
                             </span>
                           )}
+                          {!ingredient.modifier && ownedAlternative && (
+                            <span className="block text-xs text-foreground/80">{alternative} (in pantry)</span>
+                          )}
                           {ingredient.modifier && (
                             <span className="block text-xs text-foreground/80">
-                              {ingredient.modifier}
+                              {ingredient.modifier}{ownedAlternative && ' (in pantry)'}
                             </span>
                           )}
                           {!!ingredient.alternatives?.length && (
