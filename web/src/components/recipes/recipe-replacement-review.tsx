@@ -1,4 +1,4 @@
-import { recipeIngredientText } from "@/lib/recipe-plain-text";
+import { recipeIngredientParts, recipeIngredientText } from "@/lib/recipe-plain-text";
 import { formatRecipeTime } from "@/lib/recipe-structure";
 import { getAuthoredYieldText } from "@/lib/recipe-quantity";
 import {
@@ -15,6 +15,7 @@ export function RecipeReplacementReview({
   compact = false,
   onEdit,
   onEditSource,
+  onEditNotes,
   onKeepUnparsed,
 }: {
   updated: RecipeDialogFormValues;
@@ -24,10 +25,10 @@ export function RecipeReplacementReview({
   compact?: boolean;
   onEdit?: (section: "details" | "ingredients" | "instructions") => void;
   onEditSource?: () => void;
+  onEditNotes?: () => void;
   onKeepUnparsed?: () => void;
 }) {
-  const previewError =
-    variant === "create" ? getRecipeCreationPreviewError(updated) : null;
+  const previewError = getRecipeCreationPreviewError(updated);
   if (previewError)
     return (
       <div
@@ -49,13 +50,12 @@ export function RecipeReplacementReview({
   let instructionNumber = 0;
   return (
     <div
-      className={`mx-auto w-full ${variant === "create" ? "max-w-5xl" : "max-w-3xl"} space-y-6 py-4 text-base sm:py-6`}
+      className={`mx-auto w-full ${variant === "create" ? "max-w-5xl" : "editor-preview"} space-y-6 py-4 text-base sm:py-6`}
       data-testid="replacement-review"
     >
       {variant === "replace" && (
         <p className="text-muted-foreground">
-          Updates this recipe. Its link, favorite and cooking history stay the
-          same.
+          Your link, favorite and cooking history stay the same.
         </p>
       )}
       {unparsed.length > 0 && (
@@ -65,6 +65,11 @@ export function RecipeReplacementReview({
             Return to the text and move this content into a supported section,
             such as Notes. Saving is blocked until it can all be included.
           </p>
+          {variant === "replace" && onEditSource && (
+            <button type="button" onClick={onEditSource} className="min-h-11 font-semibold underline">
+              Fix in text
+            </button>
+          )}
           {variant === "create" && (
             <div className="flex flex-wrap gap-4">
               <button
@@ -118,9 +123,11 @@ export function RecipeReplacementReview({
           >
             {recipe.name}
           </h2>
-          <p>{getAuthoredYieldText(recipe.yield_metadata, updated.servings)}</p>
-          <p>{recipe.category}</p>
-          <div className="flex flex-wrap gap-x-4 gap-y-2">
+          <p>
+            {getAuthoredYieldText(recipe.yield_metadata, updated.servings)}
+            {" · "}{recipe.category}
+          </p>
+          <div className="flex flex-wrap gap-x-4 gap-y-2 empty:hidden">
             {(
               [
                 ["Prep", recipe.prep_time_minutes],
@@ -140,12 +147,15 @@ export function RecipeReplacementReview({
             <p>{recipe.tags.join(", ")}</p>
           )}
           {variant === "replace" && recipe.image_url && (
-            <p className="break-words">Image: {recipe.image_url}</p>
+            <details>
+              <summary className="cursor-pointer">Recipe image</summary>
+              <p className="break-words">{recipe.image_url}</p>
+            </details>
           )}
         </header>
         <div
           className={
-            variant === "create" ? "grid gap-8 lg:grid-cols-2" : "space-y-6"
+            variant === "create" ? "grid gap-8 lg:grid-cols-2" : "editor-preview-columns"
           }
         >
           <section className="space-y-4">
@@ -194,16 +204,18 @@ export function RecipeReplacementReview({
                   {section.label && (
                     <h4 className="text-lg font-semibold">{section.label}</h4>
                   )}
-                  <ul className="list-inside list-disc space-y-2">
-                    {section.ingredients.map((ingredient, ingredientIndex) => (
-                      <li className="break-words" key={ingredientIndex}>
-                        {recipeIngredientText(
-                          ingredient,
-                          updated.servings,
-                          updated.servings,
-                        )}
-                      </li>
-                    ))}
+                  <ul className="editor-amounts">
+                    {section.ingredients.map((ingredient, ingredientIndex) => {
+                      const { quantity, description } = recipeIngredientParts(
+                        ingredient, updated.servings, updated.servings,
+                      );
+                      return (
+                        <li key={ingredientIndex}>
+                          <strong>{quantity}</strong>{" "}
+                          <span>{description}</span>
+                        </li>
+                      );
+                    })}
                   </ul>
                 </section>
               ),
@@ -260,7 +272,7 @@ export function RecipeReplacementReview({
                 <button
                   type="button"
                   className="min-h-11 rounded-lg border px-3 text-sm"
-                  onClick={() => onEdit("details")}
+                  onClick={onEditNotes ?? (() => onEdit("details"))}
                 >
                   Edit notes
                 </button>

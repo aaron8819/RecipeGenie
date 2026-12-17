@@ -400,35 +400,38 @@ export function RecipeImportSection({
         className="mx-auto max-w-3xl space-y-4"
         data-testid="replacement-input"
       >
-        <h2 className="text-xl font-semibold">Replace text</h2>
+        <h2 className="font-display text-2xl">Replace from text</h2>
         <p className="text-sm text-muted-foreground">
-          Paste an updated recipe for {currentRecipeName || "this recipe"}.
-          Preview the recipe before saving. Sections missing from the text stay
-          the same.
+          Paste the updated recipe for <strong>{currentRecipeName || "this recipe"}</strong>.
+          Include an Ingredients heading. Omitted sections keep their existing content.
         </p>
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-11"
-          disabled={isPasting}
-          onClick={handlePaste}
-        >
-          {isPasting ? "Pasting…" : "Paste"}
-        </Button>
-        <p role="status" className="text-sm text-muted-foreground">
-          {pasteHint || "You can also touch and hold in the text box to paste."}
-        </p>
-        <Label htmlFor="replace-text">Recipe text</Label>
+        <div className="flex items-center justify-between gap-3">
+          <Label htmlFor="replace-text">Recipe text</Label>
+          <Button type="button" variant="outline" className="min-h-11 rounded-full text-primary"
+            disabled={isPasting} onClick={handlePaste}>
+            {isPasting ? "Pasting…" : "Paste"}
+          </Button>
+        </div>
         <Textarea
           ref={pasteInputRef}
           id="replace-text"
           value={importText}
-          onChange={(event) => onImportTextChange(event.target.value)}
+          onChange={(event) => {
+            setPasteHint("");
+            onImportTextChange(event.target.value);
+          }}
           placeholder={
             "Recipe title\nYield: 4 servings\n\nIngredients:\n1/2 cup rice\n\nInstructions:\n1. Cook the rice.\n\nNotes:\nAdd any other recipe information here."
           }
-          className="min-h-[40dvh] resize-y !text-base leading-relaxed"
+          aria-describedby="replacement-hint"
+          className="min-h-[36dvh] resize-y !text-base leading-relaxed"
         />
+        <p id="replacement-hint" role="status" className="text-sm text-muted-foreground">
+          {pasteHint && <span className="block">{pasteHint}</span>}
+          {livePreview && importText.trim()
+            ? `${liveIngredientCount} ingredient${liveIngredientCount === 1 ? "" : "s"} · ${liveInstructionCount} step${liveInstructionCount === 1 ? "" : "s"} detected`
+            : !pasteHint && "You can also touch and hold in the text box to paste."}
+        </p>
         {parseError && (
           <p role="alert" className="text-sm text-destructive">
             {parseError}
@@ -1245,7 +1248,7 @@ export function RecipeMetadataSection({
             Number.isNaN(parsedValue) || parsedValue < 0 ? null : parsedValue,
           );
         }}
-        placeholder="Optional"
+        placeholder={variant === "edit" ? "min" : "Optional"}
         className={inputClassName}
       />
     </div>
@@ -1332,7 +1335,7 @@ export function RecipeMetadataSection({
         </div>
         <div className="rounded-2xl border border-stone-200 bg-muted/30 p-3 dark:border-zinc-800 dark:bg-zinc-900/40">
           <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Time
+            Time in minutes
           </div>
           <div className="grid grid-cols-3 gap-2">
             {renderTimeInput(
@@ -1996,7 +1999,7 @@ export function RecipeInstructionsSection({
                 : "rounded-xl border border-stone-100 bg-background p-4 dark:border-zinc-800"
             }
           >
-            <div className="mb-3 flex flex-wrap items-center gap-2">
+            <div className="editor-group-heading mb-3 flex flex-wrap items-center gap-2">
               <Input
                 aria-label={`Instruction group ${groupIndex + 1} label`}
                 value={group.label ?? ""}
@@ -2048,7 +2051,7 @@ export function RecipeInstructionsSection({
               {group.steps.map((step, stepIndex) => (
                 <div
                   key={`instruction-group-${groupIndex}-step-${stepIndex}`}
-                  className="flex items-start gap-2"
+                  className="editor-step flex items-start gap-2"
                 >
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-semibold text-muted-foreground">
                     {stepIndex + 1}

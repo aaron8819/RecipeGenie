@@ -1,0 +1,175 @@
+/* The edit dialog shares its form controls with creation. Keep its shell local. */
+[data-recipe-editor] {
+  --edge: clamp(16px, 4vw, 36px);
+  --paper: hsl(var(--background));
+  --tint: hsl(var(--primary) / .08);
+  --line: hsl(var(--border));
+  --display: var(--font-playfair, Georgia), serif;
+  max-width: 64rem;
+  background: var(--paper);
+  overflow-wrap: anywhere;
+}
+.editor-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: max(12px, env(safe-area-inset-top)) var(--edge) 8px;
+}
+.editor-heading h1, .editor-preview h2 {
+  font: 500 clamp(26px, 4vw, 35px)/1.15 var(--display);
+  letter-spacing: -.035em;
+}
+.editor-close {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  color: hsl(var(--primary));
+  background: var(--tint);
+}
+[data-recipe-editor] .editor-tabs {
+  display: grid;
+  grid-template-columns: .8fr 1.1fr 1.15fr 1.15fr;
+  width: 100%;
+  height: auto;
+  border-radius: 0;
+  padding: 0 6px;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+}
+.editor-tabs [role=tab] {
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 0 10px;
+  font-size: clamp(11px, 3.2vw, 14px);
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+}
+.editor-tabs [role=tab][data-state=active] {
+  background: transparent;
+  box-shadow: none;
+  color: hsl(var(--primary));
+  border-color: currentColor;
+  font-weight: 650;
+}
+.editor-scroll {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 20px var(--edge) 32px;
+  scroll-padding-block: 16px;
+}
+.editor-scroll :is(input:not([type=file]), [role=combobox], textarea) {
+  font-size: 16px;
+  min-height: 42px;
+}
+.editor-scroll textarea { field-sizing: content; }
+.editor-scroll:focus { outline: none; }
+.editor-scroll:focus-visible { outline: 2px solid hsl(var(--primary)); outline-offset: -2px; }
+.editor-scroll :is([role=tabpanel], [data-testid=replacement-input]) { min-width: 0; }
+.editor-scroll .editor-group-heading { gap: 6px; }
+.editor-scroll .editor-group-heading button { flex: none; }
+.editor-scroll #replace-text { max-height: 60dvh; }
+.editor-preview header { display: flow-root; }
+.editor-scroll :is(h2,h3) {
+  font: 500 24px/1.2 var(--display);
+  letter-spacing: -.025em;
+}
+.editor-scroll :is(label, [data-ingredient-group] h4, [data-instruction-group] h4) {
+  font-size: 14px;
+  font-weight: 650;
+  color: hsl(var(--primary));
+}
+.editor-photo .aspect-video { aspect-ratio: 3 / 1; }
+.editor-fields #name-edit {
+  font: 500 21px/1.25 var(--display);
+  height: 52px;
+}
+.editor-scroll .editor-group-heading input { min-width: 0; font-weight: 600; }
+.editor-scroll .editor-step > span { background: var(--tint); color: hsl(var(--primary)); }
+.editor-scroll .editor-step textarea { line-height: 1.55; }
+.editor-preview-columns { display: grid; gap: 24px; }
+.editor-preview-columns > section { min-width: 0; }
+@media (max-width: 639px) {
+  .editor-scroll .editor-step {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr);
+  }
+  .editor-scroll .editor-step > span { width: 32px; height: 32px; }
+  .editor-scroll .editor-step > div {
+    grid-column: 2;
+    flex-direction: row;
+    justify-content: flex-end;
+  }
+  .editor-scroll .editor-step button { border: 0; background: transparent; }
+}
+.editor-scroll [data-testid=replacement-input] { padding-block: 4px; }
+.editor-scroll #replace-text {
+  padding: 16px;
+  border-radius: 16px;
+  background: hsl(var(--card));
+  margin-top: 6px;
+}
+.editor-scroll .editor-preview { padding-block: 0; }
+.editor-preview > p { font-size: 14px; }
+.editor-preview > details {
+  background: var(--tint);
+  border: 0;
+  padding: 0 16px 12px;
+}
+.editor-preview > details summary { padding-top: 12px; }
+.editor-preview article > header {
+  position: relative;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 20px;
+}
+.editor-preview article button {
+  border: 0;
+  border-radius: 999px;
+  background: var(--tint);
+  color: hsl(var(--primary));
+  font-weight: 600;
+}
+.editor-preview header button { float: right; margin: 0 0 8px 12px; }
+.editor-scroll .editor-preview h2 { font-size: clamp(28px, 4vw, 38px); }
+.editor-preview header p { font-size: 14px; color: hsl(var(--muted-foreground)); }
+.editor-preview header h2 + p { color: hsl(var(--primary)); font-weight: 600; }
+.editor-amounts li {
+  display: grid;
+  grid-template-columns: minmax(5rem, 27%) 1fr;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.editor-amounts strong, .editor-preview ol li::marker {
+  font-weight: 650;
+  color: hsl(var(--primary));
+}
+.editor-preview ol { list-style-position: outside; padding-left: 24px; }
+.editor-preview ol li { padding-left: 6px; line-height: 1.65; }
+[data-recipe-editor] [data-editor-footer] {
+  padding: 12px var(--edge) max(12px, env(safe-area-inset-bottom));
+  background: var(--paper);
+  border-color: var(--line);
+}
+[data-editor-footer] > div { width: 100%; }
+[data-editor-footer] button { min-height: 46px; border-radius: 999px; padding-inline: clamp(8px, 3vw, 14px); }
+[data-editor-footer] button:last-child { flex: 2; }
+[data-editor-footer] button:first-child { flex: 1; }
+@media (min-width: 640px) {
+  .editor-heading { padding-top: 22px; }
+  [data-recipe-editor] .editor-tabs { padding: 0 var(--edge); grid-template-columns: repeat(4,1fr); }
+  .editor-tabs [role=tab] { flex-direction: row; gap: 8px; padding-block: 14px; }
+  .editor-scroll { padding-top: 28px; }
+  .editor-photo .aspect-video { aspect-ratio: 16 / 9; max-height: 280px; width: 100%; }
+  [data-editor-footer] > :is(div,button) { max-width: 26rem; }
+}
+@media (min-width: 900px) {
+  .editor-preview-columns {
+    display: grid;
+    grid-template-columns: 2fr 3fr;
+    gap: 40px;
+  }
+}

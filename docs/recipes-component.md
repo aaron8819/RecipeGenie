@@ -186,11 +186,18 @@ This is a domain reference. Canonical project-wide boundaries live in [`./ARCHIT
 - Entered text or URL source, a parsed candidate, and an applied or corrected draft all count as unsaved import work. Dismissal uses the shared discard confirmation, and keeping work preserves the active phase, section, values, and focus target.
 - Import apply/save/reopen parity preserves canonical section boundaries,
   structured recipe times, and notes directly.
-- Edit mode has a paste-to-replace flow that reuses the text parser and applies parsed fields to the current recipe draft. It preserves the recipe id, category, tags, and image; replaces name/servings/times when parsed; replaces ingredients only when at least one ingredient is parsed; replaces instructions only when steps are parsed; and keeps existing notes unless parsed notes are present.
-- Replacement uses Replace text → Review changes → Save changes on both widths.
-  Review shows changed ingredient occurrences, other changed fields, retained
-  sections and the full candidate. Pasted category differences are disclosed
-  while retaining the existing category. Unrepresented source content blocks
+- Edit Recipe keeps Details, Ingredients, Instructions and Replace text in a
+  single dialog. Ingredient amounts are on the left. The same editing controls
+  support direct changes and corrections to a replacement preview.
+- Replace text → Review changes → Save changes previews the normalized recipe
+  at both widths. Edit a section and use Return to preview to check corrections
+  before saving. Back to edit retains the pasted source. Reviewing that same
+  source preserves corrections. Replacing corrected text requires confirmation.
+- Replacement uses the existing parser and draft update path. It retains the
+  recipe identity, favorite, history and image unless the image is edited.
+  Recognized categories and explicit tags can update the draft. An unknown
+  category produces a warning. Omitted instructions, notes and times remain
+  in the draft. Unrepresented source content blocks
   saving until corrected; heuristic text requires explicit section headings.
   The source survives parsing errors, Back, and save failures. Clipboard read
   failure focuses the native textarea for keyboard or long-press Paste.
