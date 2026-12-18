@@ -232,6 +232,18 @@ for (const viewport of [
         { item: 'water', amount: 1, unit: '1-2 tbsp', originalText: '1–2 tbsp water' },
         { item: 'white sugar', amount: 1.5, unit: 'tsp', alternatives: ['white)'],
           originalText: '1–2 tsp sugar (palm or white)' },
+        { item: 'broccoli', amount: 1, unit: '1-2 cups', alternatives: ['snap peas'],
+          originalText: '1–2 cups broccoli or snap peas' },
+        { item: 'lemon zest', amount: 0.5, unit: 'tsp', modifier: '0.5 - 1 tsp',
+          originalText: '½–1 tsp lemon zest' },
+        { item: 'Thai green curry paste', amount: 2, unit: 'tbsp', modifier: 'adjust to taste',
+          originalText: '2–3 tbsp Thai green curry paste' },
+        { item: 'fish sauce', amount: 1.5, unit: 'tsp', modifier: 'adjust to taste',
+          originalText: '1–2 tsp fish sauce' },
+      ] }];
+      replacement.instruction_sections = [{ label: 'Method', steps: [
+        'Add curry paste. Add broccoli/snap peas. Stir in lemon zest. Season with fish sauce. Taste and adjust (more fish sauce for salt).',
+        'Serve.',
       ] }];
       const stock = await primary.client.from('pantry_items').insert(
         ['brown sugar', 'tahini'].map(item => ({ user_id: primary.id, item })),
@@ -419,9 +431,27 @@ for (const viewport of [
         await shoppingDialog().getByRole('button', { name: `Increase yield for ${replacement.name}` }).click();
         await expect(sugar).toBeChecked();
         await expect(shoppingDialog().getByText('5/12 cup', { exact: true })).toBeVisible();
+        await expect(shoppingDialog().getByText('⅝–1¼ tsp', { exact: true })).toBeVisible();
+        await expect(shoppingDialog()).not.toContainText('0.5 - 1 tsp');
         await expect(shoppingDialog().getByText('1¼–2½ tbsp', { exact: true })).toBeVisible();
         await expect(shoppingDialog().getByText(/Original recipe says ¼ cup/)).toBeVisible();
         await cancelFocus(trigger);
+      });
+
+      await test.step('scaled choices in recipe detail and guided cooking', async () => {
+        stage = 'detail: measured choices and adjustments';
+        await page.goto(`/recipes/${replacement.recipe_uuid}?from=recipes`);
+        const detail = page.getByTestId('recipe-detail-page');
+        await detail.getByRole('button', { name: 'Increase yield' }).click();
+        const amounts = ['2½–3¾ tbsp', '1¼–2½ cups', '⅝–1¼ tsp', '1¼–2½ tsp'];
+        await expect(detail.locator('.detail-step-text strong')).toHaveText(amounts);
+        await expect(detail).not.toContainText('0.5 - 1 tsp');
+        await detail.getByRole('button', { name: 'Start cooking', exact: true }).click();
+        const cooking = page.locator('.cooking-guide');
+        await expect(cooking.locator('.cooking-direction strong')).toHaveText(amounts);
+        await expect(cooking).not.toContainText('0.5 - 1 tsp');
+        await cooking.getByRole('button', { name: 'Exit', exact: true }).click();
+        await expect(cooking).toBeHidden();
       });
 
       await test.step('cards: invalid admission retains draft; retry writes real DB', async () => {

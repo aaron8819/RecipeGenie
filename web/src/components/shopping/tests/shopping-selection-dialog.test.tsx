@@ -128,6 +128,21 @@ describe('Shopping selection dialog', () => {
     expect(screen.getByLabelText('Cookies: brown sugar or granulated sugar, ingredient 1')).toBeChecked();
   });
 
+  it('shows a recovered range once without changing the shopping identity', () => {
+    const source = canonicalizeRecipeFixture({
+      name: 'Lemon sauce', servings: 4,
+      fixtureIngredients: [
+        { item: 'lemon zest', amount: 0.5, unit: 'tsp', originalText: '½–1 tsp lemon zest', modifier: '0.5 - 1 tsp' },
+      ],
+    });
+    render(<ShoppingSelectionDialog open recipes={[source]} onSubmit={onSubmit} onOpenChange={onOpenChange} />);
+    expect(screen.getByText('½–1 tsp')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Increase yield for Lemon sauce' }));
+    expect(screen.getByText('⅝–1¼ tsp')).toBeVisible();
+    expect(screen.queryByText('0.5 - 1 tsp')).not.toBeInTheDocument();
+    expect(source.ingredientSections[0].ingredients[0].modifier).toBe('0.5 - 1 tsp');
+  });
+
   it('flags conflicting original measures while scaling the saved amounts', async () => {
     const source = canonicalizeRecipeFixture({
       name: 'Tenders', servings: 4,

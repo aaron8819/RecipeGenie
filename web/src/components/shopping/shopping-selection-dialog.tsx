@@ -25,6 +25,7 @@ import {
 import {
   formatRecipeQuantity,
   readingAlternatives,
+  readingModifier,
   getScalingBasis,
   getSelectedYieldText,
   RECIPE_QUANTITY_LIMITS,
@@ -445,6 +446,7 @@ function SelectionForm({
                     const ownedAlternative = alternative && !reasons[recipe.id][index].includes('In pantry') &&
                       pantryItems.some(row => row.item.trim().toLowerCase() === alternative);
                     const alternatives = readingAlternatives(ingredient);
+                    const modifier = readingModifier(ingredient);
                     let sourceConflict: string | undefined;
                     let quantity = 'Review yield';
                     if (validYield) {
@@ -495,12 +497,12 @@ function SelectionForm({
                               {reasons[recipe.id][index].join(' · ')}
                             </span>
                           )}
-                          {!ingredient.modifier && ownedAlternative && (
+                          {!modifier && ownedAlternative && (
                             <span className="block text-xs text-foreground/80">{alternative} (in pantry)</span>
                           )}
-                          {ingredient.modifier && (
+                          {modifier && (
                             <span className="block text-xs text-foreground/80">
-                              {ingredient.modifier}{ownedAlternative && ' (in pantry)'}
+                              {modifier}{ownedAlternative && ' (in pantry)'}
                             </span>
                           )}
                           {!!alternatives?.length && (

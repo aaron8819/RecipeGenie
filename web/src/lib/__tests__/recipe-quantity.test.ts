@@ -22,6 +22,7 @@ import {
   rationalFromIntegers,
   resolveIngredientQuantity,
   readingAlternatives,
+  readingModifier,
   scalePackageV1,
   scaleQuantityV1,
 } from "@/lib/recipe-quantity"
@@ -475,6 +476,18 @@ describe("legacy quantity adapter", () => {
     expect(
       resolveIngredientQuantity({ ...trustworthy, item: "cream" }).provenance
     ).toBe("legacy-synthesized")
+  })
+
+  it("only hides a modifier that repeats the entire unscaled range", () => {
+    const item = { item: "lemon zest", unit: "tsp", amount: 0.5, originalText: "½–1 tsp lemon zest",
+      modifier: "0.5 - 1 tsp" }
+    expect(readingModifier(item)).toBeUndefined()
+    expect(formatRecipeQuantity(item, 4, 5).text).toBe("⅝–1¼ tsp")
+    expect(item.modifier).toBe("0.5 - 1 tsp")
+    for (const modifier of ["0.5 - 1 tbsp", "1–2 tsp", "½–1 tsp grated", "13–14 oz", "cut into 2–3 pieces"]) {
+      expect(readingModifier({ ...item, modifier })).toBe(modifier)
+    }
+    expect(readingModifier({ ...item, originalText: undefined })).toBe(item.modifier)
   })
 
   it("scales a repeating legacy fraction without silently adopting a conflicting original", () => {

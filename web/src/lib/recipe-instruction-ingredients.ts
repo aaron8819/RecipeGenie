@@ -146,6 +146,11 @@ function names(ingredient: CanonicalIngredient) {
   if (plain === "bell pepper") result.add("peppers")
   if (plain.endsWith(" cheese blend")) result.add("cheese")
   if (plain.endsWith(" oil")) result.add("oil")
+  const curry = plain.match(/\b(?:green|red|yellow) curry paste$/)
+  if (curry) {
+    result.add(curry[0])
+    result.add("curry paste")
+  }
   if (plain.endsWith(" teriyaki sauce")) result.add("teriyaki sauce")
   if (plain.endsWith(" kosher salt")) {
     result.add("kosher salt")
@@ -313,6 +318,8 @@ export function findInstructionIngredients(recipe: RecipeStructure) {
       )
         continue
       const mention = text.slice(start, end)
+      // Don't match the tail of a differently colored curry paste.
+      if (/^curry paste$/i.test(mention) && /\b(?:red|green|yellow)\s+$/i.test(before)) continue
       if (/^vinegar$/i.test(mention) && /\b(?:balsamic|cider|wine|white|malt)\s+$/i.test(before))
         continue
       const conflict = /\bcooked\b/i.test(mention)

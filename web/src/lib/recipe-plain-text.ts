@@ -1,5 +1,5 @@
 import type { Ingredient, Recipe } from '@/types/database'
-import { readingAlternatives, formatRecipeQuantity, getScalingBasis, getSelectedYieldText } from './recipe-quantity'
+import { readingAlternatives, readingModifier, formatRecipeQuantity, getScalingBasis, getSelectedYieldText } from './recipe-quantity'
 import { formatRecipeTime, normalizeRecipeNotes } from './recipe-structure'
 
 const FRACTIONS: Record<string, string> = {
@@ -18,8 +18,9 @@ export function readableRecipeQuantity(text: string): string {
 export function recipeIngredientParts(ingredient: Ingredient, basis: number, yieldValue: number) {
   const quantity = readableRecipeQuantity(formatRecipeQuantity(ingredient, basis, yieldValue).text)
   const alternatives = readingAlternatives(ingredient)
+  const modifier = readingModifier(ingredient)
   const description = ingredient.item +
-    (ingredient.modifier ? `, ${ingredient.modifier}` : '') +
+    (modifier ? `, ${modifier}` : '') +
     (alternatives?.length ? ` (or ${alternatives.join(' or ')})` : '')
   return { quantity, description }
 }

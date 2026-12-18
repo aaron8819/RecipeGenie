@@ -8,6 +8,18 @@ describe('recipe plain text and replacement coverage', () => {
     expect(readableRecipeQuantity('½–1½ cups; 2¾ (14½ oz) cans')).toBe('1/2–1 1/2 cups; 2 3/4 (14 1/2 oz) cans')
   })
 
+  it('copies the scaled range without the stale measure', () => {
+    const recipe = canonicalizeRecipeFixture({
+      name: 'Zest', servings: 4,
+      fixtureIngredients: [
+        { item: 'lemon zest', amount: 0.5, unit: 'tsp', originalText: '½–1 tsp lemon zest', modifier: '0.5 - 1 tsp' },
+      ],
+    })
+    const text = recipePlainText(recipe, 8)
+    expect(text).toContain('1–2 tsp lemon zest')
+    expect(text).not.toContain('0.5 - 1 tsp')
+  })
+
   it('copies selected quantities with all sections, preparation, alternatives, times and notes', () => {
     const recipe = canonicalizeRecipeFixture({
       name: 'Rice', category: 'Dinner', servings: 4, prep_time_minutes: 10,

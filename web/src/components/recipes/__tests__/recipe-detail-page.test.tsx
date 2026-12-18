@@ -96,6 +96,28 @@ function changeYield(direction: 'Increase' | 'Decrease') {
 }
 
 describe("RecipeDetailContent", () => {
+  it("keeps the same adjusted ranges in detail and cooking without a stale modifier", async () => {
+    const text = "Add broccoli/snap peas. Stir in lemon zest."
+    const recipe = makeRecipe({
+      id: "range-choice-guide",
+      fixtureIngredients: [
+        { item: "broccoli", amount: 1, unit: "1-2 cups", alternatives: ["snap peas"], originalText: "1–2 cups broccoli or snap peas" },
+        { item: "lemon zest", amount: 0.5, unit: "tsp", modifier: "0.5 - 1 tsp", originalText: "½–1 tsp lemon zest" },
+      ],
+      fixtureInstructions: [text],
+      fixtureInstructionGroups: [{ label: "Salad", steps: [text] }],
+    })
+    renderDetail(recipe)
+    changeYield("Increase")
+    const scaled = "Add 1¼–2½ cups broccoli/snap peas. Stir in ⅝–1¼ tsp lemon zest."
+    expect(screen.getByRole("button", { name: /^Step 1 Add/ })).toHaveTextContent(scaled)
+    expect(screen.queryByText(/0\.5 - 1 tsp/)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "Start cooking" }))
+    const guide = await screen.findByRole("dialog")
+    expect(guide.querySelector(".cooking-direction")).toHaveTextContent(scaled)
+    expect(guide).not.toHaveTextContent("0.5 - 1 tsp")
+  })
+
   it("scales inferred and stated amounts together in reading and cooking views", async () => {
     const text = "Mix beans with 2 tbsp lime juice. Rest for 10 minutes."
     const recipe = makeRecipe({

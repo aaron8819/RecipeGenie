@@ -1086,10 +1086,27 @@ export function sugarChoices(text: string) {
 
 function recoveredSugarAlternative(ingredient: Ingredient, rest: string) {
   const choices = sugarChoices(rest)
-  if (!choices || ingredient.alternatives?.length !== 1 ||
-      ingredient.alternatives[0].toLowerCase() !== choices[1].split(" ")[0] + ")") return
+  if (!choices || ingredient.alternatives?.length !== 1) return
   const primary = ingredient.item.toLowerCase()
-  if (choices.includes(primary)) return choices.find(choice => choice !== primary)
+  if (!choices.includes(primary)) return
+  const other = choices.find(choice => choice !== primary)
+  const saved = ingredient.alternatives[0].toLowerCase()
+  // An older import may have only the trailing fragment of the second option.
+  if (saved === other || saved === choices[1].split(" ")[0] + ")") return other
+}
+
+// Hide only a complete duplicate measure. Keep the stored modifier for
+// editing, shopping identity, and any preparation text or conflicting amount.
+export function readingModifier(ingredient: Ingredient) {
+  const modifier = ingredient.modifier
+  if (!modifier || !/^\s*[\d¼-¾⅐-⅞]/.test(modifier)) return modifier
+  const parsed = parseIngredientQuantityPrefix(modifier)
+  if (parsed?.confidence !== "high" || parsed.rest || parsed.packageV1 ||
+      parsed.quantityV1.kind !== "range" || !parsed.unit) return modifier
+  const resolved = resolveIngredientQuantity(ingredient)
+  return resolved.quantity && sameQuantityValue(parsed.quantityV1, resolved.quantity) &&
+    normalizeRecipeUnit(resolved.authoredUnit) === normalizeRecipeUnit(parsed.unit)
+    ? undefined : modifier
 }
 
 export function readingAlternatives(ingredient: Ingredient) {
