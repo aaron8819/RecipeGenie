@@ -1,0 +1,282 @@
+.ap {
+  padding-bottom: 3rem;
+}
+.ap fieldset,
+.ap aside,
+.ap .plan-calendar {
+  min-width: 0;
+}
+.ap [role='status'] {
+  min-height: 2rem;
+  color: var(--forest);
+}
+.ap .plan-fill {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 20px;
+  display: grid;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.ap h2 {
+  font-size: 24px;
+}
+.ap .plan-fill p {
+  font-size: 14px;
+  color: var(--muted);
+}
+.ap select,
+.ap input {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px;
+  background: white;
+  max-width: 100%;
+  min-width: 0;
+}
+.ap button {
+  color: var(--forest);
+  font-weight: 600;
+  min-height: 40px;
+}
+.ap button:disabled {
+  opacity: 0.48;
+}
+.ap .ap-primary {
+  color: white;
+  background: var(--forest);
+  border-radius: 30px;
+  padding: 10px;
+}
+.ap-day {
+  padding: 16px 20px;
+  border-top: 1px solid var(--line);
+}
+.ap-day > b {
+  display: block;
+  font-size: 14px;
+  color: var(--muted);
+}
+.ap-day[aria-current='date'] {
+  background: #eff5eb;
+  box-shadow: inset 4px 0 var(--forest);
+}
+.ap-meal {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 8px 0;
+}
+.ap-meal a {
+  flex: 1 1 150px;
+  font: 21px Georgia;
+}
+.ap-meal a:hover {
+  text-decoration: underline;
+}
+.ap-return {
+  display: block;
+  margin: 0 22px 14px;
+}
+.ap .plan-head {
+  flex-wrap: wrap;
+}
+.ap .plan-dates {
+  justify-content: space-between;
+}
+.ap .plan-dates h2 {
+  text-align: center;
+}
+.ap .plan-layout {
+  width: 100%;
+}
+@media (max-width: 800px) {
+  .ap .plan-layout {
+    display: flex;
+    flex-direction: column;
+  }
+  .ap aside,
+  .ap .plan-calendar {
+    width: 100%;
+  }
+  .ap .plan-dates h2 {
+    font-size: 19px;
+  }
+  .ap .plan-dates {
+    padding: 12px;
+  }
+  .ap .plan-fill {
+    grid-template-columns: minmax(0, 1fr);
+    display: grid;
+  }
+  .ap-meal a {
+    flex-basis: 100%;
+  }
+}
+.ap .plan-fill h2,
+.ap .plan-fill select,
+.ap .plan-fill p {
+  grid-column: 1;
+  grid-row: auto;
+  display: block;
+  margin: 0;
+}
+.ap .plan-fill h2 {
+  font-size: 24px;
+}
+.ap .plan-fill select {
+  width: 100%;
+}
+.ap .plan-fill p:first-of-type:before {
+  content: none;
+}
+.ap aside {
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  background: none;
+}
+.ap .plan-fill input,
+.ap .plan-fill select {
+  width: 100%;
+  min-height: 44px;
+  font-size: 16px;
+  scroll-margin-top: 100px;
+}
+.ap .plan-head {
+  margin-bottom: 12px;
+}
+.ap-summary {
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.ap-summary a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 24px;
+  padding: 8px 15px;
+  background: var(--sage);
+  font-weight: 600;
+}
+.ap-summary .ap-shortcut {
+  display: none;
+}
+.ap-summary a:last-of-type {
+  background: var(--forest);
+  color: white;
+}
+.ap-summary span,
+.ap-meal span {
+  color: var(--muted);
+  font-size: 14px;
+}
+.ap [role='status']:empty {
+  min-height: 0;
+}
+.ap-meal + .ap-meal {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.ap-meal button,
+.ap-day button {
+  min-height: 44px;
+}
+.ap .plan-dates a {
+  font-size: 23px;
+  width: 44px;
+  height: 44px;
+}
+@media (max-width: 800px) {
+  .ap .plan-calendar {
+    order: 0;
+    margin: 0;
+  }
+  .ap-incoming aside {
+    order: -1;
+  }
+  .ap .plan-layout {
+    gap: 16px;
+  }
+  .ap-summary .ap-shortcut {
+    display: inline-flex;
+  }
+  .ap-summary a {
+    flex: auto;
+    font-size: 14px;
+    padding: 7px 9px;
+  }
+  .ap-summary span {
+    flex-basis: 100%;
+    text-align: center;
+  }
+  .ap-day {
+    padding: 14px;
+  }
+  .ap-meal {
+    gap: 6px;
+    justify-content: space-between;
+  }
+  .ap-meal a:has(+ span) {
+    flex: 1 1 120px;
+  }
+  .ap-meal select {
+    font-size: 16px;
+    padding: 8px 4px;
+    max-width: 46%;
+    min-height: 44px;
+  }
+  .ap-meal button {
+    font-size: 14px;
+  }
+  .ap .plan-dates h2 {
+    font-size: clamp(16px, 4.9vw, 21px);
+  }
+}
+.ap .plan-fill input::placeholder {
+  color: #626f67;
+}
+@media (max-width: 370px) {
+  .ap-summary a {
+    padding: 6px;
+    font-size: 13px;
+  }
+  .ap-summary {
+    gap: 5px;
+  }
+  .ap-meal select {
+    font-size: 16px;
+    width: 40%;
+  }
+  .ap-meal button {
+    font-size: 13px;
+  }
+  .ap-meal {
+    gap: 4px;
+  }
+  .ap-day {
+    padding: 12px;
+  }
+}
+.ap aside.ap-saved {
+  background: var(--sage);
+  padding: 20px;
+}
+.ap-saved summary {
+  cursor: pointer;
+  padding: 12px 0;
+  font-weight: 600;
+}
+.ap-saved details {
+  border-bottom: 1px solid #ced7c7;
+}
+.ap-saved li {
+  padding-bottom: 8px;
+}
+.ap-day > p {
+  color: var(--muted);
+  font-size: 14px;
+  margin-top: 5px;
+}
