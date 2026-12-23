@@ -38,14 +38,37 @@ export function useShoppingCheckIntents() {
     };
   }
 
-  async function setMany<T>(items: ShoppingItem[], checked: boolean, save: (targets: ShoppingItem[]) => Promise<T>) {
+  type BulkResult = { count: number; undo?: { rows: ShoppingItem[]; revision: number } };
+  async function setMany(items: ShoppingItem[], checked: boolean, save: (targets: ShoppingItem[]) => Promise<BulkResult>) {
     const targets = items.filter(item => !!item.checked !== checked && !item.coveragePending &&
       item.rowId && !current.current.has(item.rowId));
     if (targets.length === 0) return;
     const settle = start(targets.map(item => requireShoppingRowRef(item)), checked);
+    const batch = save(targets);
+    // A tap during Check all must wait for that row's receipt too. Forward
+    // only the confirmed version, never a bulk Undo payload or a newer need.
+    const confirmed = batch.then(result => new Map(result.undo?.rows.map(row => [row.rowId, row])),
+      () => new Map<string, ShoppingItem>());
+    const queued = targets.map(item => {
+      const ref = requireShoppingRowRef(item);
+      const write = confirmed.then(rows => {
+        const saved = rows.get(ref);
+        if (!saved) return item;
+        const coverage = item.inspectedCoverage;
+        return {
+          inspectedRevision: saved.inspectedRevision,
+          inspectedCoverage: coverage && Object.fromEntries(Object.entries(coverage).map(([key, evidence]) =>
+            [key, saved.inspectedCoverage?.[key]?.version === saved.inspectedRevision && saved.inspectedRevision != null
+              ? { ...evidence, version: saved.inspectedRevision } : evidence])),
+        };
+      });
+      writes.current.set(ref, write);
+      return { ref, write };
+    });
     try {
-      return await save(targets);
+      return await batch;
     } finally {
+      for (const { ref, write } of queued) if (writes.current.get(ref) === write) writes.current.delete(ref);
       settle();
     }
   }

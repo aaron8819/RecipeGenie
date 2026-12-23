@@ -3,6 +3,15 @@ import { shoppingRecipeSelections } from './shopping-sources'
 import { projectShoppingDocument, type ShoppingDocumentStateV3 } from './shopping-document'
 import type { PantryItem, ShoppingItem, ShoppingList, ShoppingConfig } from '@/types/database'
 
+// Inverting a boolean loses an earlier partial purchase or a surplus.
+export function withPreviousCoverage(item: ShoppingItem, before: ShoppingDocumentStateV3): ShoppingItem {
+  const key = item.orderingKey
+  const prior = key && before.document.acknowledgements?.[key]?.basis
+  const inspected = key && item.inspectedCoverage?.[key]
+  if (!key || !prior || !inspected) return item
+  return { ...item, inspectedCoverage: { [key]: { ...inspected, restoreBasis: prior } } }
+}
+
 export function shoppingDocumentToList(
   userId: string,
   state: ShoppingDocumentStateV3,

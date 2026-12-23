@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { requireShoppingRowRef } from '../shopping-row-reference';
+import { shoppingDocumentToList, withPreviousCoverage } from '../shopping-view';
 import { createEmptyShoppingDocument } from '../shopping-document';
 import { initializeShoppingDocument } from '../shopping-initialization';
 import { planShoppingCommand, type ShoppingCommandContext } from '../shopping-command-planner';
@@ -21,6 +23,30 @@ function harness() {
 }
 
 describe('manual independent-edit contract', () => {
+  it.each([5, 2])('restores the original three lemons after a bulk action with demand %i', amount => {
+    const h = harness();
+    const state = () => ({ document: h.document, contentRevision: h.command({ type: 'initialize' }).observedRevision });
+    const row = () => shoppingDocumentToList('', state()).items[0];
+    const bulk = (checked: boolean, item = row()) => ({
+      ...h.command({ type: 'setCheckedMany', rowRefs: [requireShoppingRowRef(item)], checked }),
+      inspectedCoverage: item.inspectedCoverage,
+    });
+    expect(h.run(bulk(true)).outcome).toBe('Applied');
+    const original = structuredClone(h.document.acknowledgements?.[row().orderingKey!]?.basis);
+    expect(original).toBeTruthy();
+    expect(h.run(h.command({ type: 'editManualItem', id: 'extra',
+      changes: { quantity: { amount, unit: 'count' } } })).outcome).toBe('Applied');
+    const before = state();
+    expect(row().checked).toBe(amount < 3);
+    expect(h.run(bulk(amount > 3)).outcome).toBe('Applied');
+    const undo = bulk(amount < 3, withPreviousCoverage(row(), before));
+    expect(h.run(undo).outcome).toBe('Applied');
+    expect(h.document.acknowledgements?.[row().orderingKey!]?.basis).toEqual(original);
+    expect(row().checked).toBe(amount < 3);
+    expect(row().requirementChanged).toBe(amount > 3);
+    expect(h.run(undo).outcome).toBe('Conflict');
+  });
+
   it.each([false, true])('disjoint edits commute, quantity first=%s', reverse => {
     const h = harness();
     const wording = h.command({ type: 'editManualItem', id: 'extra', changes: { displayName: 'lemons' } });

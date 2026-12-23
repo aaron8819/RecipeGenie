@@ -133,7 +133,7 @@ export type ShoppingQuantity = {
 
 export type ShoppingItem = {
   organizationVersions?: Record<string, number>
-  inspectedCoverage?: Record<string, { version: number; basis: import('../lib/shopping-coverage').ShoppingCoverageBasis | null }>
+  inspectedCoverage?: import('../lib/shopping-coverage').InspectedCoverage
   inspectedRevision?: number
   requirementChanged?: boolean
   coverageNeedsRecheck?: boolean

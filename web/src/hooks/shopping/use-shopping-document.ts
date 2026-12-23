@@ -10,7 +10,7 @@ import { canUndoShoppingClear, shoppingContent, type ShoppingContent } from '@/l
 import { shoppingRecipeSelections } from '@/lib/shopping-sources'
 import { readShoppingCompatibility } from '@/lib/shopping-compatibility'
 
-import { shoppingDocumentToList, shoppingDocumentToConfig } from '@/lib/shopping-view'
+import { withPreviousCoverage, shoppingDocumentToList, shoppingDocumentToConfig } from '@/lib/shopping-view'
 export { shoppingDocumentToList, shoppingDocumentToConfig } from '@/lib/shopping-view'
 import type { QuickAddItem } from '@/lib/shopping-quick-add'
 import { manualShoppingQuantity, validateManualPurchaseIntent } from '@/lib/shopping-manual-rules'
@@ -565,7 +565,7 @@ export function useBulkCheckOff() {
       const rows = shoppingDocumentToList('', after, pantry.data).items
         .filter(item => !!item.checked === checked && refs.has(item.rowId) && changedFrom.has(item.rowId));
       return { count: rows.length, undo: after.document.schemaVersion === 4 && rows.length > 0
-        ? { rows, revision: after.contentRevision } : undefined };
+        ? { rows: rows.map(row => withPreviousCoverage(row, before)), revision: after.contentRevision } : undefined };
     },
   }))
 }

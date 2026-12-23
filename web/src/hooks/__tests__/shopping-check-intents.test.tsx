@@ -26,6 +26,28 @@ describe('shared check-off intents', () => {
     await act(async () => second());
     expect(result.current.pendingCheckIntents.size).toBe(0);
   });
+  it('queues a tap during Check all and uses only the confirmed row version', async () => {
+    let finish!: () => void;
+    const { result } = renderHook(useShoppingCheckIntents);
+    mutate.mockResolvedValue(item);
+    const confirmed = { ...item, inspectedRevision: 8, inspectedCoverage: {
+      carrot: { version: 8, basis: null, restoreBasis: { comparisonVersion: 2 as const, parts: [] } },
+    } };
+    act(() => {
+      void result.current.setMany([item], true, () => new Promise(resolve => {
+        finish = () => resolve({ count: 1, undo: { revision: 8, rows: [confirmed] } });
+      }));
+      result.current.handleCheckOff(item);
+    });
+    expect(mutate).not.toHaveBeenCalled();
+    expect(result.current.pendingCheckIntents.get(item.rowId!)?.checked).toBe(false);
+    await act(async () => finish());
+    expect(mutate).toHaveBeenCalledExactlyOnceWith({
+      rowRef: item.rowId, checked: false, inspectedRevision: 8,
+      inspectedCoverage: { carrot: { version: 8, basis: null } },
+    });
+    expect(result.current.pendingCheckIntents.size).toBe(0);
+  });
   it('rolls back a failed current intent', async () => {
     mutate.mockRejectedValue(new Error('failed write'));
     const { result } = renderHook(useShoppingCheckIntents);

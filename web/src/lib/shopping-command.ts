@@ -9,7 +9,7 @@ export type ShoppingCommand = {
   mutation: ShoppingDocumentMutation | { type: 'importTrip'; document: unknown } | { type: 'pantry'; rowRef: string } |
     { type: 'deleteRecipe'; recipeId: string } | { type: 'undoClear' } | import('./shopping-organization').OrganizationIntent;
   tripId?: string;
-  inspectedCoverage?: Record<string, { version: number; basis: import("./shopping-coverage").ShoppingCoverageBasis | null }>;
+  inspectedCoverage?: import('./shopping-coverage').InspectedCoverage;
   clearUndoRequired?: boolean;
   observedSettingVersion?: number;
   observedSetting?: boolean;

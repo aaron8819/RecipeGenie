@@ -96,11 +96,19 @@ rewriting old events. No migration has been applied. A standalone PostgreSQL 17.
 backend with network authentication disabled exercised the exact function bodies
 on synthetic tables inside a rolled-back transaction. Snapshot round trip,
 foreign owner refusal, competing unique key rollback, lost-response replay and
-intentional repeat passed. A second rollback fixture used the actual UUID
-synchronization triggers and resolvers from 009, 010 and 012, a non-owner
-database role and simulated owner policies. Weekly and template aliases,
-feedback edits and rejection of an unknown recipe passed. Deployed policies,
-PostgREST and migration drift remain untested. The first migration integrity check saw an untracked SQL file
+intentional repeat passed. Single-user mode bypassed RLS even after changing
+roles. A direct isolation assertion failed there. No policy assurance comes
+from that run.
+
+A separate password-protected loopback PostgreSQL 17.12 fixture ran the
+functions with a non-owner role, baseline owner policies, Shopping read policy,
+UUID triggers and resolvers from 009, 010 and 012 and history locking from 031.
+The fixture required active RLS and checked direct cross-account reads of
+recipes, Shopping and history. Isolation, weekly and template aliases, feedback
+edits, invalid recipe rejection and the archive and retry assertions passed.
+The transaction rolled back and the temporary servers were stopped. This used
+synthetic tables, local grants and a simulated auth.uid(). Supabase Auth,
+PostgREST, deployed grants, the complete schema and drift remain untested. The first migration integrity check saw an untracked SQL file
 and failed. The registered, staged chain passed after the README and schema tip
 were updated. The archive and related suites passed 78 tests across 6 files.
 Do not release dependent UI before migration qualification. Roll back the client
@@ -173,6 +181,20 @@ Branch lint, type checking, cycle, identity, test-skip, suppression and migratio
 guards passed. The focused rerun passed 83 tests with three Vitest worker
 shutdown timeouts after the assertions completed.
 
+## Bulk Undo and pending taps
+
+The prior boolean inverse lost evidence of a partial purchase or a surplus.
+Bulk Undo now restores the old purchase basis with version, purchase and
+requirement checks. Tests start with three lemons bought, change demand to
+five or two, undo a bulk action, verify the original evidence and reject replay.
+A tap during a batch chains to that row's confirmed version without forwarding
+Undo data. The first broad run overlapped edits and failed the new tap test.
+The corrected focused run passed 74 tests and the full Shopping plus source
+and detail rerun passed 1,122 tests in 50 files. Type checking, changed-file
+lint, cycles and identity checks passed. The touch harness retained all 40 rows
+with 0 px movement in Normal and Store modes on Chromium and WebKit. Keep this
+as a regression requirement.
+
 ## Next independently verifiable batches
 
 1. **A3 database qualification.** Exercise the candidate on disposable Supabase
@@ -189,9 +211,8 @@ shutdown timeouts after the assertions completed.
 4. **B3–B5.** Verify browser reopening, receipt reconciliation and lost responses
    with authenticated users. Evaluate pending retention across browser restarts.
 5. **B6–B8 and C7–C8.** Separate pantry membership from availability and
-   exclusions. Explain suggestions using history and timing. Validate meal
-   proposals against existing Planner identities and require separate acceptance
-   for Shopping. Compare manual and assisted tasks for corrections, interactions,
+   exclusions. Qualify recommendations and explicit Planner acceptance with
+   realistic accounts. Compare manual and assisted tasks for corrections, interactions,
    silent errors and user-rated results. Measure route and rendering bottlenecks
    before further optimization.
 
