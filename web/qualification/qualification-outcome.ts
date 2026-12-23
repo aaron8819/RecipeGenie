@@ -30,6 +30,23 @@ export class SetupFailure extends Error {
 }
 
 const DIAGNOSTIC_STEPS = new Set([
+  'response loss: edit yield',
+  'response loss: read current list',
+  'response loss: submit',
+  'response loss: selector closed',
+  'response loss: focus returned',
+  'response loss: verify one operation',
+  'response loss: verify saved selection',
+  'response loss: restore yield',
+  'Shopping menu: focus trigger',
+  'Shopping menu: open with keyboard',
+  'Shopping menu: select action',
+  'detail: Edit dialog visible',
+  'detail: cancel Edit dialog',
+  'detail: Edit trigger focus restored',
+  'dashboard: unique Today meal menu',
+  'dashboard: open meal menu',
+  'dashboard: select Shopping menu action',
   'Edit menu: focus trigger',
   'Edit menu: open with keyboard',
   'Edit menu: select action',
