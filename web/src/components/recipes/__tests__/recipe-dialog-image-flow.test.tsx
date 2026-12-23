@@ -1,6 +1,7 @@
 import React from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { RecipeAuditDialog } from "../recipe-audit-dialog";
 import { RecipeDialog } from "../recipe-dialog";
 import type { Ingredient, Recipe } from "@/types/database";
 import { parseIngredientLine } from "@/lib/recipe-parser";
@@ -137,7 +138,12 @@ vi.mock("@/hooks/use-recipe-import", () => ({
   }),
 }));
 
+vi.mock("@/hooks/use-cooking-feedback", () => ({
+  useCookingEvents: () => ({ data: [{ feedback: "Skillet browning worked well." }] }),
+}));
+
 vi.mock("@/components/ui/dialog", () => ({
+  DialogDescription: ({ children }: { children: React.ReactNode }) => <p>{children}</p>,
   Dialog: ({
     open,
     children,
@@ -560,6 +566,62 @@ describe("RecipeDialog image orchestration", () => {
       }
       expect(screen.queryByTestId("replacement-review")).toBeNull()
       expect(updateRecipeMutateAsync).not.toHaveBeenCalled()
+    }
+  })
+
+  it("copies personalized context, compares a chili revision, corrects it and accepts once", async () => {
+    const recipe = recipeFixture({
+      name: "Turkey chili", notes: ["Keep the smoked paprika."], favorite: true,
+      fixtureIngredients: [
+        parseIngredientLine("1 lb ground turkey"),
+        parseIngredientLine("1 (14 oz) can tomatoes"),
+        { ...parseIngredientLine("1/3 cup stock"), alternatives: ["water"] },
+      ],
+      fixtureInstructions: ["Brown turkey.", "Simmer with tomatoes and stock."],
+    })
+    const clipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard")
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } })
+    try {
+      const request = render(<RecipeAuditDialog recipe={recipe} close={vi.fn()} restoreFocus={vi.fn()} />)
+      fireEvent.change(screen.getByLabelText("For this recipe only"), { target: { value: "No kidney beans" } })
+      fireEvent.click(screen.getByLabelText("Include my saved recipe notes"))
+      fireEvent.click(screen.getByLabelText(/Include recent cooking feedback/))
+      fireEvent.click(screen.getByRole("button", { name: "Copy audit request" }))
+      await screen.findByText("Request copied.")
+      const prompt = writeText.mock.calls[0][0] as string
+      expect(prompt).toContain("No kidney beans")
+      expect(prompt).toContain("Skillet browning worked well.")
+      expect(prompt).toContain("Keep the smoked paprika.")
+      const schema = JSON.parse(prompt.split("\n\n").find(line => line.startsWith('{"version":'))!)
+      const saved = JSON.parse(prompt.split("Saved recipe:\n\n")[1].split("\n\n")[0])
+      request.unmount()
+      const response = { ...schema, rationale: "A deeper sear adds flavor without another pan.",
+        revision: { ingredientSections: saved.ingredientSections, instructionSections: [
+          { label: null, steps: ["Sear the turkey.", "Simmer with tomatoes and stock."] },
+        ] } }
+      renderEditDialog(recipe)
+      fireEvent.click(screen.getByRole("tab", { name: "Replace text" }))
+      fireEvent.change(screen.getByLabelText("Recipe text"), { target: { value: JSON.stringify(response) } })
+      fireEvent.click(screen.getByRole("button", { name: "Review changes" }))
+      expect(screen.getByTestId("replacement-review")).toHaveTextContent("Saved: Brown turkey.")
+      fireEvent.click(screen.getByRole("button", { name: "Edit instructions" }))
+      fireEvent.change(screen.getByLabelText("Instructions"), {
+        target: { value: "Sear in the skillet.\nSimmer with tomatoes and stock." },
+      })
+      fireEvent.click(screen.getByRole("button", { name: "Return to preview" }))
+      expect(screen.getByTestId("replacement-review")).toHaveTextContent("Sear in the skillet.")
+      expect(updateRecipeMutateAsync).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByRole("button", { name: /Save changes/i }))
+      await waitFor(() => expect(updateRecipeMutateAsync).toHaveBeenCalledTimes(1))
+      const submitted = updateRecipeMutateAsync.mock.calls[0][0] as { updates: Record<string, unknown> }
+      expect(submitted).toMatchObject({ id: recipe.id, expectedUpdatedAt: recipe.updated_at })
+      expect(submitted.updates).not.toHaveProperty("favorite")
+      expect(submitted.updates).not.toHaveProperty("notes")
+      expect(submitted.updates).not.toHaveProperty("ingredient_sections")
+    } finally {
+      if (clipboard) Object.defineProperty(navigator, "clipboard", clipboard)
+      else Reflect.deleteProperty(navigator, "clipboard")
     }
   })
 

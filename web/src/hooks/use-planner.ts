@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo } from "react"
+import { useMemo, useRef } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import type { Recipe, RecipeHistory, RecipeHistoryStatsRow, WeeklyPlan } from "@/types/database"
 import { generateMealPlan, getSwapRecipe, autoAssignDays } from "@/lib/meal-planner"
@@ -735,6 +735,7 @@ export function useRemoveRecipeFromPlan() {
  * Implements optimistic updates for instant UI feedback
  */
 export function useMarkRecipeAsMade() {
+  const pending = useRef(new Map<string, string>())
   const queryClient = useQueryClient()
   const { user } = useAuthContext()
   const ownerUserId = principalId(user?.id)
@@ -744,23 +745,25 @@ export function useMarkRecipeAsMade() {
   return useMutation({
     mutationFn: async (recipeId: string) => {
       const supabase = getSupabase()
-      const historyInsert = supabase.from("recipe_history") as unknown as {
-        insert: (values: { user_id: string; recipe_uuid: string; date_made: string }) =>
-          { select: (columns: "id") => {
-            single: () => Promise<{
-              data: { id: number } | null
-              error: { message: string } | null
-            }>
-          } }
+      if (!user) throw new Error("Sign in to record this meal.")
+      const key = "rg-pending-cook:" + user.id + ":" + recipeId
+      let saved = pending.current.get(key)
+      try { saved ??= localStorage.getItem(key) ?? undefined } catch { /* Memory-only retry. */ }
+      const raw = saved ?? JSON.stringify({ id: crypto.randomUUID(), date: new Date().toISOString() })
+      pending.current.set(key, raw)
+      try { localStorage.setItem(key, raw) } catch { /* Memory-only retry. */ }
+      const operation = JSON.parse(raw)
+      const { data, error } = await supabase.rpc("record_cook", {
+        p_recipe: recipeId, p_operation: operation.id, p_date: operation.date,
+      })
+      if (error || !Number.isSafeInteger(data) || !data) {
+        throw new Error("Could not confirm this meal. Retry Mark made to check the same entry.")
       }
-      const { data: history, error: insertError } = await historyInsert
-        .insert({ user_id: user!.id, recipe_uuid: recipeId, date_made: new Date().toISOString() })
-        .select("id")
-        .single()
-
-      if (insertError) throw insertError
-      if (!history) throw new Error("Could not confirm recipe history entry")
-      return { recipeId, historyId: history.id }
+      pending.current.delete(key)
+      try {
+        if (localStorage.getItem(key) === raw) localStorage.removeItem(key)
+      } catch { /* The confirmed journal event is authoritative. */ }
+      return { recipeId, historyId: data }
     },
     // Optimistic update
     onMutate: async (recipeId) => {
@@ -802,8 +805,7 @@ export function useMarkRecipeAsMade() {
     },
     onSettled: () => {
       // Always refetch to ensure consistency
-      queryClient.invalidateQueries({ queryKey: historyKey })
-      queryClient.invalidateQueries({ queryKey: historyStatsKey })
+      queryClient.invalidateQueries({ queryKey: historyKeys.all(ownerUserId) })
     },
   })
 }
@@ -905,8 +907,7 @@ export function useUnmarkRecipeAsMade() {
     },
     onSettled: () => {
       // Always refetch to ensure consistency
-      queryClient.invalidateQueries({ queryKey: historyKey })
-      queryClient.invalidateQueries({ queryKey: historyStatsKey })
+      queryClient.invalidateQueries({ queryKey: historyKeys.all(ownerUserId) })
     },
   })
 }

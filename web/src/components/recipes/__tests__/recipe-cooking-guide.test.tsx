@@ -38,6 +38,7 @@ function guide() {
   return { onFinish, onRestoreYield, ...view, component }
 }
 afterEach(() => {
+  localStorage.removeItem(key)
   sessionStorage.removeItem(key)
   sessionStorage.removeItem("rg-cook-size")
   vi.useRealTimers()
@@ -81,6 +82,19 @@ describe("Guided cooking", () => {
     )
   })
 
+  it("recovers after tab storage is lost and ignores a different revision", () => {
+    const view = guide()
+    click("Start cooking")
+    click("Next step")
+    view.unmount()
+    sessionStorage.clear()
+    const restored = guide()
+    expect(screen.getByRole("button", { name: "Resume cooking" })).toHaveAccessibleDescription("Step 2")
+    restored.unmount()
+    const changed = render(React.cloneElement(view.component(4), { progressKey: key + ":changed" }))
+    expect(within(changed.container).getByRole("button", { name: "Start cooking" })).toBeVisible()
+  })
+
   it("restores legacy steps, yield and deadline without restarting the timer", () => {
     const end = Date.now() + 60000
     sessionStorage.setItem(key, JSON.stringify({ index: 1, servings: 6, end }))
@@ -88,10 +102,10 @@ describe("Guided cooking", () => {
     expect(onRestoreYield).toHaveBeenCalledWith(6)
     click("Resume cooking")
     expect(screen.getByText(/Whisk for/)).toBeVisible()
-    expect(JSON.parse(sessionStorage.getItem(key)!).timers[0].end).toBe(end)
+    expect(JSON.parse(localStorage.getItem(key)!).timers[0].end).toBe(end)
     click("All steps")
     click("End session")
-    expect(sessionStorage.getItem(key)).toBeNull()
+    expect(localStorage.getItem(key)).toBeNull()
   })
 
   it("keeps independent timers across steps, pauses and remounts", () => {
@@ -147,9 +161,9 @@ describe("Guided cooking", () => {
     expect(onFinish).not.toHaveBeenCalled()
     click("Mark made")
     expect(await screen.findByRole("alert")).toHaveTextContent("Journal")
-    expect(JSON.parse(sessionStorage.getItem(key)!).index).toBe(2)
+    expect(JSON.parse(localStorage.getItem(key)!).index).toBe(2)
     click("Mark made")
-    await waitFor(() => expect(sessionStorage.getItem(key)).toBeNull())
+    await waitFor(() => expect(localStorage.getItem(key)).toBeNull())
   })
 
   it("shows a wake lock only when granted and releases it on unmount", async () => {

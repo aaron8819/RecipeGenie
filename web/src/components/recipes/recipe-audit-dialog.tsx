@@ -1,3 +1,4 @@
+import { useCookingEvents } from "@/hooks/use-cooking-feedback"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
@@ -17,9 +18,13 @@ export function RecipeAuditDialog({ recipe, close, restoreFocus }: {
   })
   const [objective, setObjective] = useState("Optimize flavor and convenience")
   const [constraints, setConstraints] = useState("")
+  const events = useCookingEvents(recipe)
+  const observations = events.data?.filter(event => event.feedback).slice(0, 5).map(event => event.feedback) ?? []
+  const [includeFeedback, setIncludeFeedback] = useState(false)
   const [includeNotes, setIncludeNotes] = useState(false)
   const [status, setStatus] = useState("")
   const request = auditRequest(recipe, objective, preferences, constraints) +
+    (includeFeedback && observations.length ? "\n\nRecent observations, not global rules: " + JSON.stringify(observations) : "") +
     (includeNotes ? "\n\nSaved recipe notes: " + JSON.stringify(recipe.notes) : "")
   return <Dialog open onOpenChange={open => { if (!open) close() }}>
     <DialogContent className="max-h-[88dvh] overflow-y-auto" onCloseAutoFocus={restoreFocus}>
@@ -45,6 +50,10 @@ export function RecipeAuditDialog({ recipe, close, restoreFocus }: {
         <Textarea placeholder="Decisions to keep, ingredients available, equipment or feedback"
           value={constraints} onChange={event => setConstraints(event.target.value)} />
       </label>
+      {observations.length > 0 && <label className="flex min-h-11 items-center gap-2">
+        <input type="checkbox" checked={includeFeedback} onChange={event => setIncludeFeedback(event.target.checked)} />
+        Include recent cooking feedback ({observations.length})
+      </label>}
       {!!recipe.notes?.length && <label className="flex min-h-11 items-center gap-2">
         <input type="checkbox" checked={includeNotes} onChange={event => setIncludeNotes(event.target.checked)} />
         Include my saved recipe notes

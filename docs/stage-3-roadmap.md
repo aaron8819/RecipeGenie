@@ -128,6 +128,20 @@ WebKit. The authenticated mobile spec now exercises both modes. Its execution,
 multi-device persistence, scrolling gestures and physical iPhone checks remain
 outstanding.
 
+## Cooking and external review
+
+Device checkpoints retain yield, step, checks and timer deadlines by recipe,
+owner and revision. Standalone Mark made retries reuse an operation and date
+until confirmed by 034. Undo targets the returned event. Weekly state keeps its
+existing RPC. The last 20 meals allow optional event-specific observations
+with concurrent-edit detection. Including recent observations in an audit
+requires opt-in.
+
+106 tests passed across eight files. A simulated chili audit copied the request,
+reviewed a returned change, edited and accepted it once, and checked the write
+excluded unrelated fields. Clipboard and persistence were simulated. No model
+quality or real account round trip is claimed.
+
 ## Next independently verifiable batches
 
 1. **A3 database qualification.** Exercise the candidate on disposable Supabase
@@ -141,11 +155,8 @@ outstanding.
    Extend metadata and conflict review using measured correction cases. Add
    variation and new-recipe exchange after proving image, source and history
    preservation.
-4. **B3–B5.** Scope cooking checkpoints by account, recipe revision and yield.
-   Recover timers from deadlines. Reproduce uncertain completion before adding
-   operation identity and event-specific Undo. Attach optional observations.
-   Start Shopping recovery with a confirmed account-and-trip snapshot. Require
-   receipt reconciliation before any durable replay.
+4. **B3–B5.** Verify browser reopening, receipt reconciliation and lost responses
+   with authenticated users. Evaluate pending retention across browser restarts.
 5. **B6–B8 and C7–C8.** Separate pantry membership from availability and
    exclusions. Explain suggestions using history and timing. Validate meal
    proposals against existing Planner identities and require separate acceptance

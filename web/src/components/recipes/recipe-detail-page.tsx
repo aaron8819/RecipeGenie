@@ -17,6 +17,7 @@ import {
 } from "@/lib/recipe-instruction-quantities"
 import { readingAlternatives, readingModifier } from "@/lib/recipe-quantity"
 import { eggName, readingIngredient, readingQuantity } from "@/lib/recipe-reading-quantity"
+import { CookingFeedback } from "./cooking-feedback"
 import { RecipeCookingGuide } from "./recipe-cooking-guide"
 import Image from "next/image"
 import { useIsDesktop } from "@/hooks/use-is-desktop"
@@ -24,6 +25,7 @@ import { useRouter } from "next/navigation"
 import {
   ArrowLeft,
   CalendarPlus,
+  ChefHat,
   Check,
   ChevronDown,
   Heart,
@@ -268,6 +270,13 @@ export function RecipeDetailContent({
 }: RecipeDetailContentProps) {
   const scalingBasis = getScalingBasis(recipe.yield_metadata, recipe.servings)
   const [servings, setServings] = useState(scalingBasis)
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
+  const [justCooked, setJustCooked] = useState(false)
+  async function recordMeal() {
+    const saved = await onMarkMade()
+    if (saved) setJustCooked(true)
+    return saved
+  }
   const [auditOpen, setAuditOpen] = useState(false)
   const [copyStatus, setCopyStatus] = useState("")
   const [copyFallback, setCopyFallback] = useState<string | null>(null)
@@ -671,6 +680,9 @@ export function RecipeDetailContent({
             <DropdownMenuItem onSelect={handleCopy} disabled={copyStatus === "Copying…"}>
               <Copy /> Copy recipe
             </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => openFromMenu(() => setFeedbackOpen(true))}>
+              <ChefHat /> Cooking feedback
+            </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => openFromMenu(() => setAuditOpen(true))}>
               <ListChecks /> Request recipe audit
             </DropdownMenuItem>
@@ -684,7 +696,7 @@ export function RecipeDetailContent({
             <DropdownMenuItem onSelect={() => setChecklist(value => !value)}>
               <ListChecks /> {checklist ? "Hide checklist" : "Show checklist"}
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => void onMarkMade()} disabled={isMarkingMade}>
+            <DropdownMenuItem onSelect={() => void recordMeal()} disabled={isMarkingMade}>
               {isMarkingMade ? <Loader2 className="animate-spin" /> : <Check />} Mark made
             </DropdownMenuItem>
             <DropdownMenuSeparator />
@@ -699,6 +711,8 @@ export function RecipeDetailContent({
         </DropdownMenu>
       </div>
 
+      {feedbackOpen && <CookingFeedback recipe={recipe} restoreFocus={restoreMenuFocus}
+        close={() => { setFeedbackOpen(false); setJustCooked(false) }} />}
       {auditOpen && <RecipeAuditDialog key={recipe.id} recipe={recipe}
         close={() => setAuditOpen(false)} restoreFocus={restoreMenuFocus} />}
       <Dialog open={detailsOpen} onOpenChange={setDetailsOpen}>
@@ -739,6 +753,7 @@ export function RecipeDetailContent({
               ].filter(Boolean).join(" · ")}
             </p>
             <h1 tabIndex={-1}>{recipe.name}</h1>
+            {justCooked && <Button variant="outline" onClick={() => setFeedbackOpen(true)}>Add cooking feedback</Button>}
             <RecipeCookingGuide
               photo={photo}
               selectedStep={currentStep}
@@ -747,12 +762,18 @@ export function RecipeDetailContent({
               yieldLabel={selectedYieldLabel}
               servings={servings}
               onRestoreYield={selectYield}
+              checklist={checklist}
+              checked={checked}
+              onRestoreChecklist={(enabled, items) => {
+                setChecklist(enabled)
+                setChecked(new Set(items))
+              }}
               steps={instructionGroups.flatMap(group => group.steps)}
               ingredients={ingredientList}
               renderIngredients={renderIngredients}
               onStepChange={setCurrentStep}
               pending={isMarkingMade}
-              onFinish={onMarkMade}
+              onFinish={recordMeal}
             />
           </div>
           {recipeImageUrl && failedImageUrl !== recipeImageUrl ? (
