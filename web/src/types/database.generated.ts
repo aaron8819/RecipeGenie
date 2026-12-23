@@ -72,6 +72,8 @@ export type Database = {
       recipe_history: {
         Row: {
           date_made: string
+          feedback: string | null
+          operation_id: string | null
           id: number
           recipe_id: string
           recipe_uuid: string | null
@@ -79,6 +81,8 @@ export type Database = {
         }
         Insert: {
           date_made?: string
+          feedback?: string | null
+          operation_id?: string | null
           id?: never
           recipe_id?: string
           recipe_uuid?: string | null
@@ -86,6 +90,8 @@ export type Database = {
         }
         Update: {
           date_made?: string
+          feedback?: string | null
+          operation_id?: string | null
           id?: never
           recipe_id?: string
           recipe_uuid?: string | null
@@ -320,6 +326,9 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      portable_cookbook: { Args: never; Returns: Json }
+      import_cookbook_rows: { Args: { p_rows: Json }; Returns: undefined }
+      record_cook: { Args: { p_recipe: string; p_operation: string; p_date: string }; Returns: number }
       accept_recipe_share: { Args: { p_share_id: string }; Returns: string }
       delete_recipe: { Args: { p_recipe_uuid: string }; Returns: string }
       delete_tag: { Args: { p_tag: string }; Returns: undefined }

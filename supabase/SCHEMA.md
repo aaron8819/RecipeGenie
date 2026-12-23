@@ -80,6 +80,12 @@ enforce those ownership boundaries.
 - `supabase/migrations/031_planner_history_swap_guard.sql`
 - `supabase/migrations/032_planner_mutation_lock_order.sql`
 - `supabase/migrations/033_fix_recipe_quantity_rational_comparison.sql`
+- `supabase/migrations/034_portable_cookbook.sql`
+
+Migration 034 adds optional journal feedback,
+  owner-scoped operation IDs, idempotent standalone completion and owner-only
+  portable snapshot and insert functions. Existing journal IDs stay unchanged.
+  Shopping remains exclusively on the admitted command path.
 
 Migration 033 corrects authored quantity/rational equality using exact cross
 multiplication. It preserves authored text, rational payloads, grammar, bounds,
@@ -965,7 +971,7 @@ The following sections preserve implementation and rollout reasoning for
 migrations 008 and 009. Statements about what "must deploy next," production
 being on an older migration, or a later stage being blocked describe the state
 when those migrations were reviewed. They are not current rollout
-instructions. The current authoritative chain ends at migration 033, and the
+instructions. The current authoritative chain ends at migration 034, and the
 current compatibility state is documented near the top of this file.
 
 ### Migration 008 planner-reference reconciliation invariant

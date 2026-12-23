@@ -11,6 +11,7 @@ import Link from "next/link"
 import { RecipeCard } from "./recipe-card"
 import { RecipeDialog } from "./recipe-dialog"
 import { AddToPlanDialog } from "./add-to-plan-dialog"
+import { CookbookBackup } from "./cookbook-backup"
 import { RecipeSettingsModal } from "./recipe-settings-modal"
 import { ShareRecipeDialog } from "./share-recipe-dialog"
 import { SharedRecipesInbox } from "./shared-recipes-inbox"
@@ -138,6 +139,7 @@ export function RecipeList({ routeState }: { routeState: RecipeRouteState }) {
   const [deleteTarget, setDeleteTarget] = useState<Recipe | null>(null)
   const [addingToShoppingListId, setAddingToShoppingListId] = useState<string | null>(null)
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
+  const [backupOpen, setBackupOpen] = useState(false)
   const [isSettingsOpen, setIsSettingsOpen] = useState(false)
   const [isSharedInboxOpen, setIsSharedInboxOpen] = useState(false)
   const [isShareDialogOpen, setIsShareDialogOpen] = useState(false)
@@ -482,6 +484,7 @@ export function RecipeList({ routeState }: { routeState: RecipeRouteState }) {
               <DropdownMenuItem className="min-h-11" asChild><Link href="/journal">Kitchen Journal</Link></DropdownMenuItem>
               <DropdownMenuItem className="min-h-11" onSelect={() => { collectionMenuActionRef.current = () => setIsSharedInboxOpen(true) }}><Inbox className="mr-2 h-4 w-4" />Shared recipes</DropdownMenuItem>
               <DropdownMenuItem className="min-h-11" onSelect={() => { collectionMenuActionRef.current = () => downloadRecipesAsJson(displayRecipes) }} disabled={!displayRecipes.length}><Download className="mr-2 h-4 w-4" />{isFiltered ? "Export filtered recipes" : "Export all recipes"} (JSON-LD, {displayRecipes.length})</DropdownMenuItem>
+              <DropdownMenuItem className="min-h-11" onSelect={() => { collectionMenuActionRef.current = () => setBackupOpen(true) }}><Download className="mr-2 h-4 w-4" />Cookbook backup</DropdownMenuItem>
               <DropdownMenuItem className="min-h-11" onSelect={() => { collectionMenuActionRef.current = () => setIsSettingsOpen(true) }}><Settings className="mr-2 h-4 w-4" />Recipe settings</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -723,6 +726,7 @@ export function RecipeList({ routeState }: { routeState: RecipeRouteState }) {
         recipeId={addToPlanRecipeId}
       />
 
+      {backupOpen && <CookbookBackup close={() => { setBackupOpen(false); restoreDialogFocus() }} />}
       {/* Recipe Settings Modal */}
       <RecipeSettingsModal
         open={isSettingsOpen}

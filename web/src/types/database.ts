@@ -284,7 +284,7 @@ export type UserConfig = Omit<
 }
 
 type RecipeHistoryBase = Database["public"]["Tables"]["recipe_history"]["Row"]
-export type RecipeHistory = Omit<RecipeHistoryBase, "recipe_uuid">
+export type RecipeHistory = Omit<RecipeHistoryBase, "recipe_uuid" | "operation_id" | "feedback">
 export type RecipeHistoryStatsRow = RecipeHistoryStats
 
 type WeeklyPlanBase = Database["public"]["Tables"]["weekly_plans"]["Row"]

@@ -69,15 +69,44 @@ original. No session access, paid API or automatic transfer is involved.
 - Rollback is a code revert. No existing recipe or Shopping format was migrated.
   Saved browser preference overrides can be cleared separately.
 
+## Portable backup and journal database batch
+
+Collection actions → Cookbook backup uses a single authenticated snapshot,
+independent of collection filters. Keep the downloaded JSON private. It contains
+the account UUID, recipe UUIDs, authored ingredient evidence, sections, yield,
+timings, image references, favorites, notes, journal events and feedback,
+templates, weeks, Pantry, planner settings, confirmed Shopping document and
+this device's saved audit preferences. The current schema has no separate
+original import field. Unavailable sources cannot be reconstructed. Image
+bytes, shares, session state, commands, receipts and Undo are excluded.
+
+Version 1 accepts the same account only. A preview matches IDs and week dates,
+lists conflicts and counts unchanged rows. Matching titles alone never replace
+a recipe. Missing database records are inserted together under RLS. Existing
+settings stay intact. Unresolved journal references stay in the file. A second
+preview after confirmation allows an independent device preference import or
+Shopping admission only when that destination is absent. An existing Shopping
+row, including a cleared trip, is protected. A file is limited to 64 MB and a
+trip must fit the normal command limits. Operational database recovery remains
+separate.
+
+Candidate 034 adds journal operation identity and optional feedback without
+rewriting old events. No migration has been applied. A standalone PostgreSQL 17.12
+backend with network authentication disabled exercised the exact function bodies
+on synthetic tables inside a rolled-back transaction. Snapshot round trip,
+foreign owner refusal, competing unique key rollback, lost-response replay and
+intentional repeat passed. This does not exercise deployed RLS, triggers, PostgREST
+or migration drift. The first migration integrity check saw an untracked SQL file
+and failed. The registered, staged chain passed after the README and schema tip
+were updated. The archive and related suites passed 78 tests across 6 files.
+Do not release dependent UI before migration qualification. Roll back the client
+first and retain additive columns and recorded feedback.
+
 ## Next independently verifiable batches
 
-1. **A3 portable backup and restore.** Inventory owner-scoped records and asset
-   references. Validate a versioned archive using disposable accounts. Preview
-   UUID conflicts, skip unchanged records and require explicit resolution of
-   divergent records before allowing writes. Prove repeat imports and cross-owner
-   rejection for recipes, history, preferences, Planner, Pantry and Shopping.
-   Preserve operation boundaries. Operational database recovery remains governed
-   by the [existing runbooks](../scripts/database/README.md).
+1. **A3 database qualification.** Exercise the candidate on disposable Supabase
+   accounts with actual identity triggers, RLS, repeated imports and Shopping
+   receipts. Check real historic shape compatibility before broad use.
 2. **A2 and A4–A6 qualification.** Exercise actual saved selection, package,
    quantity and coverage fixtures through edits and retries. Close the mobile
    checks above before declaring Release A ready.

@@ -23,6 +23,7 @@ export function planInitializedShoppingCommand(context: ShoppingCommandContext, 
   const before = { document, contentRevision: revision };
   const result = (outcome: string, next = document, pantryItem: string | null = null) => ({ outcome, document: next, before, pantryItem });
   const mutation = command.mutation;
+  if (mutation.type === 'importTrip') return result('Conflict');
   const sameRevision = command.observedRevision === revision;
   const isSetting = mutation.type === 'setExclusion' || mutation.type === 'setFamilySetting';
   if (mutation.type === 'initialize') {

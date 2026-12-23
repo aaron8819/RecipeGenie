@@ -40,6 +40,22 @@ export function planShoppingCommand(context: ShoppingCommandContext, command: Sh
   if (isShoppingContentCommand(intent.type) && !['undoClear', 'restoreContent'].includes(intent.type) &&
     ((command.tripId !== undefined && command.tripId !== context.row?.trip_id) ||
       ((context.row?.trip_revision ?? context.inverseRevision ?? 0) > command.observedRevision))) return result('TripEnded');
+  // A portable trip may seed a missing owner row only. The commit RPC
+  // rechecks ownership, dependencies and the absent-row revision fence.
+  if (intent.type === 'importTrip') {
+    if (context.row || command.observedRevision !== 0) return result('Conflict');
+    const archived = readShoppingCompatibility(intent.document, 0);
+    if (archived.status !== 'Supported') return result('InvalidInput');
+    const document = archived.state.document;
+    const owned = new Set(mapRecipeRows(context.recipes as never).map(recipe => recipe.id));
+    if (Object.keys(document.recipeEntries).some(id => !owned.has(id))) return result('SourceUnavailable');
+    try {
+      projectShoppingDocument(document, context.pantry);
+      return result('Applied', document);
+    } catch {
+      return result('InvalidInput');
+    }
+  }
   if (intent.type === 'initialize' || before.document.schemaVersion === 4) {
     return planInitializedShoppingCommand(context, command, before.document);
   }
