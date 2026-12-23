@@ -364,7 +364,7 @@ export function useGenerateMealPlan() {
         auto_assign_days?: boolean
         enabled_planner_categories?: string[] | null
       } | null
-      const historyExclusionDays = typedConfig?.history_exclusion_days || 7
+      const historyExclusionDays = typedConfig?.history_exclusion_days ?? 7
       const cutoff = new Date()
       cutoff.setDate(cutoff.getDate() - historyExclusionDays)
 

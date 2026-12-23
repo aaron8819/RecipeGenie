@@ -1662,6 +1662,7 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
       )}
       {/* Add meal dialog */}
       {swapRequest && <SwapMealDialog
+        recent={lastMadeMap}
         onCloseAutoFocus={restoreDialogFocus}
         open
         onOpenChange={open => { if (!open) setSwapRequest(null) }}
@@ -1683,6 +1684,7 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
         onSubmit={handleShoppingSelectionSubmit}
       />
       <AddRecipeToPlanModal
+        recent={lastMadeMap}
         onCloseAutoFocus={restoreDialogFocus}
         onAdded={() => {
           // Successful Add can remove or replace its initiating control after

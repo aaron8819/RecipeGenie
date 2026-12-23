@@ -142,6 +142,25 @@ reviewed a returned change, edited and accepted it once, and checked the write
 excluded unrelated fields. Clipboard and persistence were simulated. No model
 quality or real account round trip is claimed.
 
+## Discovery, Planner and meal exchange
+
+Daily cards keep their coverage and now sort within each group by recent
+history, favorites and short total time. The projection adds favorite to the
+five fields measured above. Add and Swap prioritize unplanned choices, with
+same-category preference for swaps. Search retains manual access. Zero days
+of history exclusion survives loading the generation settings.
+
+A closed Add meal dialog previously subscribed to the full recipe query on
+Dashboard and Planner. It now invokes the full cookbook hook zero times until
+opened. This does not imply zero other route requests. No route latency claim.
+
+Add meal offers a manual ChatGPT or Codex request for up to ten unplanned
+matches. The user supplies availability and constraints. A single proposal is
+checked against the current shortlist, revision, week and schedule. Only the
+explicit named Add action calls Planner. Shopping is unchanged. The 108-test
+run covered invalid, stale and accepted proposals and the closed dialog.
+Real model usefulness, authenticated timing and multi-device checks remain open.
+
 ## Next independently verifiable batches
 
 1. **A3 database qualification.** Exercise the candidate on disposable Supabase

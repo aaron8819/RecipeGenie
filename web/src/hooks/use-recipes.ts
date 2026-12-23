@@ -133,12 +133,12 @@ export function useCookbookCards() {
     enabled: !loading && !!user,
     staleTime: 0,
     queryFn: async () => {
-      const cards: Pick<Recipe, "id" | "name" | "image_url" | "category" | "total_time_minutes">[] = []
+      const cards: Pick<Recipe, "id" | "name" | "image_url" | "category" | "total_time_minutes" | "favorite">[] = []
       const supabase = getSupabase()
       const pageSize = 500
       while (true) {
         const { data, error } = await supabase.from("recipes")
-          .select("recipe_uuid,name,image_url,category,total_time_minutes")
+          .select("recipe_uuid,name,image_url,category,total_time_minutes,favorite")
           .order("name").order("recipe_uuid")
           .range(cards.length, cards.length + pageSize - 1)
         if (error) throw error

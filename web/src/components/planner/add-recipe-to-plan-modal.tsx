@@ -2,6 +2,8 @@
 
 import { getAuthoredYieldText } from "@/lib/recipe-quantity"
 import { useState, useMemo } from "react"
+import { mealSignals, suggestMeals } from "@/lib/meal-suggestions"
+import { MealRecommendation } from "./meal-recommendation"
 import { Search } from "lucide-react"
 import {
   Dialog,
@@ -29,6 +31,7 @@ import { cn, getErrorMessage } from "@/lib/utils"
 import { getTagClassName } from "@/lib/tag-colors"
 
 interface AddRecipeToPlanModalProps {
+  recent?: ReadonlyMap<string, string>
   open: boolean
   onOpenChange: (open: boolean) => void
   weekDate: string
@@ -40,7 +43,12 @@ interface AddRecipeToPlanModalProps {
   onAdded?: () => void
 }
 
-export function AddRecipeToPlanModal({
+export function AddRecipeToPlanModal(props: AddRecipeToPlanModalProps) {
+  return props.open ? <OpenAddRecipeToPlanModal key={props.weekDate} {...props} /> : null
+}
+
+function OpenAddRecipeToPlanModal({
+  recent,
   open,
   onOpenChange,
   weekDate,
@@ -60,7 +68,11 @@ export function AddRecipeToPlanModal({
   })
   const { data: categories } = useCategories()
   const addToPlan = useAddRecipeToPlan()
-  const { data: plan } = useWeeklyPlan(weekDate)
+  const { data: plan, isSuccess: planReady } = useWeeklyPlan(weekDate)
+  const suggestions = useMemo(() => {
+    const planned = new Set(plan?.recipe_ids)
+    return suggestMeals(recipes ?? [], recent, planned)
+  }, [recipes, recent, plan])
   const days = weekDate ? getWeekDays(weekDate) : []
   const assignedDays = plan?.recipe_ids.map(id => plan.day_assignments?.[id]) ?? []
   const selectedIndex = dayChoice ?? targetDayIndex
@@ -90,13 +102,13 @@ export function AddRecipeToPlanModal({
     onOpenChange(open)
   }
 
-  const handleAddToPlan = async () => {
-    if (!selectedRecipeId || !weekDate || isSubmitting) return
+  const handleAddToPlan = async (recipeId: string) => {
+    if (!recipeId || !weekDate || isSubmitting) return
 
     await run(async () => {
       await addToPlan.mutateAsync({
         weekDate,
-        recipeId: selectedRecipeId,
+        recipeId,
         dayOfWeek: selectedDate && selectedIndex != null ? (weekStartDay + selectedIndex) % 7 : undefined,
       })
       onAdded?.()
@@ -178,6 +190,14 @@ export function AddRecipeToPlanModal({
           </Select>
         </div>
 
+        {planReady && <MealRecommendation
+          key={JSON.stringify([search, category, selectedIndex])}
+          choices={suggestions.filter(r => !plan?.recipe_ids.includes(r.id))}
+          week={weekDate} dayIndex={selectedIndex ?? -1} recent={recent}
+          pending={isSubmitting || addToPlan.isPending}
+          add={id => void handleAddToPlan(id)}
+        />}
+
         {/* Recipe List */}
         <div className="flex-1 overflow-y-auto min-h-24 max-h-[400px] border rounded-lg" data-testid="add-meal-results">
           {!recipes || recipes.length === 0 ? (
@@ -186,7 +206,7 @@ export function AddRecipeToPlanModal({
             </p>
           ) : (
             <ul className="divide-y">
-              {recipes.map((recipe) => {
+              {(search ? recipes : suggestions).map((recipe) => {
                 const plannedDay = days.find(day => day.date.getDay() === plan?.day_assignments?.[recipe.id])
                 return (
                   <li key={recipe.id}>
@@ -217,6 +237,7 @@ export function AddRecipeToPlanModal({
                             </span>
                             <span className="text-xs text-muted-foreground">
                               {getAuthoredYieldText(recipe.yield_metadata, recipe.servings)}
+                              {mealSignals(recipe, recent) && " · " + mealSignals(recipe, recent)}
                             </span>
                           </div>
                         </div>
@@ -253,7 +274,7 @@ export function AddRecipeToPlanModal({
           </Button>
           <Button
             className="h-11"
-            onClick={handleAddToPlan}
+            onClick={() => selectedRecipe && void handleAddToPlan(selectedRecipe.id)}
             disabled={!selectedRecipe || addToPlan.isPending || isSubmitting}
           >
             {addToPlan.isPending || isSubmitting ? "Adding..." : "Add to plan"}

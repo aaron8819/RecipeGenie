@@ -20,6 +20,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { suggestMeals, mealSignals } from '@/lib/meal-suggestions';
 import { AddRecipeToPlanModal } from '@/components/planner/add-recipe-to-plan-modal';
 import { SwapMealDialog } from '@/components/planner/swap-meal-dialog';
 import { ShoppingSelectionDialog } from '@/components/shopping/shopping-selection-dialog';
@@ -315,10 +316,10 @@ export function dailyCookbookCards<T>(choices: T[], day: string) {
     choices[(first + i) % choices.length]);
 }
 
-function Cookbook({ day }: { day: string }) {
+function Cookbook({ day, recent }: { day: string; recent: ReadonlyMap<string, string> }) {
   const recipes = useCookbookCards();
   const choices = recipes.data ?? [];
-  const dishes = dailyCookbookCards(choices, day);
+  const dishes = suggestMeals(dailyCookbookCards(choices, day), recent);
   if (!dishes?.length) return null;
   return <section className="dashboard-cookbook">
     <div className="dashboard-section-heading">
@@ -331,7 +332,7 @@ function Cookbook({ day }: { day: string }) {
           <DashboardMealImage src={getRecipeImageUrl(r.image_url)} />
         </div>
         <h3 className="mt-2 break-words text-lg leading-tight">{r.name}</h3>
-        <p className="mt-1 text-xs text-muted-foreground">{[r.total_time_minutes && r.total_time_minutes + ' min',r.category].filter(Boolean).join(' · ')}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{[mealSignals(r, recent), r.category].filter(Boolean).join(' · ')}</p>
       </Link>)}
     </div>
   </section>;
@@ -751,7 +752,7 @@ function DashboardWeek({
             </Link>
           )}
         </section>
-        <Cookbook day={today} />
+        <Cookbook recent={lastMade} day={today} />
         <ShoppingPreview />
         <section
           className="dashboard-week"
@@ -863,6 +864,7 @@ function DashboardWeek({
         </section>
       </div>
       <AddRecipeToPlanModal
+        recent={lastMade}
         onAdded={() => { addSucceeded.current = true; }}
         onCloseAutoFocus={(event) => {
           // Success can replace an empty slot or disable the old trigger during
@@ -887,6 +889,7 @@ function DashboardWeek({
       />
       {swap && (
         <SwapMealDialog
+        recent={lastMade}
           onCloseAutoFocus={restoreDialogFocus}
           open
           recipe={swap.recipe}
