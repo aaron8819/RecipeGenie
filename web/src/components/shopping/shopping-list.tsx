@@ -718,7 +718,7 @@ function ShoppingListContent() {
   })
   const [manualEditError, setManualEditError] = useState<string | null>(null)
   const [hiddenCompletedIds, setHiddenCompletedIds] = useState<ReadonlySet<string>>(new Set())
-  const { pendingCheckIntents, handleCheckOff, checkRemaining } = useShoppingCheckIntents()
+  const { pendingCheckIntents, handleCheckOff, setMany } = useShoppingCheckIntents()
   const [pendingPantryItems, setPendingPantryItems] = useState<Set<string>>(new Set())
   const quickAddLock = useRef(false)
   const [addFeedback, setAddFeedback] = useState<AddFeedback | null>(null)
@@ -848,17 +848,17 @@ function ShoppingListContent() {
     }
   }, [shoppingQuery.clearConfirmation, selections.length, shoppingList?.source_recipes, handleClearListWithUndo])
 
-  async function handleBulkCheckOff(items: ShoppingItem[]) {
+  async function handleBulkCheckOff(items: ShoppingItem[], checked: boolean) {
     try {
-      const result = await checkRemaining(items, targets => bulkCheckOff.mutateAsync(targets))
+      const result = await setMany(items, checked, targets => bulkCheckOff.mutateAsync({ items: targets, checked }))
       if (!result?.count) return
       const undo = result.undo
       undoToast.show({
-        message: `Checked ${result.count} ${result.count === 1 ? "item" : "items"}`,
+        message: `${checked ? "Checked" : "Unchecked"} ${result.count} ${result.count === 1 ? "item" : "items"}`,
         onUndo: undo ? () => {
           restoreChecks.mutate({ observedRevision: undo.revision,
             inspectedCoverage: Object.assign({}, ...undo.rows.map(item => item.inspectedCoverage)),
-            mutation: { type: 'setCheckedMany', rowRefs: undo.rows.map(item => requireShoppingRowRef(item)), checked: false },
+            mutation: { type: 'setCheckedMany', rowRefs: undo.rows.map(item => requireShoppingRowRef(item)), checked: !checked },
           });
         } : undefined,
       })
@@ -1341,9 +1341,11 @@ function ShoppingListContent() {
       {categoryViewModels.map((categoryData, categoryIndex) => {
         const items = isManageMode ? categoryData.items : categoryData.items.filter(item => !isCompletedRowHidden(item))
         if (items.length === 0) return null
-        const checkableItems = items.filter(item =>
-          !item.checked && !item.coveragePending && !!item.rowId && !pendingCheckIntents.has(item.rowId)
+        const settled = items.filter(item =>
+          !item.coveragePending && !!item.rowId && !pendingCheckIntents.has(item.rowId)
         )
+        const checkableItems = settled.filter(item => !item.checked)
+        const checkedItems = settled.filter(item => item.checked)
         const isDragTarget =
           isManageMode &&
           activeItem &&
@@ -1374,7 +1376,9 @@ function ShoppingListContent() {
               isDragTarget={!!isDragTarget}
               isBulkCheckOffDisabled={documentUnavailable}
               onToggleCategory={() => toggleCategory(categoryData.key, items.length)}
-              onBulkCheckOff={() => void handleBulkCheckOff(checkableItems)}
+              onBulkCheckOff={() => void handleBulkCheckOff(checkableItems, true)}
+              checkedCount={checkedItems.length}
+              onUncheckAll={() => void handleBulkCheckOff(checkedItems, false)}
               compact={!isManageMode}
             >
               <ul className="divide-y divide-stone-100" style={{ contain: "layout style paint" }}>
@@ -1460,6 +1464,17 @@ function ShoppingListContent() {
       <Button variant="outline" onClick={() => void shoppingQuery.retryDocument()} disabled={isFetching}>Try again</Button>
     </div>
   ) : null
+  const snapshot = shoppingQuery.offlineSnapshot
+  if (!shoppingList && snapshot) return (
+    <section className="mx-auto w-full max-w-3xl space-y-4 p-4">
+      <h1 className="page-title">Shopping</h1>
+      <p role="status">Read-only copy saved on this device {new Date(snapshot.saved).toLocaleString()}.
+        It may be out of date. Pending changes are excluded.</p>
+      <Button disabled={isFetching} onClick={() => void shoppingQuery.refetch()}>Reconnect</Button>
+      <ul className="divide-y">{snapshot.rows.map((row, i) =>
+        <li key={i} className="py-3">{row.checked ? "Purchased" : "Needed"} · {row.label}</li>)}</ul>
+    </section>
+  )
   if (!shoppingList && documentUnavailable) return (
     <div className="mx-auto w-full max-w-3xl p-4">
       <h1 className="mb-4 font-display text-3xl">Shopping List</h1>

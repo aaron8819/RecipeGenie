@@ -102,6 +102,32 @@ were updated. The archive and related suites passed 78 tests across 6 files.
 Do not release dependent UI before migration qualification. Roll back the client
 first and retain additive columns and recorded feedback.
 
+## Shopping reliability and interrupted reads
+
+Check all and Uncheck are separate aisle actions. Each targets only settled,
+visible rows in the requested state. Hidden purchases and pending rows are
+excluded. Undo targets only confirmed changed rows with their inspected
+coverage. Same-row reversals wait for the preceding write and carry its
+acknowledgement version forward only when confirmed at that revision. Other
+rows remain independently interactive. Two intermediate failures identified
+the old immediate-dispatch expectation and a dropped follow-up on rejection.
+The second intent now retains the original evidence on rejection, subject to
+the normal uncertain-command fence.
+
+A read-only snapshot stores only purchase labels, quantities, checked state
+and owner/trip/revision information on the current device. It is a fallback
+when a live list is unavailable. It never populates the writable query cache.
+An interrupted admission or execution now exposes the original operation for
+manual recovery after reload. A fresh read keeps trip and content epoch.
+The command journal remains tab-scoped. No background replay or browser-close
+guarantee is offered.
+
+The focused suite passed 242 tests across 15 files. The isolated touch harness
+again showed zero displacement and all 40 rows in both modes on Chromium and
+WebKit. The authenticated mobile spec now exercises both modes. Its execution,
+multi-device persistence, scrolling gestures and physical iPhone checks remain
+outstanding.
+
 ## Next independently verifiable batches
 
 1. **A3 database qualification.** Exercise the candidate on disposable Supabase

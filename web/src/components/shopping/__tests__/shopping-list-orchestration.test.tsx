@@ -423,14 +423,14 @@ vi.mock("@/hooks/use-shopping", () => ({
     isPending: false,
   }),
   useBulkCheckOff: () => ({
-    mutateAsync: (items: ShoppingItem[]) => new Promise((resolve, reject) => {
+    mutateAsync: ({ items, checked }: { items: ShoppingItem[]; checked: boolean }) => new Promise((resolve, reject) => {
       bulkMutationEvents.push("mutate")
       bulkMutationResolvers.push(() => {
         bulkMutationEvents.push("resolve")
         updateShoppingList(prev => ({
           ...prev,
           items: prev.items.map(row => items.some(target => target.rowId === row.rowId)
-            ? { ...row, checked: true }
+            ? { ...row, checked }
             : row),
         }))
         resolve({ count: items.length, undo: { revision: 2, rows: items } })
@@ -629,7 +629,7 @@ vi.mock("@/hooks/use-shopping", () => ({
   vi.clearAllMocks()
   restoreChecksMutation.mockImplementation(async ({ mutation }) => {
     updateShoppingList(prev => ({ ...prev, items: prev.items.map(item =>
-      mutation.rowRefs.includes(item.rowId) ? { ...item, checked: false } : item
+      mutation.rowRefs.includes(item.rowId) ? { ...item, checked: mutation.checked } : item
     ) }))
   })
   bulkMutationEvents.length = 0
@@ -1284,11 +1284,12 @@ describe("ShoppingListView orchestration", () => {
     fireEvent.click(getItemCheckbox("apples"))
     fireEvent.click(getItemCheckbox("apples"))
 
-    expect(checkOffMutateAsync.mock.calls.map(([intent]) => intent.checked))
-      .toEqual([true, false])
+    expect(checkOffMutateAsync).toHaveBeenCalledTimes(1)
     expect(getItemCheckbox("apples")).toHaveAttribute("aria-pressed", "false")
 
     await resolveNextCheckMutation()
+    expect(checkOffMutateAsync.mock.calls.map(([intent]) => intent.checked))
+      .toEqual([true, false])
 
     expect(getItemCheckbox("apples")).toHaveAttribute("aria-pressed", "false")
     expect(getItemCheckbox("apples")).toHaveAttribute("aria-busy", "true")
@@ -1370,6 +1371,27 @@ describe("ShoppingListView orchestration", () => {
     expect(getItemCheckbox('milk')).toHaveAttribute('aria-pressed', 'true')
     expect(screen.queryByText('Checked 2 items')).not.toBeInTheDocument()
     await resolveNextCheckMutation()
+  })
+
+  it('unchecks only visible settled purchases and undoes just those changes', async () => {
+    currentShoppingList = makeList({ items: [
+      makeItem('apples', { checked: true }), makeItem('pears'), makeItem('bananas'),
+      makeItem('milk', { checked: true, categoryKey: 'dairy' }),
+    ] })
+    renderShoppingList()
+    fireEvent.click(getItemCheckbox('pears'))
+    const uncheck = screen.getByRole('button', { name: 'Uncheck all visible purchases in Fresh Produce (1)' })
+    fireEvent.click(uncheck)
+    expect(getItemCheckbox('apples')).toHaveAttribute('aria-pressed', 'false')
+    expect(getItemCheckbox('pears')).toHaveAttribute('aria-pressed', 'true')
+    expect(uncheck).toBeDisabled()
+    await resolveNextCheckMutation()
+    await act(async () => { resolveNextBulkMutation() })
+    expect(currentShoppingList.items.map(item => item.checked)).toEqual([false, true, false, true])
+    await act(async () => { await vi.advanceTimersByTimeAsync(250) })
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    await act(async () => { await vi.advanceTimersByTimeAsync(250) })
+    expect(currentShoppingList.items.map(item => item.checked)).toEqual([true, true, false, true])
   })
 
   it('bulk Undo restores only newly checked rows using the captured revision and coverage', async () => {
