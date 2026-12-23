@@ -9,6 +9,7 @@ import {
 
 export function RecipeReplacementReview({
   updated,
+  original,
   unparsed,
   warnings,
   variant = "replace",
@@ -19,6 +20,7 @@ export function RecipeReplacementReview({
   onKeepUnparsed,
 }: {
   updated: RecipeDialogFormValues;
+  original?: RecipeDialogFormValues;
   unparsed: string[];
   warnings: string[];
   variant?: "create" | "replace";
@@ -95,6 +97,7 @@ export function RecipeReplacementReview({
           </ul>
         </div>
       )}
+      {original && <ReplacementChanges original={original} updated={updated} />}
       {warnings.length > 0 && (
         <details open className="rounded-xl border p-4">
           <summary className="min-h-11 cursor-pointer font-semibold">
@@ -321,5 +324,43 @@ export function RecipeReplacementReview({
         )}
       </article>
     </div>
+  );
+}
+
+function reviewLines(values: RecipeDialogFormValues) {
+  const recipe = buildRecipeSubmissionData(values);
+  const lines = new Map<string, string>();
+  recipe.ingredient_sections?.forEach((section, i) => {
+    section.ingredients.forEach((ingredient, j) => {
+      lines.set(`Ingredient ${i + 1}.${j + 1}`, [section.label, recipeIngredientText(ingredient, 1, 1)].filter(Boolean).join(" / "));
+    });
+  });
+  recipe.instruction_sections?.forEach((section, i) => {
+    section.steps.forEach((step, j) => {
+      lines.set(`Step ${i + 1}.${j + 1}`, [section.label, step].filter(Boolean).join(" / "));
+    });
+  });
+  return lines;
+}
+
+function ReplacementChanges({ original, updated }: {
+  original: RecipeDialogFormValues;
+  updated: RecipeDialogFormValues;
+}) {
+  const before = reviewLines(original);
+  const after = reviewLines(updated);
+  const changes = [...new Set([...before.keys(), ...after.keys()])].filter(key => before.get(key) !== after.get(key));
+  if (!changes.length) return null;
+  return (
+    <details className="rounded-xl border p-4">
+      <summary className="min-h-11 cursor-pointer font-semibold">Compare ingredient and step changes ({changes.length})</summary>
+      <ul className="space-y-3 break-words">
+        {changes.map(key => <li key={key}>
+          <strong>{key}</strong>
+          {before.has(key) && <p>Saved: <del>{before.get(key)}</del></p>}
+          {after.has(key) && <p>Proposed: <ins>{after.get(key)}</ins></p>}
+        </li>)}
+      </ul>
+    </details>
   );
 }

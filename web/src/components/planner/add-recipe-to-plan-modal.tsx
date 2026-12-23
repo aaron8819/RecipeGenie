@@ -1,5 +1,6 @@
 "use client"
 
+import { getAuthoredYieldText } from "@/lib/recipe-quantity"
 import { useState, useMemo } from "react"
 import { Search } from "lucide-react"
 import {
@@ -215,7 +216,7 @@ export function AddRecipeToPlanModal({
                               {recipe.category}
                             </span>
                             <span className="text-xs text-muted-foreground">
-                              {recipe.servings} servings
+                              {getAuthoredYieldText(recipe.yield_metadata, recipe.servings)}
                             </span>
                           </div>
                         </div>

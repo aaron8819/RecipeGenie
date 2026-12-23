@@ -544,6 +544,49 @@ describe("RecipeDialog image orchestration", () => {
       ))
     }
   })
+  it("shows a no-change finding and refuses stale audit input without writing", () => {
+    const recipe = recipeFixture()
+    renderEditDialog(recipe)
+    fireEvent.click(screen.getByRole("tab", { name: "Replace text" }))
+    for (const baseRevision of [recipe.updated_at, "old"]) {
+      const reply = { version: 1, recipeId: recipe.id, baseRevision, revision: null, rationale: "Balanced." }
+      fireEvent.change(screen.getByLabelText("Recipe text"), { target: { value: JSON.stringify(reply) } })
+      fireEvent.click(screen.getByRole("button", { name: "Review changes" }))
+      if (baseRevision === "old") {
+        expect(screen.getByText(/older version/)).toBeVisible()
+        expect(screen.queryByText(/No changes recommended/)).toBeNull()
+      } else {
+        expect(screen.getByText(/No changes recommended. Balanced/)).toBeVisible()
+      }
+      expect(screen.queryByTestId("replacement-review")).toBeNull()
+      expect(updateRecipeMutateAsync).not.toHaveBeenCalled()
+    }
+  })
+
+  it("reviews audit changes before an explicit revision-guarded save", async () => {
+    const recipe = recipeFixture({ favorite: true, notes: ["Keep this note"] })
+    renderEditDialog(recipe)
+    fireEvent.click(screen.getByRole("tab", { name: "Replace text" }))
+    const reply = {
+      version: 1, recipeId: recipe.id, baseRevision: recipe.updated_at, rationale: "More browning",
+      revision: { ingredientSections: recipe.ingredientSections,
+        instructionSections: [{ label: null, steps: ["Roast until golden."] }] },
+    }
+    fireEvent.change(screen.getByLabelText("Recipe text"), { target: { value: JSON.stringify(reply) } })
+    fireEvent.click(screen.getByRole("button", { name: "Review changes" }))
+    const preview = screen.getByTestId("replacement-review")
+    expect(preview).toHaveTextContent("More browning")
+    expect(preview).toHaveTextContent("Saved: Cook")
+    expect(preview).toHaveTextContent("Proposed: Roast until golden.")
+    expect(preview).toHaveTextContent("Keep this note")
+    expect(updateRecipeMutateAsync).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole("button", { name: /Save changes/i }))
+    await waitFor(() => expect(updateRecipeMutateAsync).toHaveBeenCalledWith(expect.objectContaining({
+      id: recipe.id, expectedUpdatedAt: recipe.updated_at,
+      updates: expect.objectContaining({ instruction_sections: reply.revision.instructionSections }),
+    })))
+  })
+
   it.each([true, false])("reports retained steps only when present (has steps: %s)", (hasSteps) => {
     const recipe = recipeFixture({ fixtureInstructions: hasSteps ? ["Mix well."] : [] })
     render(<RecipeDialog open onOpenChange={vi.fn()} recipe={recipe} categories={["Dinner"]} />)

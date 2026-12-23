@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { recipesToSchemaOrg } from '../recipe-export';
+import { parseRecipeExport, recipesToSchemaOrg } from '../recipe-export';
 import type { Recipe } from '@/types/database';
 import {
   canonicalizeRecipeFixture,
@@ -47,6 +47,21 @@ function makeRecipe(
 }
 
 describe('recipesToSchemaOrg', () => {
+  it('round-trips a reviewed copy without importing identity or silently picking a collection entry', () => {
+    const recipe = makeRecipe({ tags: ['quick, easy'], total_time_minutes: 37, notes: ['private'] });
+    const exported = recipesToSchemaOrg([recipe]);
+    const copy = parseRecipeExport(JSON.stringify(exported));
+    expect(copy).toMatchObject({
+      tags: recipe.tags, metadata: { totalTimeMinutes: 37 },
+      ingredientSections: recipe.ingredientSections, instructionSections: recipe.instructionSections,
+    });
+    expect(copy).not.toHaveProperty('id');
+    expect(JSON.stringify(exported)).not.toContain('private');
+    expect(() => parseRecipeExport(JSON.stringify([...exported, ...exported]))).toThrow(/one recipe/);
+    exported[0].recipeGenieData.version = 99;
+    expect(() => parseRecipeExport(JSON.stringify(exported))).toThrow(/v2/);
+  });
+
   it('should produce valid Schema.org JSON-LD', () => {
     const result = recipesToSchemaOrg([makeRecipe()]);
     expect(result).toHaveLength(1);
@@ -183,6 +198,10 @@ describe('recipesToSchemaOrg', () => {
     expect(result.recipeIngredient).toEqual(['2 cups flour']);
     expect(result.recipeGenieData).toEqual({
       version: 2,
+      tags: ['quick', 'easy'],
+      prepTimeMinutes: null,
+      cookTimeMinutes: null,
+      totalTimeMinutes: null,
       servings: 4,
       yieldMetadata,
       ingredientSections: [{ label: null, ingredients: [ingredient] }],

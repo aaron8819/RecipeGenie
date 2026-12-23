@@ -1,5 +1,7 @@
 "use client"
 
+import { shoppingContribution } from "@/lib/shopping-sources"
+import { getAuthoredYieldText } from "@/lib/recipe-quantity"
 import { useState, useEffect, useCallback, useMemo, useRef } from "react"
 import { useRouter } from "next/navigation"
 import {
@@ -325,7 +327,7 @@ function DayColumn({
   cartAddedRecipeId,
   swappingRecipeId,
   removingRecipeId,
-  isInShopping,
+  contribution,
   onViewRecipe,
   onSwapRecipe,
   onMarkMade,
@@ -347,7 +349,7 @@ function DayColumn({
   cartAddedRecipeId: string | null
   swappingRecipeId: string | null
   removingRecipeId: string | null
-  isInShopping: (recipeId: string) => boolean
+  contribution: (recipe: Recipe) => string | null
   onViewRecipe: (recipe: Recipe) => void
   onSwapRecipe: (recipe: Recipe) => void
   onMarkMade: (recipeId: string, isMade: boolean) => void
@@ -398,7 +400,7 @@ function DayColumn({
                   isJustAddedToCart={cartAddedRecipeId === mainRecipe.id}
                   isSwapping={swappingRecipeId === mainRecipe.id}
                   isRemoving={removingRecipeId === mainRecipe.id}
-                  isInShopping={isInShopping(mainRecipe.id)}
+                  contribution={contribution(mainRecipe)}
                   isToday={isToday}
                   onView={() => onViewRecipe(mainRecipe)}
                   onSwap={() => onSwapRecipe(mainRecipe)}
@@ -427,7 +429,7 @@ function DayColumn({
                     isJustAddedToCart={cartAddedRecipeId === r.id}
                     isSwapping={swappingRecipeId === r.id}
                     isRemoving={removingRecipeId === r.id}
-                    isInShopping={isInShopping(r.id)}
+                    contribution={contribution(r)}
                     isToday={false}
                     onView={() => onViewRecipe(r)}
                     onSwap={() => onSwapRecipe(r)}
@@ -468,7 +470,7 @@ function MobileDayColumn({
   swappingRecipeId,
   cartAddedRecipeId,
   removingRecipeId,
-  isInShopping,
+  contribution,
   onViewRecipe,
   onSwapRecipe,
   onMarkMade,
@@ -489,7 +491,7 @@ function MobileDayColumn({
   swappingRecipeId: string | null
   cartAddedRecipeId: string | null
   removingRecipeId: string | null
-  isInShopping: (recipeId: string) => boolean
+  contribution: (recipe: Recipe) => string | null
   onViewRecipe: (recipe: Recipe) => void
   onSwapRecipe: (recipe: Recipe) => void
   onMarkMade: (recipeId: string, isMade: boolean) => void
@@ -535,7 +537,7 @@ function MobileDayColumn({
                   isSwapping={swappingRecipeId === recipe.id}
                   isJustAddedToCart={cartAddedRecipeId === recipe.id}
                   isRemoving={removingRecipeId === recipe.id}
-                  isInShopping={isInShopping(recipe.id)}
+                  contribution={contribution(recipe)}
                   isToday={isToday}
                   onView={() => onViewRecipe(recipe)}
                   onSwap={() => onSwapRecipe(recipe)}
@@ -577,7 +579,7 @@ function StitchRecipeCard({
   isJustAddedToCart,
   isSwapping,
   isRemoving,
-  isInShopping,
+  contribution,
   isToday,
   onView,
   onSwap,
@@ -598,7 +600,7 @@ function StitchRecipeCard({
   isJustAddedToCart: boolean
   isSwapping: boolean
   isRemoving: boolean
-  isInShopping: boolean
+  contribution: string | null
   isToday?: boolean
   onView: () => void
   onSwap: () => void
@@ -627,11 +629,11 @@ function StitchRecipeCard({
       <div className="planner-meal-copy">
         <h3><button type="button" onClick={onView} className="planner-meal-title font-display" title={recipe.name}><span>{recipe.name}</span></button></h3>
         <p className="planner-meal-meta">
-          {recipe.total_time_minutes ? recipe.total_time_minutes + " min · " : ""}{recipe.servings} servings
+          {recipe.total_time_minutes ? recipe.total_time_minutes + " min · " : ""}{getAuthoredYieldText(recipe.yield_metadata, recipe.servings)}
         </p>
         <div className="planner-meal-states">
           {isMade && <span className="planner-cooked-badge"><CheckCircle className="h-3 w-3" aria-hidden />Cooked</span>}
-          {isInShopping && <span className="planner-shopping-badge"><ShoppingCart className="h-3 w-3" aria-hidden />In shopping list</span>}
+          {contribution && <span className="planner-shopping-badge"><ShoppingCart className="h-3 w-3" aria-hidden />{contribution}</span>}
         </div>
         {(timesMade > 0 || lastMade) && <p className="planner-meal-history">
           Made {timesMade} time{timesMade !== 1 ? "s" : ""}{lastMade && " · Last: " + new Date(lastMade).toLocaleDateString()}
@@ -644,7 +646,7 @@ function StitchRecipeCard({
           <button type="button" onClick={onSwap} disabled={isSwapping || isMade} title={isMade ? "Cooked meals cannot be swapped" : "Swap recipe"} aria-label={"Swap " + recipe.name}>
             {isSwapping ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowLeftRight className="h-5 w-5" />}<span>Swap</span>
           </button>
-          <button type="button" onClick={(event) => onAddToCart(event.currentTarget)} disabled={isAddingToCart} title={isInShopping ? "Add recipe ingredients again to merge any updates in Shopping" : "Add recipe ingredients to Shopping"} aria-label={"Add " + recipe.name + " ingredients to Shopping"}>
+          <button type="button" onClick={(event) => onAddToCart(event.currentTarget)} disabled={isAddingToCart} title={contribution ? "Add recipe ingredients again to merge any updates in Shopping" : "Add recipe ingredients to Shopping"} aria-label={"Add " + recipe.name + " ingredients to Shopping"}>
             {isAddingToCart ? <Loader2 className="h-5 w-5 animate-spin" /> : isJustAddedToCart ? <Check className="h-5 w-5" /> : <ShoppingCart className="h-5 w-5" />}<span>Add to shopping</span>
           </button>
         <DropdownMenu>
@@ -1209,9 +1211,9 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
     })
   }, [weeklyPlan?.made_recipe_ids, lastMadeMap, currentWeekDate])
 
-  const isRecipeInShopping = useCallback((recipeId: string) => {
-    return shoppingRecipeIds.has(recipeId)
-  }, [shoppingRecipeIds])
+  const getContribution = useCallback((recipe: Recipe) => {
+    return shoppingContribution(recipe, shoppingSelections.find(item => item.recipeId === recipe.id))
+  }, [shoppingSelections])
 
   const plannedRecipeCount = displayedRecipes?.length || 0
   // Older weeks may retain day assignments for recipes already removed.
@@ -1233,9 +1235,9 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
       return shoppingRecipeIds.size ? "Shopping still includes recipes outside this week." : null
     }
     if (plannedRecipesRemainingForShopping === 0) {
-      return "All planned recipes are already in Shopping. Re-adding merges any ingredient changes."
+      return "Shopping has selections for every planned recipe. Review quantities and ingredient changes."
     }
-    return `${plannedRecipesInShoppingCount} of ${plannedRecipeCount} planned recipes are already in Shopping. Review the full week to choose which selections to update.`
+    return `${plannedRecipesInShoppingCount} of ${plannedRecipeCount} planned recipes have Shopping selections. Review the full week to choose which selections to update.`
   }, [
     shoppingRecipeIds,
     plannedRecipeCount,
@@ -1506,7 +1508,7 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
                         cartAddedRecipeId={cartAddedRecipeId}
                         swappingRecipeId={swappingRecipeId}
                         removingRecipeId={removingRecipeId}
-                        isInShopping={isRecipeInShopping}
+                        contribution={getContribution}
                         onViewRecipe={handleOpenRecipe}
                         onSwapRecipe={handleSwapRecipe}
                         onMarkMade={handleMarkMade}
@@ -1546,7 +1548,7 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
                       cartAddedRecipeId={cartAddedRecipeId}
                       swappingRecipeId={swappingRecipeId}
                       removingRecipeId={removingRecipeId}
-                      isInShopping={isRecipeInShopping}
+                      contribution={getContribution}
                       onViewRecipe={handleOpenRecipe}
                       onSwapRecipe={handleSwapRecipe}
                       onMarkMade={handleMarkMade}
@@ -1584,7 +1586,7 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
                 swappingRecipeId={swappingRecipeId}
                 cartAddedRecipeId={cartAddedRecipeId}
                 removingRecipeId={removingRecipeId}
-                isInShopping={isRecipeInShopping}
+                contribution={getContribution}
                 onViewRecipe={handleOpenRecipe}
                 onSwapRecipe={handleSwapRecipe}
                 onMarkMade={handleMarkMade}
@@ -1809,7 +1811,7 @@ export function MealPlanner({ routeWeek }: { routeWeek?: string | null }) {
             <div className="p-3">
               <div className="text-sm font-semibold truncate">{activeRecipe.name}</div>
               <div className="text-[10px] text-slate-500 dark:text-slate-400">
-                {activeRecipe.servings} serves
+                {getAuthoredYieldText(activeRecipe.yield_metadata, activeRecipe.servings)}
               </div>
             </div>
           </div>

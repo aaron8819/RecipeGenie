@@ -1,0 +1,103 @@
+# Stage 3 implementation roadmap
+
+## First local batch
+
+The working base is `bb682310faf4e4411a01539793aade7830f20015`. Remote main and
+the production version manifest agreed at intake. The manifest advertised
+migration 033. No migration history or private production records were queried.
+The affected UI paths use the existing Shopping document and command boundary.
+No new flags, dependencies, APIs or database writes are required to roll out
+the code. Remote environment overrides were not inspected.
+
+| Area | Local change | Remaining qualification or dependency |
+| --- | --- | --- |
+| A1 | Compare every saved ingredient field within an actual section occurrence. Warnings and explicit removal share the same analysis. | Continue compatibility coverage for historical imports. Conservative authored differences can suppress a warning. |
+| A2 | Planner uses authored yield. Shopping tags use selected yield. Standard ingredient export uses the same quantity, preparation and alternative rendering as recipe text. | Verify selected yields against frozen sources after edits. Check the remaining scaling and consolidation consumers. |
+| A3 | The collection menu names the scope and count. JSON-LD retains the v2 extension with structured tags and times. Paste one exported entry into Add Recipe to review a new copy. | A collection with multiple entries requires selecting one object manually. A copy gets a new identity. Images, notes, favorites and related records are outside this import. Legacy v2 timing strings need a compatibility pass. |
+| A4 | Normal and Store modes share the explicit snapshot of settled rows to hide. A later check does not join that snapshot. | Verify real command settlement, scrolling gestures, repeated taps, mixed bulk actions and Undo on authenticated mobile browsers and a physical iPhone. |
+| A5–A6 | Keep the existing acquisition and command model. Planner badges use captured occurrence count, selected yield and source revision. Missing or stale revision evidence calls for review. | A contribution is a selection. It does not prove purchase coverage. Non-ingredient updates can conservatively trigger review. Test real revision changes, overrides and unrelated coverage. |
+| B6 | Daily cards page through five display fields in stable name and UUID order. Calendar day rotation continues across month boundaries. Partial rows use a separate account-scoped query key so they cannot hydrate the editor. | Measure large collections, cold and warm navigation, search and mobile paint on real routes. Keep ranking and manual swap separate. |
+| C2–C6 | Recipe menu → Request recipe audit → review and copy → paste into ChatGPT or Codex → Edit Recipe → Replace text → Review changes. Compare changed lines, edit and explicitly save, or leave without saving. | This first protocol updates ingredients and instructions at the same yield. It does not persist revision history. Changes compare by section and row position, so insertions can show multiple changed lines. |
+
+### Audit exchange
+
+The objective is editable. For example, request a skillet versus oven comparison,
+then enter “keep the accepted seasoning and omit kidney beans” in the recipe-only
+field. Only explicitly saved general preferences persist locally by account.
+Clear the field and save to remove the stored override. Notes are opt-in.
+Review the full request for private text before copying. No model is contacted
+by Recipe Genie.
+
+A v1 reply includes the recipe UUID, exact saved timestamp, rationale and either
+a null revision or both complete section arrays. The existing persistence validator
+checks the structures and quantities. A mismatched identity or revision fails
+closed. A second revision guard applies at save. The ordinary text editor remains
+available. Valid structure alone cannot verify culinary judgments or detect
+every plausible but unintended quantity change.
+
+For difficult sources, [ChatGPT file uploads](https://help.openai.com/en/articles/8555545-file-uploads-faq)
+support a manual handoff subject to account limits. Attach source images or
+documents directly in chat, request faithful extraction with unknown amounts
+flagged, then review the result in Add Recipe. Check scanned pages against the
+original. No session access, paid API or automatic transfer is involved.
+
+### Measurements and evidence
+
+- The initial focused run passed 277 tests in 13 files. The expanded run passed
+  503 tests in 28 files, including
+  editor, import, export, quantity, Planner, Shopping and dashboard cases.
+  An interim audit assertion expected an undefined optional field to survive
+  JSON serialization. The corrected test checks both section arrays. A separate
+  type error in the comparison view was fixed by handling optional sections.
+- A local Playwright harness mounted the Shopping component at 390 × 844 with
+  40 synthetic rows, a simulated 250 ms confirmation and the real check-intent
+  hook. Chromium and WebKit both moved the next target up 75 CSS pixels and
+  retained 39 rows in the original Store view. Both retained 40 rows with
+  zero displacement after the change. Normal mode stayed at zero in both.
+  This measures one scrolled-list tap. The harness substitutes persistence and
+  excludes authenticated shell behavior. The scripts and logs are local under
+  `.codex-artifacts/stage3/`.
+- A 137-card fixture reached all 137 entries in 35 days versus 12 reachable
+  before. A synthetic compact JSON estimate with ten ingredients, six steps,
+  no images and short names was 20,631 bytes for the original twelve full rows
+  versus 19,345 for 137 card rows. The new payload grows with the collection.
+  These are uncompressed estimates, not request timings.
+- Docker Desktop's Linux engine pipe was unavailable. Database-backed E2E,
+  hosted CI, independent review and device qualification remain outstanding.
+  PR79 full browser qualification remains FAIL under Aaron's maintenance-only
+  merge waiver, including the Chromium locator ambiguity and WebKit findings.
+- Rollback is a code revert. No existing recipe or Shopping format was migrated.
+  Saved browser preference overrides can be cleared separately.
+
+## Next independently verifiable batches
+
+1. **A3 portable backup and restore.** Inventory owner-scoped records and asset
+   references. Validate a versioned archive using disposable accounts. Preview
+   UUID conflicts, skip unchanged records and require explicit resolution of
+   divergent records before allowing writes. Prove repeat imports and cross-owner
+   rejection for recipes, history, preferences, Planner, Pantry and Shopping.
+   Preserve operation boundaries. Operational database recovery remains governed
+   by the [existing runbooks](../scripts/database/README.md).
+2. **A2 and A4–A6 qualification.** Exercise actual saved selection, package,
+   quantity and coverage fixtures through edits and retries. Close the mobile
+   checks above before declaring Release A ready.
+3. **B1–B2 and C3–C6.** Preserve original capture separately from current content,
+   label the earliest known snapshot honestly and retain accepted decisions.
+   Extend metadata and conflict review using measured correction cases. Add
+   variation and new-recipe exchange after proving image, source and history
+   preservation.
+4. **B3–B5.** Scope cooking checkpoints by account, recipe revision and yield.
+   Recover timers from deadlines. Reproduce uncertain completion before adding
+   operation identity and event-specific Undo. Attach optional observations.
+   Start Shopping recovery with a confirmed account-and-trip snapshot. Require
+   receipt reconciliation before any durable replay.
+5. **B6–B8 and C7–C8.** Separate pantry membership from availability and
+   exclusions. Explain suggestions using history and timing. Validate meal
+   proposals against existing Planner identities and require separate acceptance
+   for Shopping. Compare manual and assisted tasks for corrections, interactions,
+   silent errors and user-rated results. Measure route and rendering bottlenecks
+   before further optimization.
+
+Keep the current stack, exact arithmetic and command architecture. Defer broad
+taxonomy, full offline synchronization, inventory, occurrence modeling and paid
+AI services. No release has met all of its acceptance criteria.

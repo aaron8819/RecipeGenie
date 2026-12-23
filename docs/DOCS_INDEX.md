@@ -23,6 +23,8 @@ than combining conflicting instructions.
 
 ## Secondary Reference Docs
 
+[Stage 3 implementation roadmap](stage-3-roadmap.md) tracks local changes, measurements and outstanding release qualification.
+
 | File | Purpose |
 |------|---------|
 | [`recipes-component.md`](recipes-component.md) | Recipes feature behavior, boundaries, and focused verification. |

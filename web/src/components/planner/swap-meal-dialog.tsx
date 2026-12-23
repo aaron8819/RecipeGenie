@@ -1,5 +1,6 @@
 'use client';
 
+import { getAuthoredYieldText } from "@/lib/recipe-quantity"
 import { useRef, useState } from 'react';
 import { ArrowLeftRight, Loader2 } from 'lucide-react';
 import { useRecipes } from '@/hooks/use-recipes';
@@ -166,9 +167,9 @@ function OpenSwapMealDialog({
                   <span className="min-w-0 flex-1">
                     <span className="block break-words font-medium">{candidate.name}</span>
                     <span className="block text-xs text-foreground/80">
-                      {candidate.servings} servings · {candidate.category}
+                      {getAuthoredYieldText(candidate.yield_metadata, candidate.servings)} · {candidate.category}
                       {candidate.total_time_minutes ? ` · ${candidate.total_time_minutes} min` : ''}
-                      {shoppingRecipeIds?.has(candidate.id) && ' · In Shopping'}
+                      {shoppingRecipeIds?.has(candidate.id) && ' · Has a Shopping selection'}
                       {planned.has(candidate.id)
                         ? ' · Already planned this week'
                         : ''}

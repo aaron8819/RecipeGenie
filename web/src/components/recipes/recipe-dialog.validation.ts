@@ -1,6 +1,6 @@
 import { hasIngredientAmount, parseIngredientLine } from "@/lib/recipe-parser"
-import type { Ingredient } from "@/types/database"
-import { normalizeItemName, normalizeUnit } from "@/lib/shopping-list-normalization"
+import type { Ingredient, IngredientSection } from "@/types/database"
+import { normalizeItemName } from "@/lib/shopping-list-normalization"
 import { WHOLE_COUNT_UNIT } from "@/lib/ingredient-units"
 
 export type IngredientValidationIssue =
@@ -127,6 +127,13 @@ export function autoFixIngredients(ingredients: Ingredient[]): {
   }
 }
 
+export function analyzeIngredientSections(sections: IngredientSection[]) {
+  const rows = sections.flatMap((section, index) =>
+    section.ingredients.map(ingredient => ({ ...ingredient, groupLabel: String(index) }))
+  )
+  return analyzeIngredientDuplicates(rows)
+}
+
 export function analyzeIngredientDuplicates(
   ingredients: Ingredient[]
 ): IngredientDuplicateAnalysis {
@@ -243,12 +250,13 @@ function createExactDuplicateKey(ingredient: Ingredient): string | null {
   const normalizedItem = normalizeText(ingredient.item)
   if (!normalizedItem) return null
 
-  const groupKey = normalizeText(ingredient.groupLabel)
-  const amountKey = ingredient.amount === null ? "" : ingredient.amount.toString()
-  const unitKey = normalizeUnit(ingredient.unit || "")
-  const modifierKey = normalizeText(ingredient.modifier)
-
-  return `${groupKey}|${normalizedItem}|${amountKey}|${unitKey}|${modifierKey}`
+  // Removal is destructive. Compare every saved field, including authored
+  // evidence, without equating units through grocery normalization.
+  return JSON.stringify({ ...ingredient, item: normalizedItem }, (_, value) =>
+    value && typeof value === "object" && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)))
+      : value
+  )
 }
 
 function createCanonicalNearDuplicateKey(ingredient: Ingredient): string | null {

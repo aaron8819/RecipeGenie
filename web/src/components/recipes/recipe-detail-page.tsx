@@ -106,6 +106,7 @@ import type { Recipe } from "@/types/database"
 import { AddToPlanDialog } from "./add-to-plan-dialog"
 import { ShoppingSelectionDialog } from "@/components/shopping/shopping-selection-dialog"
 import type { ShoppingRecipeSelection } from "@/lib/shopping-selection"
+import { RecipeAuditDialog } from "./recipe-audit-dialog"
 import { RecipeDialog } from "./recipe-dialog"
 import { ShareRecipeDialog } from "./share-recipe-dialog"
 
@@ -267,6 +268,7 @@ export function RecipeDetailContent({
 }: RecipeDetailContentProps) {
   const scalingBasis = getScalingBasis(recipe.yield_metadata, recipe.servings)
   const [servings, setServings] = useState(scalingBasis)
+  const [auditOpen, setAuditOpen] = useState(false)
   const [copyStatus, setCopyStatus] = useState("")
   const [copyFallback, setCopyFallback] = useState<string | null>(null)
   const copyTextRef = useRef<HTMLTextAreaElement>(null)
@@ -669,6 +671,9 @@ export function RecipeDetailContent({
             <DropdownMenuItem onSelect={handleCopy} disabled={copyStatus === "Copying…"}>
               <Copy /> Copy recipe
             </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => openFromMenu(() => setAuditOpen(true))}>
+              <ListChecks /> Request recipe audit
+            </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => openFromMenu(onShare)}>
               <Share2 /> Share
             </DropdownMenuItem>
@@ -694,6 +699,8 @@ export function RecipeDetailContent({
         </DropdownMenu>
       </div>
 
+      {auditOpen && <RecipeAuditDialog key={recipe.id} recipe={recipe}
+        close={() => setAuditOpen(false)} restoreFocus={restoreMenuFocus} />}
       <Dialog open={detailsOpen} onOpenChange={setDetailsOpen}>
         <DialogContent className="max-h-[85dvh] overflow-y-auto" onCloseAutoFocus={restoreMenuFocus}>
           <DialogTitle>Recipe details</DialogTitle>

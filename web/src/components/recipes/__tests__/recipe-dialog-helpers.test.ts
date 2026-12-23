@@ -18,6 +18,7 @@ import { canonicalizeRecipeFixture } from "@/test/recipe-fixtures"
 import { formatRecipeQuantity } from "@/lib/recipe-quantity"
 import {
   analyzeIngredientDuplicates,
+  analyzeIngredientSections,
   autoFixIngredients,
   countBlockingIngredientIssues,
   countIngredientsWithIssues,
@@ -154,6 +155,39 @@ describe("recipe dialog validation helpers", () => {
 
     expect(countIngredientsWithIssues(ingredients)).toBe(1)
     expect(countBlockingIngredientIssues(ingredients)).toBe(1)
+  })
+
+  it("limits removal to one section occurrence, even for repeated or empty headings", () => {
+    const butter = { item: "butter", amount: 1, unit: "tbsp" }
+    for (const label of [null, "Filling"]) {
+      const result = analyzeIngredientSections([
+        { label, ingredients: [butter] },
+        { label, ingredients: [butter, butter] },
+      ])
+      expect(result.exactGroups.map(group => group.rowIndexes)).toEqual([[1, 2]])
+      expect(result.rowWarnings).toEqual({ 2: ["Exact duplicate of row 2"] })
+    }
+  })
+
+  it("keeps structured amounts, packages, alternatives and authored differences", () => {
+    const base = { item: "tomatoes", unit: "can", amount: 1 }
+    const quantity = (n: string) => ({
+      version: 1 as const, kind: "exact" as const, source: "authored" as const,
+      authored: n, lexeme: n, value: { numerator: n, denominator: "1" },
+    })
+    const pack = (n: string) => ({
+      version: 1 as const, count: quantity("1"), type: "can", authoredType: "can",
+      size: { value: quantity(n).value, lexeme: n, unit: "oz", authoredUnit: "oz" },
+    })
+    const rows = [
+      base, { ...base, quantityV1: quantity("2") }, { ...base, quantityV1: quantity("3") },
+      { ...base, packageV1: pack("14") }, { ...base, packageV1: pack("28") },
+      { ...base, alternatives: ["passata"] }, { ...base, modifier: "drained" },
+      { ...base, originalText: "1 can tomatoes, divided" }, { ...base, authoredUnit: "tin" },
+    ]
+    expect(removeExactDuplicateIngredients([...rows, { ...base }])).toEqual({
+      ingredients: rows, removedCount: 1,
+    })
   })
 
   it("detects exact duplicates and near-duplicate naming variants", () => {

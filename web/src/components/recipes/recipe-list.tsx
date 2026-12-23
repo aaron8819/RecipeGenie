@@ -481,7 +481,7 @@ export function RecipeList({ routeState }: { routeState: RecipeRouteState }) {
             }}>
               <DropdownMenuItem className="min-h-11" asChild><Link href="/journal">Kitchen Journal</Link></DropdownMenuItem>
               <DropdownMenuItem className="min-h-11" onSelect={() => { collectionMenuActionRef.current = () => setIsSharedInboxOpen(true) }}><Inbox className="mr-2 h-4 w-4" />Shared recipes</DropdownMenuItem>
-              <DropdownMenuItem className="min-h-11" onSelect={() => { collectionMenuActionRef.current = () => downloadRecipesAsJson(displayRecipes) }} disabled={!displayRecipes.length}><Download className="mr-2 h-4 w-4" />Export recipes</DropdownMenuItem>
+              <DropdownMenuItem className="min-h-11" onSelect={() => { collectionMenuActionRef.current = () => downloadRecipesAsJson(displayRecipes) }} disabled={!displayRecipes.length}><Download className="mr-2 h-4 w-4" />{isFiltered ? "Export filtered recipes" : "Export all recipes"} (JSON-LD, {displayRecipes.length})</DropdownMenuItem>
               <DropdownMenuItem className="min-h-11" onSelect={() => { collectionMenuActionRef.current = () => setIsSettingsOpen(true) }}><Settings className="mr-2 h-4 w-4" />Recipe settings</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

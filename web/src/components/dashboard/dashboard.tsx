@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { useRecipes } from '@/hooks/use-recipes';
+import { useCookbookCards } from '@/hooks/use-recipes';
 import { DashboardMealImage } from './dashboard-meal-image';
 import Link from 'next/link';
 import { Check, Heart, MoreHorizontal, Plus, UtensilsCrossed } from 'lucide-react';
@@ -308,11 +308,17 @@ function ShoppingPreview() {
   );
 }
 
+// The local YYYY-MM-DD is a calendar key. UTC day numbers avoid DST and month resets.
+export function dailyCookbookCards<T>(choices: T[], day: string) {
+  const first = (Date.parse(day) / 86_400_000) * 4;
+  return Array.from({ length: Math.min(4, choices.length) }, (_, i) =>
+    choices[(first + i) % choices.length]);
+}
+
 function Cookbook({ day }: { day: string }) {
-  const recipes = useRecipes({ limit: 12 });
+  const recipes = useCookbookCards();
   const choices = recipes.data ?? [];
-  const first = (parseLocalDate(day).getDate() * 4) % Math.max(1, choices.length);
-  const dishes = [...choices.slice(first), ...choices.slice(0, first)].slice(0, 4);
+  const dishes = dailyCookbookCards(choices, day);
   if (!dishes?.length) return null;
   return <section className="dashboard-cookbook">
     <div className="dashboard-section-heading">

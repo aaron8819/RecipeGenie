@@ -52,7 +52,7 @@ describe('Swap meal dialog', () => {
     expect(screen.getByText(/Its ingredients stay in Shopping/)).toBeVisible();
     expect(screen.getByRole('option', { name: 'Mon, Sep 28 · 0 other meals · Same day' })).toBeVisible();
     expect(screen.getByRole('option', { name: 'Wed, Sep 30 · 1 other meal' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Swap with Pasta' })).toHaveTextContent('In Shopping');
+    expect(screen.getByRole('button', { name: 'Swap with Pasta' })).toHaveTextContent('Has a Shopping selection');
     expect(submit).not.toHaveBeenCalled();
   });
   it('disables planned recipes and searches across categories, submitting the chosen day', async () => {

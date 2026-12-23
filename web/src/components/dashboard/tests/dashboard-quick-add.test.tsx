@@ -1,7 +1,7 @@
-vi.mock('@/hooks/use-recipes', () => ({ useRecipes: () => ({ data: [] }) }));
+vi.mock('@/hooks/use-recipes', () => ({ useCookbookCards: () => ({ data: [] }) }));
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { Dashboard } from '../dashboard';
+import { Dashboard, dailyCookbookCards } from '../dashboard';
 
 const add = vi.hoisted(() => ({ mutateAsync: vi.fn() }));
 const week = {
@@ -136,4 +136,14 @@ describe('Dashboard quick-add with accepted Shopping purchase identities', () =>
     expect(input).toHaveValue('crackers');
     expect(input).toHaveFocus();
   });
+});
+
+it('rotates through the whole cookbook across month boundaries without repeating short lists', () => {
+  const cards = Array.from({ length: 137 }, (_, i) => i);
+  const seen = new Set(Array.from({ length: 35 }, (_, day) =>
+    dailyCookbookCards(cards, new Date(Date.UTC(2026, 0, 30 + day)).toISOString().slice(0, 10))
+  ).flat());
+  expect(seen.size).toBe(cards.length);
+  expect(dailyCookbookCards([], '2026-02-01')).toEqual([]);
+  expect(dailyCookbookCards([1], '2026-02-01')).toEqual([1]);
 });
