@@ -225,6 +225,8 @@ export function RecipeDialog({
     typeof buildNewRecipeDialogFormValues
   > | null>(null);
   const [appliedRawSource, setAppliedRawSource] = useState<string | null>(null);
+  const [importSource, setImportSource] = useState<import("@/types/database").Json>(null);
+  const [retainSource, setRetainSource] = useState(true);
   const [appliedCandidateKey, setAppliedCandidateKey] = useState<string | null>(
     null,
   );
@@ -278,6 +280,8 @@ export function RecipeDialog({
       setReviewSection("details");
       setAppliedDraftSnapshot(null);
       setAppliedRawSource(null);
+      setImportSource(null);
+      setRetainSource(true);
       setAppliedCandidateKey(null);
       setShowReplacementConfirm(false);
       setIsSubmitLocked(false);
@@ -674,6 +678,13 @@ export function RecipeDialog({
     )
       return;
     const appliedDraft = applyPreviewToCurrentForm(parsedCandidate);
+    // Freeze the reviewed source before corrections or subsequent draft changes.
+    setImportSource({
+      capturedAt: new Date().toISOString(),
+      ...(parsedCandidateKey.startsWith("url:")
+        ? { format: "url", url: parsedCandidateKey.slice(4), extracted: JSON.parse(JSON.stringify(parsedCandidate)) }
+        : { format: "text", text: parsedCandidateKey.slice(5) }),
+    });
     setAppliedDraftSnapshot(appliedDraft);
     setAppliedRawSource(rawSource);
     setAppliedCandidateKey(parsedCandidateKey);
@@ -1062,6 +1073,7 @@ export function RecipeDialog({
       } else {
         const created = await createRecipe.mutateAsync({
           ...recipeData,
+          ...(retainSource && importSource && { import_source: importSource }),
           recipeUuid: nextRecipeId,
         });
         undoToast.show({ message: "Recipe saved." });
@@ -1619,6 +1631,13 @@ export function RecipeDialog({
                 className="min-h-0 flex-1 overflow-y-auto px-4 py-4 scrollbar-recipe-dialog"
                 data-testid="import-review-scroller"
               >
+                {!creationEditing && importSource != null && (
+                  <label className="mb-3 flex items-start gap-2 text-sm text-muted-foreground">
+                    <input type="checkbox" className="mt-1" checked={retainSource} disabled={isSubmitting}
+                      onChange={event => setRetainSource(event.target.checked)} />
+                    Keep the original {appliedCandidateKey?.startsWith("url:") ? "URL and extracted recipe" : "pasted text"} in my cookbook and private backups
+                  </label>
+                )}
                 {!creationEditing ? (
                   <RecipeReplacementReview
                     variant="create"

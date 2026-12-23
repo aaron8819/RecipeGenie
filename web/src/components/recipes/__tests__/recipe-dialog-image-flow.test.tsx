@@ -1171,11 +1171,22 @@ describe("recipe creation review", () => {
     await waitFor(() =>
       expect(createRecipeMutateAsync).toHaveBeenCalledWith(
         expect.objectContaining({
+          import_source: expect.objectContaining({ format: "text", text: text + "\n## Nutrition\nProtein 10g" }),
           notes: ["Keep chilled.", "## Nutrition", "Protein 10g"],
         }),
       ),
     );
   });
+
+  it("leaves private pasted text out of the insert when source retention is off", async () => {
+    render(<RecipeDialog open onOpenChange={vi.fn()} categories={["Dinner"]} />)
+    fireEvent.change(screen.getByLabelText("Recipe text"), { target: { value: text } })
+    fireEvent.click(screen.getByRole("button", { name: "Review recipe" }))
+    fireEvent.click(screen.getByRole("checkbox", { name: /Keep the original pasted text/ }))
+    fireEvent.click(screen.getByRole("button", { name: "Save Recipe" }))
+    await waitFor(() => expect(createRecipeMutateAsync).toHaveBeenCalledTimes(1))
+    expect(createRecipeMutateAsync.mock.calls[0][0]).not.toHaveProperty("import_source")
+  })
 
   it("retains corrections when returning to unchanged pasted text", () => {
     render(
@@ -1213,6 +1224,11 @@ describe("recipe creation review", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Review recipe" })).toBeEnabled());
     expect(importUrlMock).toHaveBeenCalledTimes(2);
     expect(createRecipeMutateAsync).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Review recipe" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save Recipe" }));
+    await waitFor(() => expect(createRecipeMutateAsync).toHaveBeenCalledWith(expect.objectContaining({
+      import_source: expect.objectContaining({ format: "url", url, extracted: expect.objectContaining({ name: "Rice" }) }),
+    })));
   });
 
   it("preserves a different URL draft when pasting text", () => {

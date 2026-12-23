@@ -220,6 +220,7 @@ export interface RecipeHistoryStats {
 type RecipeBase = Database["public"]["Tables"]["recipes"]["Row"]
 export type Recipe = Omit<
   RecipeBase,
+  | "import_source"
   | "id"
   | "ingredient_sections"
   | "instruction_sections"
@@ -261,6 +262,7 @@ export type RecipeInsert = Omit<
 type RecipeUpdateBase = Database["public"]["Tables"]["recipes"]["Update"]
 export type RecipeUpdate = Omit<
   RecipeUpdateBase,
+  | "import_source"
   | "ingredient_sections"
   | "instruction_sections"
   | "notes"

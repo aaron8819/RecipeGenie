@@ -82,7 +82,8 @@ enforce those ownership boundaries.
 - `supabase/migrations/033_fix_recipe_quantity_rational_comparison.sql`
 - `supabase/migrations/034_portable_cookbook.sql`
 
-Migration 034 adds optional journal feedback,
+Migration 034 adds optional recipes.import_source for the reviewed text or URL
+  and extraction captured before edits, optional journal feedback,
   owner-scoped operation IDs, idempotent standalone completion and owner-only
   portable snapshot and insert functions. Existing journal IDs stay unchanged.
   Shopping remains exclusively on the admitted command path.

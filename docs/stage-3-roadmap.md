@@ -76,8 +76,9 @@ independent of collection filters. Keep the downloaded JSON private. It contains
 the account UUID, recipe UUIDs, authored ingredient evidence, sections, yield,
 timings, image references, favorites, notes, journal events and feedback,
 templates, weeks, Pantry, planner settings, confirmed Shopping document and
-this device's saved audit preferences. The current schema has no separate
-original import field. Unavailable sources cannot be reconstructed. Image
+this device's saved audit preferences. New text and URL imports
+retain the reviewed source under 034 unless deselected. Recipe detail fetches
+the source on demand. Older missing originals cannot be reconstructed. Image
 bytes, shares, session state, commands, receipts and Undo are excluded.
 
 Version 1 accepts the same account only. A preview matches IDs and week dates,
@@ -95,8 +96,11 @@ rewriting old events. No migration has been applied. A standalone PostgreSQL 17.
 backend with network authentication disabled exercised the exact function bodies
 on synthetic tables inside a rolled-back transaction. Snapshot round trip,
 foreign owner refusal, competing unique key rollback, lost-response replay and
-intentional repeat passed. This does not exercise deployed RLS, triggers, PostgREST
-or migration drift. The first migration integrity check saw an untracked SQL file
+intentional repeat passed. A second rollback fixture used the actual UUID
+synchronization triggers and resolvers from 009, 010 and 012, a non-owner
+database role and simulated owner policies. Weekly and template aliases,
+feedback edits and rejection of an unknown recipe passed. Deployed policies,
+PostgREST and migration drift remain untested. The first migration integrity check saw an untracked SQL file
 and failed. The registered, staged chain passed after the README and schema tip
 were updated. The archive and related suites passed 78 tests across 6 files.
 Do not release dependent UI before migration qualification. Roll back the client
@@ -161,6 +165,14 @@ explicit named Add action calls Planner. Shopping is unchanged. The 108-test
 run covered invalid, stale and accepted proposals and the closed dialog.
 Real model usefulness, authenticated timing and multi-device checks remain open.
 
+## Combined qualification
+
+698 tests passed across 47 files. A subsequent boundary lint failure moved
+the source query from the disclosure component into a principal-scoped hook.
+Branch lint, type checking, cycle, identity, test-skip, suppression and migration
+guards passed. The focused rerun passed 83 tests with three Vitest worker
+shutdown timeouts after the assertions completed.
+
 ## Next independently verifiable batches
 
 1. **A3 database qualification.** Exercise the candidate on disposable Supabase
@@ -169,7 +181,7 @@ Real model usefulness, authenticated timing and multi-device checks remain open.
 2. **A2 and A4–A6 qualification.** Exercise actual saved selection, package,
    quantity and coverage fixtures through edits and retries. Close the mobile
    checks above before declaring Release A ready.
-3. **B1–B2 and C3–C6.** Preserve original capture separately from current content,
+3. **B1–B2 and C3–C6.** Keep testing capture through repeated refinements,
    label the earliest known snapshot honestly and retain accepted decisions.
    Extend metadata and conflict review using measured correction cases. Add
    variation and new-recipe exchange after proving image, source and history

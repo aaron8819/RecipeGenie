@@ -51,7 +51,7 @@ export function CookbookBackup({ close }: { close: () => void }) {
     <DialogContent className="max-h-[90dvh] overflow-y-auto">
       <DialogTitle>Cookbook backup</DialogTitle>
       <DialogDescription>
-        All recipes, notes, favorites, image links, cooking history, plans, templates, pantry,
+        All recipes, saved import sources, notes, favorites, image links, cooking history, plans, templates, pantry,
         settings, saved audit preferences on this device and confirmed Shopping data.
         Image files, shares, pending changes and active sessions are excluded.
         Store this private file securely.

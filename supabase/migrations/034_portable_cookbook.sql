@@ -1,5 +1,6 @@
 begin;
 -- Additive only. Old journal entries keep their generated IDs and date values.
+alter table public.recipes add column import_source jsonb;
 alter table public.recipe_history add column operation_id uuid;
 alter table public.recipe_history alter column operation_id set default gen_random_uuid();
 alter table public.recipe_history add column feedback text check (length(feedback) <= 2000);
@@ -12,7 +13,7 @@ language sql stable security invoker set search_path = '' as $$
     'version', 1, 'owner', auth.uid(),
     'recipes', (select coalesce(jsonb_agg(to_jsonb(r) order by recipe_uuid), '[]') from (
       select recipe_uuid, name, category, servings, yield_metadata, favorite, tags,
-        ingredient_sections, instruction_sections, notes, image_url, prep_time_minutes,
+        ingredient_sections, instruction_sections, notes, import_source, image_url, prep_time_minutes,
         cook_time_minutes, total_time_minutes, created_at, updated_at
       from public.recipes where user_id = auth.uid()
     ) r),
@@ -55,10 +56,10 @@ begin
   perform pg_advisory_xact_lock(hashtextextended('cookbook:' || owner_id::text, 0));
 
   insert into public.recipes(id, recipe_uuid, user_id, name, category, servings, yield_metadata,
-    favorite, tags, ingredient_sections, instruction_sections, notes, image_url, prep_time_minutes,
+    favorite, tags, ingredient_sections, instruction_sections, notes, import_source, image_url, prep_time_minutes,
     cook_time_minutes, total_time_minutes, created_at, updated_at)
   select recipe_uuid::text, recipe_uuid, owner_id, name, category, servings, yield_metadata,
-    favorite, tags, ingredient_sections, instruction_sections, notes, image_url, prep_time_minutes,
+    favorite, tags, ingredient_sections, instruction_sections, notes, import_source, image_url, prep_time_minutes,
     cook_time_minutes, total_time_minutes, created_at, updated_at
   from jsonb_populate_recordset(null::public.recipes, p_rows->'recipes');
 

@@ -17,6 +17,7 @@ import {
 } from "@/lib/recipe-instruction-quantities"
 import { readingAlternatives, readingModifier } from "@/lib/recipe-quantity"
 import { eggName, readingIngredient, readingQuantity } from "@/lib/recipe-reading-quantity"
+import { RecipeSource } from "./recipe-source"
 import { CookingFeedback } from "./cooking-feedback"
 import { RecipeCookingGuide } from "./recipe-cooking-guide"
 import Image from "next/image"
@@ -1023,6 +1024,7 @@ export function RecipeDetailContent({
             <p className="detail-empty">No notes saved.</p>
           )}
         </details>
+        <RecipeSource key={recipe.id} recipe={recipe} />
         <section className="detail-tags" aria-labelledby="tags-heading">
           <h2 id="tags-heading">Tags</h2>
           {recipe.tags?.length ? (

@@ -158,6 +158,7 @@ export type Database = {
           favorite: boolean | null
           id: string
           image_url: string | null
+          import_source: Json | null
           ingredient_sections: Json
           instruction_sections: Json
           name: string
@@ -178,6 +179,7 @@ export type Database = {
           favorite?: boolean | null
           id: string
           image_url?: string | null
+          import_source?: Json | null
           ingredient_sections?: Json
           instruction_sections?: Json
           name: string
@@ -198,6 +200,7 @@ export type Database = {
           favorite?: boolean | null
           id?: string
           image_url?: string | null
+          import_source?: Json | null
           ingredient_sections?: Json
           instruction_sections?: Json
           name?: string

@@ -14,6 +14,7 @@ function fixture() {
   const recipe = {
     recipe_uuid: id, created_at: stamp, updated_at: stamp, name: "Sauce", category: "Dinner",
     servings: 2, tags: ["quick"], prep_time_minutes: 2, cook_time_minutes: 15, total_time_minutes: 17,
+    import_source: { capturedAt: stamp, format: "url", url: "https://example.com/sauce", extracted: { name: "Sauce" } },
     notes: ["Add lime."], favorite: true, image_url: owner + "/sauce.webp",
     ingredient_sections: [
       { label: "Sauce", ingredients: [parseIngredientLine("1 (14 oz) can tomatoes")] },

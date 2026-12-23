@@ -1,4 +1,5 @@
 import type { Database, Json } from "@/types/database"
+import { readImportSource } from "./recipe-import-source"
 import { normalizeRecipeShareSnapshot } from "./recipe-data-validation"
 import { validateRecipeStructure } from "./recipe-structure"
 import { isRecipeUuid } from "./recipe-identity"
@@ -50,6 +51,7 @@ export function readCookbook(value: unknown, owner: string): Cookbook {
   }
   for (const r of book.recipes) {
     requireValid(["prep_time_minutes", "cook_time_minutes", "total_time_minutes", "yield_metadata"].every(k => Object.hasOwn(r, k)) &&
+      (r.import_source === null || readImportSource(r.import_source)) &&
       uuid(r.recipe_uuid) && nullableDate(r.created_at) && nullableDate(r.updated_at) &&
       (r.favorite === null || typeof r.favorite === "boolean") && strings(r.notes) &&
       (r.tags === null || strings(r.tags)) && (r.image_url === null || (typeof r.image_url === "string" &&
