@@ -1,5 +1,12 @@
 # Stage 3 implementation roadmap
 
+## Release candidate
+
+See [Stage 3 candidate qualification](stage-3-release-candidate.md) for the
+native migration exercise, PR79 investigation, measurements, remaining gates,
+rollback order and Safari checklist. The historical batches below record what
+was known at each step. Release is on hold pending real-stack qualification.
+
 ## First local batch
 
 The working base is `bb682310faf4e4411a01539793aade7830f20015`. Remote main and
