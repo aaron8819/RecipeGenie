@@ -368,7 +368,7 @@ test.describe('Shopping List Mobile @extended', () => {
     await expect(categoryHeader('bakery')).toHaveAttribute('aria-expanded', 'true')
   })
 
-  test('keeps touch targets still through rapid checkoffs and slow saves', async ({ page }) => {
+  for (const mode of ['normal', 'store']) test(`keeps touch targets still through rapid checkoffs and slow saves in ${mode} mode`, async ({ page }) => {
     expect(E2E_CONFIG.target, 'Shopping test writes require a non-production target').not.toBe('production')
     const names = ['apples', 'bananas', 'carrots', 'dates']
     const ids = names.map(name => `row-mobile-stable-${name}`)
@@ -379,6 +379,7 @@ test.describe('Shopping List Mobile @extended', () => {
     })
     await page.reload()
     await ensureShoppingView(page)
+    if (mode === 'store') await page.getByRole('button', { name: 'Store mode' }).tap()
     const buttons = ids.map(id => rowById(page, id).locator('[data-checkbox]'))
     await page.evaluate(() => document.fonts.ready)
     await buttons[2].scrollIntoViewIfNeeded()

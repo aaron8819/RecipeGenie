@@ -133,7 +133,7 @@ export type ShoppingQuantity = {
 
 export type ShoppingItem = {
   organizationVersions?: Record<string, number>
-  inspectedCoverage?: Record<string, { version: number; basis: import('../lib/shopping-coverage').ShoppingCoverageBasis | null }>
+  inspectedCoverage?: import('../lib/shopping-coverage').InspectedCoverage
   inspectedRevision?: number
   requirementChanged?: boolean
   coverageNeedsRecheck?: boolean
@@ -220,6 +220,7 @@ export interface RecipeHistoryStats {
 type RecipeBase = Database["public"]["Tables"]["recipes"]["Row"]
 export type Recipe = Omit<
   RecipeBase,
+  | "import_source"
   | "id"
   | "ingredient_sections"
   | "instruction_sections"
@@ -261,6 +262,7 @@ export type RecipeInsert = Omit<
 type RecipeUpdateBase = Database["public"]["Tables"]["recipes"]["Update"]
 export type RecipeUpdate = Omit<
   RecipeUpdateBase,
+  | "import_source"
   | "ingredient_sections"
   | "instruction_sections"
   | "notes"
@@ -284,7 +286,7 @@ export type UserConfig = Omit<
 }
 
 type RecipeHistoryBase = Database["public"]["Tables"]["recipe_history"]["Row"]
-export type RecipeHistory = Omit<RecipeHistoryBase, "recipe_uuid">
+export type RecipeHistory = Omit<RecipeHistoryBase, "recipe_uuid" | "operation_id" | "feedback">
 export type RecipeHistoryStatsRow = RecipeHistoryStats
 
 type WeeklyPlanBase = Database["public"]["Tables"]["weekly_plans"]["Row"]

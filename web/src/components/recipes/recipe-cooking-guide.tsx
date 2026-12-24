@@ -28,6 +28,9 @@ interface CookingProps {
   photo?: ReactNode
   title: string
   progressKey: string
+  checklist?: boolean
+  checked?: ReadonlySet<string>
+  onRestoreChecklist?: (enabled: boolean, items: string[]) => void
   yieldLabel: string
   servings: number
   onRestoreYield: (yieldValue: number) => void
@@ -63,6 +66,9 @@ export function RecipeCookingGuide({
   ingredients,
   renderIngredients,
   progressKey,
+  checklist,
+  checked,
+  onRestoreChecklist,
   yieldLabel,
   servings,
   onRestoreYield,
@@ -79,7 +85,10 @@ export function RecipeCookingGuide({
   const busy = useRef(false)
   const touch = useRef<React.Touch | null>(null)
   const count = steps.length
-  const restore = useEffectEvent((stored: Progress, yieldValue: number) => {
+  const restore = useEffectEvent((stored: Progress, yieldValue: number, enabled: boolean, items: unknown) => {
+    if (Array.isArray(items) && items.every(key => typeof key === "string" && /^\d+:\d+$/.test(key))) {
+      onRestoreChecklist?.(enabled === true, items)
+    }
     setProgress(stored)
     onStepChange(stored.index + 1)
     if (Number.isInteger(yieldValue) && yieldValue >= 1 && yieldValue <= 100)
@@ -87,9 +96,11 @@ export function RecipeCookingGuide({
   })
   useEffect(() => {
     try {
-      const stored = JSON.parse(sessionStorage.getItem(progressKey) ?? "null")
+      const stored = JSON.parse(localStorage.getItem(progressKey) ?? sessionStorage.getItem(progressKey) ?? "null")
       if (stored && Number.isInteger(stored.index) && stored.index >= 0 && stored.index < count) {
-        restore({ index: stored.index, timers: restoreTimers(stored) }, stored.servings)
+        restore({ index: stored.index, timers: restoreTimers(stored) }, stored.servings, stored.checklist, stored.checked)
+        localStorage.setItem(progressKey, JSON.stringify(stored))
+        sessionStorage.removeItem(progressKey)
       }
       const preference = Number(sessionStorage.getItem("rg-cook-size") ?? 1)
       if (sizes[preference]) setSize(preference)
@@ -101,20 +112,25 @@ export function RecipeCookingGuide({
   function save(value: Progress | null) {
     setProgress(value)
     try {
-      if (value) sessionStorage.setItem(progressKey, JSON.stringify({ ...value, servings }))
-      else sessionStorage.removeItem(progressKey)
+      if (value) localStorage.setItem(progressKey, JSON.stringify({
+        ...value, servings, checklist, checked: checked ? [...checked] : [],
+      }))
+      else {
+        localStorage.removeItem(progressKey)
+        sessionStorage.removeItem(progressKey)
+      }
     } catch {
       setTemporary(true)
     }
   }
   const { index, timers } = progress ?? { index: 0, timers: [] }
   const step = steps[index]
-  const syncYield = useEffectEvent(() => {
+  const syncProgress = useEffectEvent(() => {
     if (progress) save(progress)
   })
   useEffect(() => {
-    syncYield()
-  }, [servings])
+    syncProgress()
+  }, [servings, checklist, checked])
   useEffect(() => {
     if (open) heading.current?.focus({ preventScroll: true })
   }, [index, panel, open])

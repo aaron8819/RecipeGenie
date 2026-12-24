@@ -1,6 +1,7 @@
 import React from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { RecipeAuditDialog } from "../recipe-audit-dialog";
 import { RecipeDialog } from "../recipe-dialog";
 import type { Ingredient, Recipe } from "@/types/database";
 import { parseIngredientLine } from "@/lib/recipe-parser";
@@ -137,7 +138,12 @@ vi.mock("@/hooks/use-recipe-import", () => ({
   }),
 }));
 
+vi.mock("@/hooks/use-cooking-feedback", () => ({
+  useCookingEvents: () => ({ data: [{ feedback: "Skillet browning worked well." }] }),
+}));
+
 vi.mock("@/components/ui/dialog", () => ({
+  DialogDescription: ({ children }: { children: React.ReactNode }) => <p>{children}</p>,
   Dialog: ({
     open,
     children,
@@ -544,6 +550,105 @@ describe("RecipeDialog image orchestration", () => {
       ))
     }
   })
+  it("shows a no-change finding and refuses stale audit input without writing", () => {
+    const recipe = recipeFixture()
+    renderEditDialog(recipe)
+    fireEvent.click(screen.getByRole("tab", { name: "Replace text" }))
+    for (const baseRevision of [recipe.updated_at, "old"]) {
+      const reply = { version: 1, recipeId: recipe.id, baseRevision, revision: null, rationale: "Balanced." }
+      fireEvent.change(screen.getByLabelText("Recipe text"), { target: { value: JSON.stringify(reply) } })
+      fireEvent.click(screen.getByRole("button", { name: "Review changes" }))
+      if (baseRevision === "old") {
+        expect(screen.getByText(/older version/)).toBeVisible()
+        expect(screen.queryByText(/No changes recommended/)).toBeNull()
+      } else {
+        expect(screen.getByText(/No changes recommended. Balanced/)).toBeVisible()
+      }
+      expect(screen.queryByTestId("replacement-review")).toBeNull()
+      expect(updateRecipeMutateAsync).not.toHaveBeenCalled()
+    }
+  })
+
+  it("copies personalized context, compares a chili revision, corrects it and accepts once", async () => {
+    const recipe = recipeFixture({
+      name: "Turkey chili", notes: ["Keep the smoked paprika."], favorite: true,
+      fixtureIngredients: [
+        parseIngredientLine("1 lb ground turkey"),
+        parseIngredientLine("1 (14 oz) can tomatoes"),
+        { ...parseIngredientLine("1/3 cup stock"), alternatives: ["water"] },
+      ],
+      fixtureInstructions: ["Brown turkey.", "Simmer with tomatoes and stock."],
+    })
+    const clipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard")
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } })
+    try {
+      const request = render(<RecipeAuditDialog recipe={recipe} close={vi.fn()} restoreFocus={vi.fn()} />)
+      fireEvent.change(screen.getByLabelText("For this recipe only"), { target: { value: "No kidney beans" } })
+      fireEvent.click(screen.getByLabelText("Include my saved recipe notes"))
+      fireEvent.click(screen.getByLabelText(/Include recent cooking feedback/))
+      fireEvent.click(screen.getByRole("button", { name: "Copy audit request" }))
+      await screen.findByText("Request copied.")
+      const prompt = writeText.mock.calls[0][0] as string
+      expect(prompt).toContain("No kidney beans")
+      expect(prompt).toContain("Skillet browning worked well.")
+      expect(prompt).toContain("Keep the smoked paprika.")
+      const schema = JSON.parse(prompt.split("\n\n").find(line => line.startsWith('{"version":'))!)
+      const saved = JSON.parse(prompt.split("Saved recipe:\n\n")[1].split("\n\n")[0])
+      request.unmount()
+      const response = { ...schema, rationale: "A deeper sear adds flavor without another pan.",
+        revision: { ingredientSections: saved.ingredientSections, instructionSections: [
+          { label: null, steps: ["Sear the turkey.", "Simmer with tomatoes and stock."] },
+        ] } }
+      renderEditDialog(recipe)
+      fireEvent.click(screen.getByRole("tab", { name: "Replace text" }))
+      fireEvent.change(screen.getByLabelText("Recipe text"), { target: { value: JSON.stringify(response) } })
+      fireEvent.click(screen.getByRole("button", { name: "Review changes" }))
+      expect(screen.getByTestId("replacement-review")).toHaveTextContent("Saved: Brown turkey.")
+      fireEvent.click(screen.getByRole("button", { name: "Edit instructions" }))
+      fireEvent.change(screen.getByLabelText("Instructions"), {
+        target: { value: "Sear in the skillet.\nSimmer with tomatoes and stock." },
+      })
+      fireEvent.click(screen.getByRole("button", { name: "Return to preview" }))
+      expect(screen.getByTestId("replacement-review")).toHaveTextContent("Sear in the skillet.")
+      expect(updateRecipeMutateAsync).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByRole("button", { name: /Save changes/i }))
+      await waitFor(() => expect(updateRecipeMutateAsync).toHaveBeenCalledTimes(1))
+      const submitted = updateRecipeMutateAsync.mock.calls[0][0] as { updates: Record<string, unknown> }
+      expect(submitted).toMatchObject({ id: recipe.id, expectedUpdatedAt: recipe.updated_at })
+      expect(submitted.updates).not.toHaveProperty("favorite")
+      expect(submitted.updates).not.toHaveProperty("notes")
+      expect(submitted.updates).not.toHaveProperty("ingredient_sections")
+    } finally {
+      if (clipboard) Object.defineProperty(navigator, "clipboard", clipboard)
+      else Reflect.deleteProperty(navigator, "clipboard")
+    }
+  })
+
+  it("reviews audit changes before an explicit revision-guarded save", async () => {
+    const recipe = recipeFixture({ favorite: true, notes: ["Keep this note"] })
+    renderEditDialog(recipe)
+    fireEvent.click(screen.getByRole("tab", { name: "Replace text" }))
+    const reply = {
+      version: 1, recipeId: recipe.id, baseRevision: recipe.updated_at, rationale: "More browning",
+      revision: { ingredientSections: recipe.ingredientSections,
+        instructionSections: [{ label: null, steps: ["Roast until golden."] }] },
+    }
+    fireEvent.change(screen.getByLabelText("Recipe text"), { target: { value: JSON.stringify(reply) } })
+    fireEvent.click(screen.getByRole("button", { name: "Review changes" }))
+    const preview = screen.getByTestId("replacement-review")
+    expect(preview).toHaveTextContent("More browning")
+    expect(preview).toHaveTextContent("Saved: Cook")
+    expect(preview).toHaveTextContent("Proposed: Roast until golden.")
+    expect(preview).toHaveTextContent("Keep this note")
+    expect(updateRecipeMutateAsync).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole("button", { name: /Save changes/i }))
+    await waitFor(() => expect(updateRecipeMutateAsync).toHaveBeenCalledWith(expect.objectContaining({
+      id: recipe.id, expectedUpdatedAt: recipe.updated_at,
+      updates: expect.objectContaining({ instruction_sections: reply.revision.instructionSections }),
+    })))
+  })
+
   it.each([true, false])("reports retained steps only when present (has steps: %s)", (hasSteps) => {
     const recipe = recipeFixture({ fixtureInstructions: hasSteps ? ["Mix well."] : [] })
     render(<RecipeDialog open onOpenChange={vi.fn()} recipe={recipe} categories={["Dinner"]} />)
@@ -1066,11 +1171,22 @@ describe("recipe creation review", () => {
     await waitFor(() =>
       expect(createRecipeMutateAsync).toHaveBeenCalledWith(
         expect.objectContaining({
+          import_source: expect.objectContaining({ format: "text", text: text + "\n## Nutrition\nProtein 10g" }),
           notes: ["Keep chilled.", "## Nutrition", "Protein 10g"],
         }),
       ),
     );
   });
+
+  it("leaves private pasted text out of the insert when source retention is off", async () => {
+    render(<RecipeDialog open onOpenChange={vi.fn()} categories={["Dinner"]} />)
+    fireEvent.change(screen.getByLabelText("Recipe text"), { target: { value: text } })
+    fireEvent.click(screen.getByRole("button", { name: "Review recipe" }))
+    fireEvent.click(screen.getByRole("checkbox", { name: /Keep the original pasted text/ }))
+    fireEvent.click(screen.getByRole("button", { name: "Save Recipe" }))
+    await waitFor(() => expect(createRecipeMutateAsync).toHaveBeenCalledTimes(1))
+    expect(createRecipeMutateAsync.mock.calls[0][0]).not.toHaveProperty("import_source")
+  })
 
   it("retains corrections when returning to unchanged pasted text", () => {
     render(
@@ -1108,6 +1224,11 @@ describe("recipe creation review", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Review recipe" })).toBeEnabled());
     expect(importUrlMock).toHaveBeenCalledTimes(2);
     expect(createRecipeMutateAsync).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Review recipe" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save Recipe" }));
+    await waitFor(() => expect(createRecipeMutateAsync).toHaveBeenCalledWith(expect.objectContaining({
+      import_source: expect.objectContaining({ format: "url", url, extracted: expect.objectContaining({ name: "Rice" }) }),
+    })));
   });
 
   it("preserves a different URL draft when pasting text", () => {

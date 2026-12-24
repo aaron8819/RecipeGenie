@@ -15,6 +15,7 @@ const root = (userId: string, feature: string) =>
   [PRINCIPAL_QUERY_ROOT, userId, feature] as const
 
 export const recipeKeys = {
+  cards: (userId: string) => root(userId, "cookbook-cards"),
   all: (userId: string) => root(userId, "recipes"),
   list: (userId: string, filters: {
     category: string | null

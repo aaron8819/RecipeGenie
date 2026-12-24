@@ -688,6 +688,8 @@ export function ShoppingCategorySection({
   isBulkCheckOffDisabled,
   onToggleCategory,
   onBulkCheckOff,
+  checkedCount = 0,
+  onUncheckAll,
   compact = false,
   children,
 }: {
@@ -698,6 +700,8 @@ export function ShoppingCategorySection({
   isBulkCheckOffDisabled: boolean
   onToggleCategory: () => void
   onBulkCheckOff: () => void
+  checkedCount?: number
+  onUncheckAll?: () => void
   compact?: boolean
   children: ReactNode
 }) {
@@ -765,6 +769,14 @@ export function ShoppingCategorySection({
           >
             Check all
           </Button>
+          {onUncheckAll && (
+            <Button variant="ghost" size="sm" className="min-h-11 w-16 shrink-0 touch-manipulation px-0"
+              onClick={onUncheckAll} disabled={isBulkCheckOffDisabled || checkedCount === 0}
+              title={`Uncheck all visible purchases in ${categoryData.name} (${checkedCount})`}
+              aria-label={`Uncheck all visible purchases in ${categoryData.name} (${checkedCount})`}>
+              <span className="text-xs">Uncheck</span>
+            </Button>
+          )}
           <button
             type="button"
             onClick={handleCollapseClick}

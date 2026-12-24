@@ -17,8 +17,19 @@ interface CommandResponse {
   receipt?: ShoppingReceipt;
   before?: ShoppingDocumentStateV3;
 }
+const dispatching = new Set<string>();
 export function shoppingPendingAttempt(owner: string): string | null {
-  return sessionStorage.getItem(`shopping-attempt-v1:${owner}`);
+  const raw = sessionStorage.getItem(`shopping-attempt-v1:${owner}`);
+  if (!raw || dispatching.has(owner)) return raw;
+  // A reload can interrupt either phase before the catch handler runs.
+  // Surface the original operation to manual recovery, never mint another.
+  try {
+    const saved: Attempt = JSON.parse(raw);
+    if (saved.operationId && saved.command && !saved.failure) {
+      return JSON.stringify({ ...saved, failure: 'OutcomeUnknown' });
+    }
+  } catch { /* Keep unreadable metadata intact. */ }
+  return raw;
 }
 export function subscribeShoppingAttempt(listener: () => void) {
   window.addEventListener('shopping-attempt', listener);
@@ -66,7 +77,8 @@ export async function executeShoppingCommand(owner: string, command: ShoppingCom
   }
   catch { throw new ShoppingCommandError('OutcomeUnknown'); }
   if (canonicalShoppingPayload(attempt.command) !== canonicalShoppingPayload(command)) throw new ShoppingCommandError('OutcomeUnknown');
-  storeAttempt(owner, { ...attempt, failure: undefined });
+  if (dispatching.has(owner)) throw new ShoppingCommandError('OutcomeUnknown');
+  dispatching.add(owner);
   const send = async (phase: string): Promise<CommandResponse> => {
     assertOwner();
     const result = await fetch('/api/shopping', {
@@ -77,6 +89,7 @@ export async function executeShoppingCommand(owner: string, command: ShoppingCom
     return result.json();
   };
   try {
+    storeAttempt(owner, { ...attempt, failure: undefined });
     if (!attempt.sequence) {
       let admission: CommandResponse;
       try { admission = await send(saved ? 'recover' : 'admit'); }
@@ -108,5 +121,7 @@ export async function executeShoppingCommand(owner: string, command: ShoppingCom
     });
     if (error instanceof ShoppingCommandError) throw error;
     throw new ShoppingCommandError('OutcomeUnknown');
+  } finally {
+    dispatching.delete(owner);
   }
 }

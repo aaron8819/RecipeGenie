@@ -1,28 +1,9 @@
-import type { CanonicalIngredient, Recipe } from '@/types/database';
+import type { ParsedRecipe } from './recipe-parser';
+import { normalizeRecipeShareSnapshot } from './recipe-data-validation';
+import type { Recipe } from '@/types/database';
 import { flattenRecipeIngredients } from '@/lib/recipe-structure';
-import { getIngredientDisplayUnit } from '@/lib/ingredient-units';
-import {
-  getAuthoredYieldText,
-  resolveIngredientQuantity,
-} from '@/lib/recipe-quantity';
-
-/**
- * Convert an ingredient to a display string.
- * Uses originalText if available, otherwise reconstructs.
- */
-function ingredientToString(ing: CanonicalIngredient): string {
-  const resolved = resolveIngredientQuantity(ing);
-  const parts: string[] = [];
-  if (resolved.quantity) parts.push(resolved.quantity.authored);
-  else if (ing.amount != null) parts.push(String(ing.amount));
-  const displayUnit = getIngredientDisplayUnit(
-    resolved.authoredUnit || ing.unit
-  );
-  if (displayUnit) parts.push(displayUnit);
-  parts.push(ing.item);
-  const base = parts.join(' ');
-  return ing.modifier ? `${base}, ${ing.modifier}` : base;
-}
+import { recipeIngredientText } from '@/lib/recipe-plain-text';
+import { getAuthoredYieldText } from '@/lib/recipe-quantity';
 
 /**
  * Convert recipes to Schema.org/Recipe JSON-LD format.
@@ -56,10 +37,14 @@ export function recipesToSchemaOrg(
       : {}),
     recipeIngredient: flattenRecipeIngredients(
       recipe.ingredientSections
-    ).map(ingredientToString),
+    ).map(ingredient => recipeIngredientText(ingredient, 1, 1)),
     recipeInstructions: recipeInstructionsToSchemaOrg(recipe),
     recipeGenieData: {
       version: 2,
+      tags: recipe.tags ?? [],
+      prepTimeMinutes: recipe.prep_time_minutes ?? null,
+      cookTimeMinutes: recipe.cook_time_minutes ?? null,
+      totalTimeMinutes: recipe.total_time_minutes ?? null,
       servings: recipe.servings,
       yieldMetadata: recipe.yield_metadata ?? null,
       ingredientSections: recipe.ingredientSections,
@@ -126,4 +111,62 @@ export function downloadRecipesAsJson(
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
+}
+
+// Earlier v2 exports wrote only the Schema.org durations produced above.
+function historicalMinutes(value: unknown) {
+  if (value == null) return null;
+  const match = typeof value === 'string' && /^PT(?:(\d+)H)?(?:(\d+)M)?$/.exec(value);
+  if (!match || (!match[1] && !match[2])) throw new Error('Invalid recipe duration.');
+  return Number(match[1] ?? 0) * 60 + Number(match[2] ?? 0);
+}
+
+// Standard exports create reviewed copies. Never take ownership, identity,
+// image references or account settings from a pasted document.
+export function parseRecipeExport(text: string): ParsedRecipe {
+  if (text.length > 500_000) throw new Error('Paste one recipe at a time.')
+  let value;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    throw new Error('Invalid JSON. Paste one complete Recipe Genie export entry.');
+  }
+  if (Array.isArray(value)) {
+    if (value.length !== 1) throw new Error('Paste one recipe object from the exported collection at a time.');
+    value = value[0];
+  }
+  const data = value?.recipeGenieData;
+  if (value?.['@type'] !== 'Recipe' || data?.version !== 2) {
+    throw new Error('Expected a Recipe Genie v2 export. For an audit, use Replace text on the original recipe.');
+  }
+  const copy = normalizeRecipeShareSnapshot({
+    name: value.name,
+    category: value.recipeCategory,
+    tags: data.tags ?? (typeof value.keywords === 'string' ? value.keywords.split(', ') : []),
+    servings: data.servings,
+    yield_metadata: data.yieldMetadata,
+    ingredient_sections: data.ingredientSections,
+    instruction_sections: data.instructionSections,
+    prep_time_minutes: Object.hasOwn(data, 'prepTimeMinutes') ? data.prepTimeMinutes : historicalMinutes(value.prepTime),
+    cook_time_minutes: Object.hasOwn(data, 'cookTimeMinutes') ? data.cookTimeMinutes : historicalMinutes(value.cookTime),
+    total_time_minutes: Object.hasOwn(data, 'totalTimeMinutes') ? data.totalTimeMinutes : historicalMinutes(value.totalTime),
+  }, 'persist');
+  if (!copy?.ingredient_sections.length || !copy.instruction_sections.length) {
+    throw new Error('Check the exported metadata, ingredients and steps before importing.');
+  }
+  return {
+    name: copy.name,
+    category: copy.category,
+    tags: copy.tags,
+    servings: copy.servings,
+    yieldMetadata: copy.yield_metadata ?? undefined,
+    ingredientSections: copy.ingredient_sections,
+    instructionSections: copy.instruction_sections,
+    metadata: {
+      prepTimeMinutes: copy.prep_time_minutes ?? undefined,
+      cookTimeMinutes: copy.cook_time_minutes ?? undefined,
+      totalTimeMinutes: copy.total_time_minutes ?? undefined,
+    },
+    warnings: ['Saving creates a new recipe. Check for duplicates and confirm the category. Images, personal notes, favorites and history are not imported.'],
+  };
 }

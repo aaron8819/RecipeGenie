@@ -28,13 +28,13 @@ export function useShoppingCommandRecovery() {
   const unknown = ['RetryExpired', 'UnknownAdmission', 'OutcomeUnknown'].includes(attempt.failure);
   const refresh = async () => {
     const { data, error } = await getSupabase().from('shopping_list')
-      .select('document,content_revision,shopping_clear_undo_available').eq('user_id', owner).maybeSingle()
+      .select('document,content_revision,shopping_clear_undo_available,trip_id,content_epoch').eq('user_id', owner).maybeSingle()
       // PostgREST computed fields are not columns in generated table types.
-      .overrideTypes<{ document: unknown; content_revision: number; shopping_clear_undo_available: boolean } | null, { merge: false }>();
+      .overrideTypes<{ document: unknown; content_revision: number; trip_id: string; content_epoch: number; shopping_clear_undo_available: boolean } | null, { merge: false }>();
     if (error || getActivePrincipalId() !== owner) throw new Error('Could not verify the saved list. Try again.');
     const result = readShoppingCompatibility(data?.document ?? createEmptyShoppingDocument(), data?.content_revision ?? 0);
     if (result.status !== 'Supported') throw new Error(shoppingOutcomeMessage('UnsupportedDocument'));
-    const next: ShoppingCachedState = { ...result.state,
+    const next: ShoppingCachedState = { ...result.state, tripId: data?.trip_id, contentEpoch: data?.content_epoch,
       clearUndoAvailable: data?.shopping_clear_undo_available };
     client.setQueryData<ShoppingDocumentStateV3>(shoppingKeys.detail(owner), (current) =>
       reconcileShoppingState(current, next));

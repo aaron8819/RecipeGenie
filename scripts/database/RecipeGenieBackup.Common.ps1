@@ -259,6 +259,36 @@ function Get-RecipeGenieMigrationBackupDefinition {
                 RecoveryMode = 'function-forward-repair'
             }
         }
+        'supabase/migrations/034_portable_cookbook.sql' {
+            [ordered]@{
+                MigrationPath = $normalizedPath
+                PendingMigrationVersion = '034'
+                ExpectedAppliedMigrationVersions = @(1..33 | ForEach-Object { '{0:d3}' -f $_ })
+                ExpectedProjectReference = 'eyaoahwzixqetjgfghsh'
+                RequireRestoreVerification = $true
+                PreflightPath = 'scripts/database/preflight/034_portable_cookbook.sql'
+                RequiredArchiveFunctions = @('public.handle_new_user')
+                CookbookRehearsal = $true
+                RequiredArchiveTables = @('public.recipes', 'public.recipe_shares', 'public.recipe_history', 'public.weekly_plans',
+                    'public.plan_templates', 'public.shopping_list', 'public.user_config', 'public.pantry_items',
+                    'supabase_migrations.schema_migrations')
+            }
+        }
+        'supabase/migrations/035_cook_undo.sql' {
+            [ordered]@{
+                MigrationPath = $normalizedPath
+                PendingMigrationVersion = '035'
+                ExpectedAppliedMigrationVersions = @(1..34 | ForEach-Object { '{0:d3}' -f $_ })
+                ExpectedProjectReference = 'eyaoahwzixqetjgfghsh'
+                RequireRestoreVerification = $true
+                PreflightPath = 'scripts/database/preflight/035_cook_undo.sql'
+                CookbookRehearsal = $true
+                RequiredArchiveTables = @('public.recipes', 'public.recipe_shares', 'public.recipe_history', 'public.weekly_plans',
+                    'public.plan_templates', 'public.shopping_list', 'public.user_config', 'public.pantry_items',
+                    'supabase_migrations.schema_migrations')
+                RequiredArchiveFunctions = @('public.handle_new_user', 'public.record_cook', 'public.portable_cookbook', 'public.import_cookbook_rows')
+            }
+        }
         default { throw 'Migration is not supported by the Recipe Genie production backup gate.' }
     }
     [pscustomobject]$definition
@@ -727,6 +757,11 @@ function Test-ArchiveTableOfContents {
             if ($parts.Count -ne 2) { throw 'Required archive table definition is invalid.' }
             $schema = [regex]::Escape($parts[0])
             $name = [regex]::Escape($parts[1])
+            if ($Definition.PSObject.Properties['CookbookRehearsal'] -and
+                ($Contents -notmatch "(?im)^\d+;\s+\d+\s+\d+\s+TABLE\s+$schema\s+$name\s" -or
+                 $Contents -notmatch "(?im)^\d+;\s+\d+\s+\d+\s+TABLE DATA\s+$schema\s+$name\s")) {
+                $requiredTablesFound = $false
+            }
             if ($Contents -notmatch "(?im)\b(?:TABLE|TABLE DATA)\s+$schema\s+$name\b") {
                 $requiredTablesFound = $false
             }

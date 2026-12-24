@@ -22,8 +22,8 @@ const maybeSingleMock = vi.fn()
 
 vi.mock("@/lib/supabase/client", () => ({
   getSupabase: () => ({
+    rpc: insertMock,
     from: () => ({
-      insert: insertMock,
       select: () => ({
         eq: () => ({
           eq: () => ({
@@ -59,12 +59,48 @@ function createWrapper(queryClient: QueryClient) {
 }
 
 describe("recipe history stats cache freshness", () => {
+  it("reuses an uncertain completion after remount but gives a repeat cook a fresh ID", async () => {
+    const client = new QueryClient()
+    insertMock.mockReset().mockRejectedValueOnce(new Error("lost response"))
+      .mockResolvedValueOnce({ data: 42, error: null }).mockResolvedValueOnce({ data: 43, error: null })
+    const first = renderHook(() => useMarkRecipeAsMade(), { wrapper: createWrapper(client) })
+    await act(async () => { await expect(first.result.current.mutateAsync("recipe-1")).rejects.toThrow() })
+    first.unmount()
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true)
+    const retry = renderHook(() => useMarkRecipeAsMade(), { wrapper: createWrapper(client) })
+    await act(async () => {
+      expect(await retry.result.current.mutateAsync("recipe-1")).toEqual({ recipeId: "recipe-1", historyId: 42 })
+      expect(await retry.result.current.mutateAsync("recipe-1")).toEqual({ recipeId: "recipe-1", historyId: 43 })
+    })
+    confirm.mockRestore()
+    expect(insertMock.mock.calls[0]).toEqual(insertMock.mock.calls[1])
+    expect(insertMock.mock.calls[2][1].p_operation).not.toBe(insertMock.mock.calls[0][1].p_operation)
+  })
+
+  it("separates an abandoned attempt and clears terminal Undo without reporting success", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true)
+    insertMock.mockReset().mockRejectedValueOnce(new Error("lost response"))
+      .mockResolvedValueOnce({ data: 50 }).mockResolvedValueOnce({ error: { code: "RG001" } })
+      .mockResolvedValueOnce({ data: 51 })
+    const hook = renderHook(() => useMarkRecipeAsMade(), { wrapper: createWrapper(new QueryClient()) })
+    const mark = () => hook.result.current.mutateAsync("recipe-2")
+    await act(async () => {
+      await expect(mark()).rejects.toThrow()
+      await expect(mark()).resolves.toMatchObject({ historyId: 50 })
+      await expect(mark()).rejects.toThrow(/already undone/)
+      await expect(mark()).resolves.toMatchObject({ historyId: 51 })
+    })
+    expect(new Set(insertMock.mock.calls.map(call => call[1].p_operation)).size).toBe(4)
+    expect(confirm).toHaveBeenCalledTimes(2)
+    confirm.mockRestore()
+  })
+
   it("optimistically refreshes recipe stats when a recipe is marked as made", async () => {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     })
-    const pendingInsert = deferred<{ data: { id: number }; error: null }>()
-    insertMock.mockReturnValueOnce({ select: () => ({ single: () => pendingInsert.promise }) })
+    const pendingInsert = deferred<{ data: number; error: null }>()
+    insertMock.mockReturnValueOnce(pendingInsert.promise)
 
     queryClient.setQueryData<RecipeHistoryStatsRow[]>(getRecipeHistoryStatsQueryKey(USER_ID), [
       { recipe_id: "recipe-1", times_made: 1, last_made: "2026-03-01T00:00:00.000Z" },
@@ -88,7 +124,7 @@ describe("recipe history stats cache freshness", () => {
       ])
     })
 
-    pendingInsert.resolve({ data: { id: 42 }, error: null })
+    pendingInsert.resolve({ data: 42, error: null })
     await act(async () => {
       expect(await mutationPromise!).toEqual({ recipeId: "recipe-1", historyId: 42 })
     })

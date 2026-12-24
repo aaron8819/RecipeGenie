@@ -89,7 +89,7 @@ import {
   validateRecipeImportUrl,
 } from "./recipe-import.parser";
 import {
-  analyzeIngredientDuplicates,
+  analyzeIngredientSections,
   autoFixIngredients,
   countBlockingIngredientIssues,
   countIngredientsWithIssues,
@@ -122,6 +122,8 @@ interface RecipeDialogProps {
   onCloseAutoFocus?: (event: Event) => void;
 }
 
+import { parseRecipeExport } from "@/lib/recipe-export";
+import { readAudit } from "@/lib/recipe-audit";
 import { RecipeReplacementReview } from "./recipe-replacement-review";
 
 export function RecipeDialog({
@@ -201,6 +203,7 @@ export function RecipeDialog({
   // Import state
   const [rawSource, setRawSource] = useState("");
   const [importUrl, setImportUrl] = useState("");
+  const [auditFinding, setAuditFinding] = useState<string | null>(null);
   const [parseError, setParseError] = useState<string | null>(null);
   const [importStep, setImportStep] = useState<"input" | "preview">("input");
   const [parsedPreview, setParsedPreview] = useState<ParsedRecipe | null>(null);
@@ -222,6 +225,8 @@ export function RecipeDialog({
     typeof buildNewRecipeDialogFormValues
   > | null>(null);
   const [appliedRawSource, setAppliedRawSource] = useState<string | null>(null);
+  const [importSource, setImportSource] = useState<import("@/types/database").Json>(null);
+  const [retainSource, setRetainSource] = useState(true);
   const [appliedCandidateKey, setAppliedCandidateKey] = useState<string | null>(
     null,
   );
@@ -260,6 +265,7 @@ export function RecipeDialog({
       setReplacementWarnings([]);
       setReplacementUnparsed([]);
       setSaveError(null);
+      setAuditFinding(null);
       setRawSource("");
       rawSourceRef.current = "";
       setImportUrl("");
@@ -274,6 +280,8 @@ export function RecipeDialog({
       setReviewSection("details");
       setAppliedDraftSnapshot(null);
       setAppliedRawSource(null);
+      setImportSource(null);
+      setRetainSource(true);
       setAppliedCandidateKey(null);
       setShowReplacementConfirm(false);
       setIsSubmitLocked(false);
@@ -525,7 +533,16 @@ export function RecipeDialog({
         (!isEditing && activeMethodRef.current !== "import")
       )
         return;
-      setParsedCandidate(parseRecipeImportPreview(text));
+      if (/^\s*(?:\{|\[\s*\{)/.test(text)) {
+        try {
+          setParsedCandidate(isEditing ? null : parseRecipeExport(text));
+        } catch (error) {
+          setParsedCandidate(null);
+          setParseError(getImportErrorMessage(error, "Invalid recipe export."));
+        }
+      } else {
+        setParsedCandidate(parseRecipeImportPreview(text));
+      }
       setParsedCandidateKey(`text:${text}`);
       setIsParsing(false);
     }) as (...args: unknown[]) => void,
@@ -661,6 +678,13 @@ export function RecipeDialog({
     )
       return;
     const appliedDraft = applyPreviewToCurrentForm(parsedCandidate);
+    // Freeze the reviewed source before corrections or subsequent draft changes.
+    setImportSource({
+      capturedAt: new Date().toISOString(),
+      ...(parsedCandidateKey.startsWith("url:")
+        ? { format: "url", url: parsedCandidateKey.slice(4), extracted: JSON.parse(JSON.stringify(parsedCandidate)) }
+        : { format: "text", text: parsedCandidateKey.slice(5) }),
+    });
     setAppliedDraftSnapshot(appliedDraft);
     setAppliedRawSource(rawSource);
     setAppliedCandidateKey(parsedCandidateKey);
@@ -729,7 +753,23 @@ export function RecipeDialog({
 
   const handleApplyReplacementPreview = (discardCorrections = false) => {
     if (submitInFlightRef.current) return;
-    const candidate = parseRecipeImportText(rawSource);
+    let candidate;
+    if (/^\s*(?:\{|\[\s*\{|```(?:json)?\s*\{)/i.test(rawSource)) {
+      if (!editingRecipe) return;
+      try {
+        const audit = readAudit(rawSource, editingRecipe);
+        if (!audit.proposal) {
+          setAuditFinding(audit.rationale);
+          return;
+        }
+        candidate = { parsedRecipe: audit.proposal, error: null };
+      } catch (error) {
+        setParseError(getImportErrorMessage(error, "Invalid recipe audit."));
+        return;
+      }
+    } else {
+      candidate = parseRecipeImportText(rawSource);
+    }
     if (
       !candidate.parsedRecipe ||
       !candidate.parsedRecipe.ingredientSections.some(
@@ -833,7 +873,7 @@ export function RecipeDialog({
 
   const handleRemoveExactDuplicates = useCallback(() => {
     const duplicateIndexes = new Set(
-      analyzeIngredientDuplicates(ingredients).exactGroups.flatMap((group) =>
+      analyzeIngredientSections(ingredientSections).exactGroups.flatMap((group) =>
         group.rowIndexes.slice(1),
       ),
     );
@@ -856,7 +896,7 @@ export function RecipeDialog({
       message: `Removed ${duplicateIndexes.size} exact duplicate ingredient row(s)`,
       duration: 3000,
     });
-  }, [ingredients, undoToast]);
+  }, [ingredientSections, undoToast]);
 
   const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -1033,6 +1073,7 @@ export function RecipeDialog({
       } else {
         const created = await createRecipe.mutateAsync({
           ...recipeData,
+          ...(retainSource && importSource && { import_source: importSource }),
           recipeUuid: nextRecipeId,
         });
         undoToast.show({ message: "Recipe saved." });
@@ -1590,6 +1631,13 @@ export function RecipeDialog({
                 className="min-h-0 flex-1 overflow-y-auto px-4 py-4 scrollbar-recipe-dialog"
                 data-testid="import-review-scroller"
               >
+                {!creationEditing && importSource != null && (
+                  <label className="mb-3 flex items-start gap-2 text-sm text-muted-foreground">
+                    <input type="checkbox" className="mt-1" checked={retainSource} disabled={isSubmitting}
+                      onChange={event => setRetainSource(event.target.checked)} />
+                    Keep the original {appliedCandidateKey?.startsWith("url:") ? "URL and extracted recipe" : "pasted text"} in my cookbook and private backups
+                  </label>
+                )}
                 {!creationEditing ? (
                   <RecipeReplacementReview
                     variant="create"
@@ -1761,10 +1809,14 @@ export function RecipeDialog({
                   value="replace"
                   className="mt-0 data-[state=inactive]:hidden"
                 >
+                  {auditFinding && <p role="status" className="rounded-xl border p-4">
+                    No changes recommended. {auditFinding}
+                  </p>}
                   {replacementPhase === "review" && replacementBaseline ? (
                     <RecipeReplacementReview
                       updated={currentDraft}
                       unparsed={replacementUnparsed}
+                      original={replacementBaseline}
                       warnings={previewWarnings}
                       onEdit={isSubmitting ? undefined : (section) => {
                         setSaveError(null);
@@ -1801,6 +1853,7 @@ export function RecipeDialog({
                       }}
                       onImportTextChange={(value) => {
                         rawSourceRef.current = value;
+                        setAuditFinding(null);
                         setRawSource(value);
                         setParseError(null);
                         setParsedCandidate(null);
@@ -2120,7 +2173,7 @@ function RecipeFormContent({
 }: RecipeFormContentPropsWithImage) {
   const ingredients = ingredientSectionsToEditorIngredients(ingredientSections);
   const ingredientIssueCount = countIngredientsWithIssues(ingredients);
-  const duplicateAnalysis = analyzeIngredientDuplicates(ingredients);
+  const duplicateAnalysis = analyzeIngredientSections(ingredientSections);
   const exactDuplicateCount = duplicateAnalysis.exactGroups.reduce(
     (total, group) => total + group.rowIndexes.length - 1,
     0,

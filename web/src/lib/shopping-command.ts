@@ -6,10 +6,10 @@ export const SHOPPING_COMMAND_BYTES = 1048576;
 export type ShoppingCommand = {
   protocol: 1;
   observedRevision: number;
-  mutation: ShoppingDocumentMutation | { type: 'pantry'; rowRef: string } |
+  mutation: ShoppingDocumentMutation | { type: 'importTrip'; document: unknown } | { type: 'pantry'; rowRef: string } |
     { type: 'deleteRecipe'; recipeId: string } | { type: 'undoClear' } | import('./shopping-organization').OrganizationIntent;
   tripId?: string;
-  inspectedCoverage?: Record<string, { version: number; basis: import("./shopping-coverage").ShoppingCoverageBasis | null }>;
+  inspectedCoverage?: import('./shopping-coverage').InspectedCoverage;
   clearUndoRequired?: boolean;
   observedSettingVersion?: number;
   observedSetting?: boolean;
@@ -27,6 +27,7 @@ export function canonicalShoppingPayload(value: unknown): string {
 }
 
 const fields: Record<string, string[]> = {
+  importTrip: ['document'],
   organize: ['action', 'versions'],
   initialize: [], resolveLegacy: ['id', 'expectedVersion', 'choice', 'quantity', 'purchaseName', 'categoryKey', 'anchor'],
   resolvePlacement: ['purchaseKey', 'categoryKey', 'anchor'],

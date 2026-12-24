@@ -1,5 +1,6 @@
 'use client';
 
+import { getAuthoredYieldText } from "@/lib/recipe-quantity"
 import { useRef, useState } from 'react';
 import { ArrowLeftRight, Loader2 } from 'lucide-react';
 import { useRecipes } from '@/hooks/use-recipes';
@@ -12,12 +13,14 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { suggestMeals, mealSignals } from '@/lib/meal-suggestions';
 import { getSwapRecipe } from '@/lib/meal-planner';
 import { getErrorMessage } from '@/lib/utils';
 import type { Recipe } from '@/types/database';
 import { scheduleDayLabel } from './meal-planner.utils';
 
 interface SwapMealDialogProps {
+  recent?: ReadonlyMap<string, string>;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   recipe: Recipe;
@@ -35,6 +38,7 @@ export function SwapMealDialog(props: SwapMealDialogProps) {
 }
 
 function OpenSwapMealDialog({
+  recent,
   onOpenChange,
   recipe,
   plannedRecipeIds,
@@ -56,11 +60,11 @@ function OpenSwapMealDialog({
     .filter((id) => id !== recipe.id)
     .map((id) => dayAssignments?.[id]);
   const outgoingInShopping = shoppingRecipeIds?.has(recipe.id);
-  const matches = (recipes || []).filter((candidate) =>
+  const matches = suggestMeals((recipes || []).filter((candidate) =>
     `${candidate.name} ${candidate.category}`
       .toLowerCase()
       .includes(search.trim().toLowerCase()),
-  ).sort((a, b) => Number(planned.has(a.id)) - Number(planned.has(b.id)));
+  ), recent, planned, recipe.category);
   const randomAvailable = (recipes || []).some(
     (candidate) =>
       candidate.category === recipe.category && !planned.has(candidate.id),
@@ -166,9 +170,9 @@ function OpenSwapMealDialog({
                   <span className="min-w-0 flex-1">
                     <span className="block break-words font-medium">{candidate.name}</span>
                     <span className="block text-xs text-foreground/80">
-                      {candidate.servings} servings · {candidate.category}
-                      {candidate.total_time_minutes ? ` · ${candidate.total_time_minutes} min` : ''}
-                      {shoppingRecipeIds?.has(candidate.id) && ' · In Shopping'}
+                      {getAuthoredYieldText(candidate.yield_metadata, candidate.servings)} · {candidate.category}
+                      {mealSignals(candidate, recent) && ' · ' + mealSignals(candidate, recent)}
+                      {shoppingRecipeIds?.has(candidate.id) && ' · Has a Shopping selection'}
                       {planned.has(candidate.id)
                         ? ' · Already planned this week'
                         : ''}

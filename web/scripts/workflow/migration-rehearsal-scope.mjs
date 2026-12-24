@@ -4,7 +4,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 const FLAGS = ["database", "parity", "canonical", "tooling"];
-export const RECOVERY_MIGRATION_VERSIONS = [1, 12, 13, 14, 16, 17, 33];
+export const RECOVERY_MIGRATION_VERSIONS = [1, 12, 13, 14, 16, 17, 33, 34, 35];
 const all = () => Object.fromEntries(FLAGS.map((flag) => [flag, true]));
 const none = () => Object.fromEntries(FLAGS.map((flag) => [flag, false]));
 const gitRead = (args) =>

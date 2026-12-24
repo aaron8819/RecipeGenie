@@ -71,7 +71,7 @@ describe("actual-input selection", () => {
     ".github/workflows/combined-ui.yml",
   ])("omits unrelated DB work for %s", (file) => expect(plan(file)).toEqual(NONE));
   it.each([
-    "supabase/migrations/034_new_function.sql",
+    "supabase/migrations/036_new_function.sql",
     "supabase/tests/security.sql",
     "supabase/verification/active_planner_reference_audit.sql",
     "supabase/seed.sql",
@@ -89,10 +89,13 @@ describe("actual-input selection", () => {
       canonical: true,
       tooling: true,
     });
-    expect(plan("supabase/migrations/033_fix_recipe_quantity_rational_comparison.sql")).toEqual({
-      ...DB,
-      tooling: true,
-    });
+    for (const file of [
+      "033_fix_recipe_quantity_rational_comparison.sql",
+      "034_portable_cookbook.sql",
+      "035_cook_undo.sql",
+    ]) {
+      expect(plan("supabase/migrations/" + file)).toEqual({ ...DB, tooling: true });
+    }
     expect(plan("scripts/database/preflight/014_add_recipe_yield_metadata.sql")).toEqual({
       ...DB,
       parity: true,

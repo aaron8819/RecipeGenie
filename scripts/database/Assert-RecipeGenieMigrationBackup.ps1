@@ -6,6 +6,7 @@ param(
     [string]$MigrationPath = 'supabase/migrations/014_add_recipe_yield_metadata.sql',
     [string]$EvidenceCommitSha,
     [switch]$RequireRestoreVerification,
+    [switch]$RehearseCookbookRestore,
     [switch]$RequireStorageBackup
 )
 
@@ -25,6 +26,8 @@ try {
     $definition = Get-RecipeGenieMigrationBackupDefinition -MigrationPath $MigrationPath
     if ($ExpectedProjectReference -cne $definition.ExpectedProjectReference) { throw 'Expected project reference is not the approved Recipe Genie production project.' }
     $allowExternalEvidence = $definition.PSObject.Properties['AllowExternalEvidenceCommit'] -and $definition.AllowExternalEvidenceCommit -eq $true
+    $cookbook = $null -ne $definition.PSObject.Properties['CookbookRehearsal']
+    if ($cookbook) { . (Join-Path $PSScriptRoot 'CookbookRecovery.ps1') }
     $hasBoundRestoreEvidence = $null -ne $definition.PSObject.Properties['RestoreAssertionPath']
     if ($allowExternalEvidence) {
         if ($EvidenceCommitSha -cne [string]$definition.ExpectedEvidenceCommitSha) { throw 'Migration 016 requires the exact approved evidence commit SHA.' }
@@ -35,9 +38,10 @@ try {
     }
     $normalizedMigrationPath = $definition.MigrationPath
     & $testScript -BackupDirectory $BackupDirectory -ExpectedProjectReference $ExpectedProjectReference -MaximumAgeMinutes $MaximumAgeMinutes -ExpectedMigrationPath $normalizedMigrationPath -ExpectedGitCommitSha $evidenceCommit
+    if (!$?) { throw 'Backup verification failed.' }
     $manifest = Get-Content -LiteralPath (Join-Path $BackupDirectory 'manifest.json') -Raw | ConvertFrom-Json
     if ($allowExternalEvidence -and $manifest.toolingCommitSha -ne $toolingCommit) { throw 'Backup recovery-tooling commit does not match the current commit.' }
-    if ($allowExternalEvidence) {
+    if ($allowExternalEvidence -or $cookbook) {
         $statusResult = Invoke-GitCapture $gitExecutablePath @('-C', $repositoryRoot, 'status', '--porcelain')
         if ($statusResult.ExitCode -ne 0 -or -not [string]::IsNullOrWhiteSpace($statusResult.Output)) { throw 'Recovery-tooling worktree must be clean.' }
     }
@@ -75,9 +79,36 @@ try {
             }
         }
     }
+    if ($RehearseCookbookRestore) {
+        if (!$cookbook -or $manifest.restoreVerified) { throw 'Expected an unrehearsed cookbook archive.' }
+        $archivePath = Join-Path $BackupDirectory 'database.dump'
+        $digest = Invoke-CookbookRehearsal $manifest $definition $archivePath -Restore
+        $manifest.restoreVerification = [ordered]@{
+            verifiedAtUtc = [DateTimeOffset]::UtcNow.ToString('o')
+            targetType = 'local-loopback-disposable'
+            commitSha = $toolingCommit
+            migrationPath = $normalizedMigrationPath
+            migrationSha256 = $migrationHash
+            preflightSha256 = $preflightHash
+            archiveSha256 = (Get-ManifestArtifact $manifest).sha256
+            sourceSha256 = $manifest.sourceSha256
+            restoredSha256 = $digest
+            migrationBaseline = $definition.ExpectedAppliedMigrationVersions
+            pgRestoreExitCode = 0
+            preflightExitCode = 0
+            digestExitCode = 0
+        }
+        $manifest.restoreVerified = $true
+        [IO.File]::WriteAllText((Join-Path $BackupDirectory 'manifest.json'), ($manifest | ConvertTo-Json -Depth 8))
+        Write-Output 'Rehearsal recorded. Run the separate migration assertion against the live disposable target.'
+        return
+    }
     $restoreRequired = $RequireRestoreVerification -or $definition.RequireRestoreVerification
     if ($restoreRequired -and $manifest.restoreVerified -ne $true) {
         throw "Disposable restore verification is required for this migration."
+    }
+    if ($cookbook) {
+        $null = Invoke-CookbookRehearsal $manifest $definition (Join-Path $BackupDirectory 'database.dump')
     }
     if ($RequireStorageBackup -and $manifest.storageFilesBackedUp -ne $true) {
         throw "Supabase Storage backup is required for this migration."

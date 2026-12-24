@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { useRecipes } from '@/hooks/use-recipes';
+import { useCookbookCards } from '@/hooks/use-recipes';
 import { DashboardMealImage } from './dashboard-meal-image';
 import Link from 'next/link';
 import { Check, Heart, MoreHorizontal, Plus, UtensilsCrossed } from 'lucide-react';
@@ -20,6 +20,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { suggestMeals, mealSignals } from '@/lib/meal-suggestions';
 import { AddRecipeToPlanModal } from '@/components/planner/add-recipe-to-plan-modal';
 import { SwapMealDialog } from '@/components/planner/swap-meal-dialog';
 import { ShoppingSelectionDialog } from '@/components/shopping/shopping-selection-dialog';
@@ -308,11 +309,17 @@ function ShoppingPreview() {
   );
 }
 
-function Cookbook({ day }: { day: string }) {
-  const recipes = useRecipes({ limit: 12 });
+// The local YYYY-MM-DD is a calendar key. UTC day numbers avoid DST and month resets.
+export function dailyCookbookCards<T>(choices: T[], day: string) {
+  const first = (Date.parse(day) / 86_400_000) * 4;
+  return Array.from({ length: Math.min(4, choices.length) }, (_, i) =>
+    choices[(first + i) % choices.length]);
+}
+
+function Cookbook({ day, recent }: { day: string; recent: ReadonlyMap<string, string> }) {
+  const recipes = useCookbookCards();
   const choices = recipes.data ?? [];
-  const first = (parseLocalDate(day).getDate() * 4) % Math.max(1, choices.length);
-  const dishes = [...choices.slice(first), ...choices.slice(0, first)].slice(0, 4);
+  const dishes = suggestMeals(dailyCookbookCards(choices, day), recent);
   if (!dishes?.length) return null;
   return <section className="dashboard-cookbook">
     <div className="dashboard-section-heading">
@@ -325,7 +332,7 @@ function Cookbook({ day }: { day: string }) {
           <DashboardMealImage src={getRecipeImageUrl(r.image_url)} />
         </div>
         <h3 className="mt-2 break-words text-lg leading-tight">{r.name}</h3>
-        <p className="mt-1 text-xs text-muted-foreground">{[r.total_time_minutes && r.total_time_minutes + ' min',r.category].filter(Boolean).join(' · ')}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{[mealSignals(r, recent), r.category].filter(Boolean).join(' · ')}</p>
       </Link>)}
     </div>
   </section>;
@@ -745,7 +752,7 @@ function DashboardWeek({
             </Link>
           )}
         </section>
-        <Cookbook day={today} />
+        <Cookbook recent={lastMade} day={today} />
         <ShoppingPreview />
         <section
           className="dashboard-week"
@@ -857,6 +864,7 @@ function DashboardWeek({
         </section>
       </div>
       <AddRecipeToPlanModal
+        recent={lastMade}
         onAdded={() => { addSucceeded.current = true; }}
         onCloseAutoFocus={(event) => {
           // Success can replace an empty slot or disable the old trigger during
@@ -881,6 +889,7 @@ function DashboardWeek({
       />
       {swap && (
         <SwapMealDialog
+        recent={lastMade}
           onCloseAutoFocus={restoreDialogFocus}
           open
           recipe={swap.recipe}
