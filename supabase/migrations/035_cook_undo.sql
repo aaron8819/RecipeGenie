@@ -36,8 +36,15 @@ create trigger guard_cook_operation after insert or update or delete on public.r
 for each row execute function private.guard_cook_operation();
 -- Only disclose the caller's own retired IDs, for selective archive preview.
 create function public.undone_cook_ids() returns uuid[]
-language sql stable security definer set search_path = '' as $$
-  select array(select operation_id from private.undone_cooks where user_id = auth.uid());
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  owner_id uuid := auth.uid();
+begin
+  if owner_id is null then
+    raise exception 'Authentication required' using errcode = '42501';
+  end if;
+  return array(select operation_id from private.undone_cooks where user_id = owner_id);
+end;
 $$;
 revoke all on function public.undone_cook_ids() from public, anon;
 grant execute on function public.undone_cook_ids() to authenticated;

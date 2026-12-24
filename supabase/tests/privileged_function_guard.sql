@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(23);
+select extensions.plan(26);
 
 select extensions.is(
   (
@@ -21,7 +21,7 @@ select extensions.is(
     where namespace.nspname = 'public'
       and procedure.prosecdef
   ),
-  E'public.accept_recipe_share(p_share_id uuid)\npublic.get_recipe_identity_compat_usage()\npublic.handle_new_user()\npublic.is_shopping_document_v2(p_document jsonb)\npublic.is_shopping_document_v3(p_document jsonb)\npublic.resolve_recipe_identity(p_recipe_uuid uuid, p_legacy_id text)\npublic.shopping_admit(p_owner uuid, p_operation uuid, p_hash text, p_recover boolean)\npublic.shopping_command_context(p_owner uuid, p_sequence bigint, p_operation uuid, p_hash text)\npublic.shopping_commit(p_owner uuid, p_sequence bigint, p_operation uuid, p_hash text, p_revision bigint, p_dependency bigint, p_document jsonb, p_outcome text, p_action text, p_pantry_item text, p_recipe uuid)\npublic.toggle_weekly_recipe_made(p_recipe_uuid uuid, p_week_date date, p_made boolean, p_made_at timestamp with time zone)',
+  E'public.accept_recipe_share(p_share_id uuid)\npublic.get_recipe_identity_compat_usage()\npublic.handle_new_user()\npublic.is_shopping_document_v2(p_document jsonb)\npublic.is_shopping_document_v3(p_document jsonb)\npublic.resolve_recipe_identity(p_recipe_uuid uuid, p_legacy_id text)\npublic.shopping_admit(p_owner uuid, p_operation uuid, p_hash text, p_recover boolean)\npublic.shopping_command_context(p_owner uuid, p_sequence bigint, p_operation uuid, p_hash text)\npublic.shopping_commit(p_owner uuid, p_sequence bigint, p_operation uuid, p_hash text, p_revision bigint, p_dependency bigint, p_document jsonb, p_outcome text, p_action text, p_pantry_item text, p_recipe uuid)\npublic.toggle_weekly_recipe_made(p_recipe_uuid uuid, p_week_date date, p_made boolean, p_made_at timestamp with time zone)\npublic.undone_cook_ids()',
   'only reviewed SECURITY DEFINER functions exist'
 );
 
@@ -357,6 +357,29 @@ select extensions.is(
   0,
   'single-owner wrappers explicitly validate the trigger row owner'
 );
+
+insert into auth.users(id, email) values
+  ('82100000-0000-4000-8000-000000000001', 'undo-owner@example.test'),
+  ('82100000-0000-4000-8000-000000000002', 'undo-other@example.test');
+insert into private.undone_cooks(user_id, operation_id) values
+  ('82100000-0000-4000-8000-000000000001', '82110000-0000-4000-8000-000000000001');
+
+set local role authenticated;
+select extensions.throws_ok(
+  $$select public.undone_cook_ids()$$, '42501', 'Authentication required',
+  'Undo receipt lookup rejects a missing identity'
+);
+select set_config('request.jwt.claim.sub', '82100000-0000-4000-8000-000000000001', true);
+select extensions.is(
+  public.undone_cook_ids(), array['82110000-0000-4000-8000-000000000001'::uuid],
+  'owner can read their Undo receipt'
+);
+select set_config('request.jwt.claim.sub', '82100000-0000-4000-8000-000000000002', true);
+select extensions.is(
+  public.undone_cook_ids(), '{}'::uuid[],
+  'another owner cannot read the Undo receipt'
+);
+reset role;
 
 select * from extensions.finish();
 
