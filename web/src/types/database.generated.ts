@@ -329,6 +329,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      undone_cook_ids: { Args: never; Returns: string[] }
       portable_cookbook: { Args: never; Returns: Json }
       import_cookbook_rows: { Args: { p_rows: Json }; Returns: undefined }
       record_cook: { Args: { p_recipe: string; p_operation: string; p_date: string }; Returns: number }

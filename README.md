@@ -51,7 +51,7 @@ read-only production checks. These specialist paths do not add default gates.
 
 Canonical bootstrap is baseline-first and applies every tracked file in
 `supabase/migrations/`, currently `001_baseline.sql` through
-`034_portable_cookbook.sql`. The
+`035_cook_undo.sql`. The
 [schema/migration runbook](supabase/SCHEMA.md) owns setup, local reset, type
 regeneration, preflight and authorized remote changes. Never apply the baseline
 alone, rewrite the migration chain, or treat a pending-migration preflight option

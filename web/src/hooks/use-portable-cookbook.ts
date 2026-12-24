@@ -26,14 +26,23 @@ export function usePortableCookbook() {
     return readCookbook({ ...data, preferences: localStorage.getItem(key) }, checkOwner())
   }
 
+  async function compare(source: Cookbook) {
+    const live = await snapshot()
+    if (!source.history.length) return previewCookbook(source, live)
+    const { data, error } = await getSupabase().rpc("undone_cook_ids")
+    checkOwner()
+    if (error || !data) throw new Error("Could not verify undone meals. Preview again.")
+    return previewCookbook(source, live, new Set(data))
+  }
+
   async function preview(file: File) {
     if (file.size > 64 * 1024 * 1024) throw new Error("This file exceeds the 64 MB import limit.")
     const source = readCookbook(JSON.parse(await file.text()), checkOwner())
-    return { source, plan: previewCookbook(source, await snapshot()) }
+    return { source, plan: await compare(source) }
   }
 
   async function apply(source: Cookbook, plan: ReturnType<typeof previewCookbook>, part: "rows" | "shopping" | "preferences") {
-    const fresh = previewCookbook(source, await snapshot())
+    const fresh = await compare(source)
     if (canonicalShoppingPayload(fresh) !== canonicalShoppingPayload(plan)) throw new Error("The cookbook changed. Preview the file again.")
     const user = checkOwner()
     if (part === "preferences" && plan.preferences !== null) {

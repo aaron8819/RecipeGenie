@@ -113,6 +113,14 @@ export function downloadRecipesAsJson(
   URL.revokeObjectURL(url);
 }
 
+// Earlier v2 exports wrote only the Schema.org durations produced above.
+function historicalMinutes(value: unknown) {
+  if (value == null) return null;
+  const match = typeof value === 'string' && /^PT(?:(\d+)H)?(?:(\d+)M)?$/.exec(value);
+  if (!match || (!match[1] && !match[2])) throw new Error('Invalid recipe duration.');
+  return Number(match[1] ?? 0) * 60 + Number(match[2] ?? 0);
+}
+
 // Standard exports create reviewed copies. Never take ownership, identity,
 // image references or account settings from a pasted document.
 export function parseRecipeExport(text: string): ParsedRecipe {
@@ -139,9 +147,9 @@ export function parseRecipeExport(text: string): ParsedRecipe {
     yield_metadata: data.yieldMetadata,
     ingredient_sections: data.ingredientSections,
     instruction_sections: data.instructionSections,
-    prep_time_minutes: data.prepTimeMinutes,
-    cook_time_minutes: data.cookTimeMinutes,
-    total_time_minutes: data.totalTimeMinutes,
+    prep_time_minutes: Object.hasOwn(data, 'prepTimeMinutes') ? data.prepTimeMinutes : historicalMinutes(value.prepTime),
+    cook_time_minutes: Object.hasOwn(data, 'cookTimeMinutes') ? data.cookTimeMinutes : historicalMinutes(value.cookTime),
+    total_time_minutes: Object.hasOwn(data, 'totalTimeMinutes') ? data.totalTimeMinutes : historicalMinutes(value.totalTime),
   }, 'persist');
   if (!copy?.ingredient_sections.length || !copy.instruction_sections.length) {
     throw new Error('Check the exported metadata, ingredients and steps before importing.');

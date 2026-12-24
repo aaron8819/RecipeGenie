@@ -9,6 +9,41 @@ import { readShoppingCommand } from "../shopping-command"
 const owner = "10000000-0000-4000-8000-000000000001"
 const id = "20000000-0000-4000-8000-000000000002"
 const stamp = "2026-03-01T10:00:00Z"
+it("preserves historical plans and isolates incompatible records at preview", () => {
+  const book = fixture()
+  Object.assign(book.weeks[0], { made_recipe_uuids: [owner] })
+  Object.assign(book.templates[0], { day_assignment_recipe_uuids: null })
+  const source = readCookbook(JSON.parse(JSON.stringify(book)), owner)
+  expect(source).toEqual(book)
+  const result = previewCookbook(source, { ...fixture(), weeks: [], templates: [] })
+  expect(result.rows.weeks).toEqual([])
+  expect(result.conflicts).toContain("Week · 2026-03-01")
+})
+
+it("restores leftover assignments only for owned recipes, without changing the active list", () => {
+  const book = fixture()
+  const live = fixture()
+  live.weeks = []
+  live.templates = []
+  for (const plan of [...book.weeks, ...book.templates]) {
+    plan.day_assignment_recipe_uuids = { [id]: 2, [owner]: 4 }
+  }
+  const source = readCookbook(JSON.parse(JSON.stringify(book)), owner)
+  expect(previewCookbook(source, live).conflicts).toHaveLength(2)
+  live.recipes.push({ ...live.recipes[0], recipe_uuid: owner })
+  const restored = previewCookbook(source, live)
+  expect(restored.rows.weeks).toEqual(book.weeks)
+  expect(restored.rows.templates).toEqual(book.templates)
+})
+
+it("leaves undone meals out of the import transaction", () => {
+  const book = fixture()
+  const result = previewCookbook(book, { ...book, history: [], weeks: [] }, new Set([id]))
+  expect(result.conflicts).toEqual(["Journal · " + stamp])
+  expect(result.rows.history).toEqual([])
+  expect(result.rows.weeks).toEqual(book.weeks)
+})
+
 function fixture() {
   const plan = { recipe_uuids: [id], day_assignment_recipe_uuids: { [id]: 2 } }
   const recipe = {

@@ -46,7 +46,14 @@ export function planShoppingCommand(context: ShoppingCommandContext, command: Sh
     if (context.row || command.observedRevision !== 0) return result('Conflict');
     const archived = readShoppingCompatibility(intent.document, 0);
     if (archived.status !== 'Supported') return result('InvalidInput');
-    const document = archived.state.document;
+    const document = structuredClone(archived.state.document);
+    // Import commits at revision one. Only these tokens derive from the trip revision.
+    if (document.schemaVersion === 4) {
+      for (const ack of Object.values(document.acknowledgements ?? {})) ack.version = 1;
+      for (const entry of Object.values(document.recipeEntries)) {
+        if (entry.sourceEvidence) entry.sourceEvidence.version = 1;
+      }
+    }
     const owned = new Set(mapRecipeRows(context.recipes as never).map(recipe => recipe.id));
     if (Object.keys(document.recipeEntries).some(id => !owned.has(id))) return result('SourceUnavailable');
     try {

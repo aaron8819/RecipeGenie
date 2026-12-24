@@ -46,6 +46,25 @@ function makeRecipe(
   });
 }
 
+it('reads historical ISO durations when v2 minute fields are absent', () => {
+  const [entry] = recipesToSchemaOrg([makeRecipe({ prep_time_minutes: 10, cook_time_minutes: 60, total_time_minutes: 70 })]);
+  const historical = JSON.stringify(entry, (key, value) => key === 'tags' || key.endsWith('TimeMinutes') ? undefined : value);
+  const copy = parseRecipeExport(historical);
+  expect(copy.ingredientSections).toEqual(entry.recipeGenieData.ingredientSections);
+  expect(copy.instructionSections).toEqual(entry.recipeGenieData.instructionSections);
+  expect(copy.metadata).toMatchObject({
+    prepTimeMinutes: 10, cookTimeMinutes: 60, totalTimeMinutes: 70,
+  });
+});
+
+it('honors explicit null and rejects malformed historical durations', () => {
+  const [entry] = recipesToSchemaOrg([makeRecipe()]);
+  const value = { ...entry, prepTime: 'PT10M' };
+  expect(parseRecipeExport(JSON.stringify(value)).metadata?.prepTimeMinutes).toBeUndefined();
+  expect(() => parseRecipeExport(JSON.stringify({ ...value, prepTime: 'PT1D',
+    recipeGenieData: { ...entry.recipeGenieData, prepTimeMinutes: undefined } }))).toThrow(/duration/);
+});
+
 describe('recipesToSchemaOrg', () => {
   it('round-trips a reviewed copy without importing identity or silently picking a collection entry', () => {
     const recipe = makeRecipe({ tags: ['quick, easy'], total_time_minutes: 37, notes: ['private'] });

@@ -736,6 +736,7 @@ export function useRemoveRecipeFromPlan() {
  */
 export function useMarkRecipeAsMade() {
   const pending = useRef(new Map<string, string>())
+  const active = useRef(new Set<string>())
   const queryClient = useQueryClient()
   const { user } = useAuthContext()
   const ownerUserId = principalId(user?.id)
@@ -749,20 +750,31 @@ export function useMarkRecipeAsMade() {
       const key = "rg-pending-cook:" + user.id + ":" + recipeId
       let saved = pending.current.get(key)
       try { saved ??= localStorage.getItem(key) ?? undefined } catch { /* Memory-only retry. */ }
+      if (saved && !active.current.has(saved) && !window.confirm(
+        "An earlier meal was not confirmed. Retry that same meal?"
+      )) {
+        if (!window.confirm("Record a separate meal now? The earlier meal may already be saved.")) {
+          throw new Error("Earlier meal still unconfirmed.")
+        }
+        saved = undefined
+      }
       const raw = saved ?? JSON.stringify({ id: crypto.randomUUID(), date: new Date().toISOString() })
       pending.current.set(key, raw)
       try { localStorage.setItem(key, raw) } catch { /* Memory-only retry. */ }
       const operation = JSON.parse(raw)
-      const { data, error } = await supabase.rpc("record_cook", {
+      active.current.add(raw)
+      const { data, error } = await Promise.resolve(supabase.rpc("record_cook", {
         p_recipe: recipeId, p_operation: operation.id, p_date: operation.date,
-      })
-      if (error || !Number.isSafeInteger(data) || !data) {
+      })).finally(() => active.current.delete(raw))
+      const undone = error?.code === "RG001"
+      if (!undone && (error || !Number.isSafeInteger(data) || !data)) {
         throw new Error("Could not confirm this meal. Retry Mark made to check the same entry.")
       }
-      pending.current.delete(key)
+      if (pending.current.get(key) === raw) pending.current.delete(key)
       try {
         if (localStorage.getItem(key) === raw) localStorage.removeItem(key)
       } catch { /* The confirmed journal event is authoritative. */ }
+      if (undone || !data) throw new Error("This meal was already undone. Mark made again for a new meal.")
       return { recipeId, historyId: data }
     },
     // Optimistic update

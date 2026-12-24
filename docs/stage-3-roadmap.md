@@ -226,3 +226,10 @@ as a regression requirement.
 Keep the current stack, exact arithmetic and command architecture. Defer broad
 taxonomy, full offline synchronization, inventory, occurrence modeling and paid
 AI services. No release has met all of its acceptance criteria.
+
+## Stage 4 follow-up deferred beyond Stage 5
+
+- RG4-07 (P2) Bind meal responses to request constraints, reuse preferences and simplify explanation-only review. Decision history remains P3.
+- RG4-08 (P2) Measure authenticated cold and warm routes and full-catalog payloads before considering changes.
+- RG4-09 (P2) Clarify interrupted Shopping writes, local cooking checkpoints and same-owner archive limits, including image bytes and pending operations.
+- RG4-10 (P2/P3) Defer richer recipe annotations, near-duplicate discovery, pantry quantity tracking and secondary planning improvements.

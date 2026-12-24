@@ -33,12 +33,12 @@ function requireValid(condition: unknown, area: string): asserts condition {
   if (!condition) throw new Error("Invalid cookbook " + area + ". Nothing was imported.")
 }
 
-function planValid(plan: Cookbook["weeks"][number] | Cookbook["templates"][number]) {
+function planValid(available: Set<string>, plan: Cookbook["weeks"][number] | Cookbook["templates"][number]) {
   const ids = plan.recipe_uuids
   const assignments = plan.day_assignment_recipe_uuids
   return Array.isArray(ids) && ids.every(uuid) && new Set(ids).size === ids.length &&
     assignments && typeof assignments === "object" && !Array.isArray(assignments) &&
-    Object.entries(assignments).every(([id, day]) => ids.includes(id) &&
+    Object.entries(assignments).every(([id, day]) => uuid(id) && available.has(id) &&
       typeof day === "number" && Number.isInteger(day) && day >= 0 && day <= 6)
 }
 
@@ -66,12 +66,6 @@ export function readCookbook(value: unknown, owner: string): Cookbook {
   }
   for (const p of book.pantry) requireValid(uuid(p.id) && typeof p.item === "string" && p.item.trim() &&
     nullableDate(p.created_at), "pantry")
-  for (const w of book.weeks) requireValid(date(w.week_date) && /^\d{4}-\d\d-\d\d$/.test(w.week_date) &&
-    nullableDate(w.generated_at) && planValid(w) && Array.isArray(w.made_recipe_uuids) &&
-    w.made_recipe_uuids.every(id => w.recipe_uuids.includes(id)) &&
-    (w.scale === null || (Number.isFinite(w.scale) && w.scale > 0)), "week")
-  for (const t of book.templates) requireValid(uuid(t.id) && typeof t.name === "string" && t.name.trim() &&
-    nullableDate(t.created_at) && nullableDate(t.updated_at) && counts(t.category_selection) && planValid(t), "template")
   const s = book.settings
   requireValid(s === null || (s && (s.categories === null || strings(s.categories)) &&
     (s.enabled_planner_categories === null || strings(s.enabled_planner_categories)) &&
@@ -84,7 +78,7 @@ export function readCookbook(value: unknown, owner: string): Cookbook {
   return book
 }
 
-export function previewCookbook(book: Cookbook, live: Cookbook) {
+export function previewCookbook(book: Cookbook, live: Cookbook, undone = new Set<string>()) {
   requireValid(book.owner === live.owner, "account")
   const conflicts: string[] = []
   let unchanged = 0
@@ -107,7 +101,7 @@ export function previewCookbook(book: Cookbook, live: Cookbook) {
   const available = new Set([...live.recipes, ...recipes].map(r => r.recipe_uuid))
   const unavailable = (plan: { recipe_uuids: string[] }) => plan.recipe_uuids.some(id => !available.has(id))
   const history = missing("Journal", book.history, live.history, h => h.operation_id, h => h.date_made,
-    h => !h.recipe_uuid || !available.has(h.recipe_uuid))
+    h => undone.has(h.operation_id) || !h.recipe_uuid || !available.has(h.recipe_uuid))
   const items = new Set(live.pantry.map(p => p.item.toLowerCase()))
   const pantry = missing("Pantry", book.pantry, live.pantry, p => p.id, p => p.item, p => {
     const name = p.item.toLowerCase()
@@ -115,8 +109,15 @@ export function previewCookbook(book: Cookbook, live: Cookbook) {
     items.add(name)
     return false
   })
-  const weeks = missing("Week", book.weeks, live.weeks, w => w.week_date, w => w.week_date, unavailable)
-  const templates = missing("Template", book.templates, live.templates, t => t.id, t => t.name, unavailable)
+  // Historical snapshots remain intact even when today's Planner cannot restore them.
+  const invalidWeek = (w: Cookbook["weeks"][number]) => !(date(w.week_date) && /^\d{4}-\d\d-\d\d$/.test(w.week_date) &&
+    nullableDate(w.generated_at) && planValid(available, w) && Array.isArray(w.made_recipe_uuids) &&
+    w.made_recipe_uuids.every(id => w.recipe_uuids.includes(id)) &&
+    (w.scale === null || (Number.isFinite(w.scale) && w.scale > 0))) || unavailable(w)
+  const invalidTemplate = (t: Cookbook["templates"][number]) => !(uuid(t.id) && typeof t.name === "string" && t.name.trim() &&
+    nullableDate(t.created_at) && nullableDate(t.updated_at) && counts(t.category_selection) && planValid(available, t)) || unavailable(t)
+  const weeks = missing("Week", book.weeks, live.weeks, w => w.week_date, w => w.week_date, invalidWeek)
+  const templates = missing("Template", book.templates, live.templates, t => t.id, t => t.name, invalidTemplate)
   function singleton<T>(label: string, archived: T | null, current: T | null) {
     if (archived !== null && current !== null) {
       if (canonical(archived) === canonical(current)) unchanged++
