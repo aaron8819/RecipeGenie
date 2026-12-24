@@ -81,9 +81,6 @@ enforce those ownership boundaries.
 - `supabase/migrations/032_planner_mutation_lock_order.sql`
 - `supabase/migrations/033_fix_recipe_quantity_rational_comparison.sql`
 - `supabase/migrations/034_portable_cookbook.sql`
-- `supabase/migrations/035_cook_undo.sql`
-
-Migration 035 retains deleted operation IDs privately until account deletion. Replaying a removed journal operation, including through an older archive, aborts with RG001.
 
 Migration 034 adds optional recipes.import_source for the reviewed text or URL
   and extraction captured before edits, optional journal feedback,
@@ -975,7 +972,7 @@ The following sections preserve implementation and rollout reasoning for
 migrations 008 and 009. Statements about what "must deploy next," production
 being on an older migration, or a later stage being blocked describe the state
 when those migrations were reviewed. They are not current rollout
-instructions. The current authoritative chain ends at migration 035, and the
+instructions. The current authoritative chain ends at migration 034, and the
 current compatibility state is documented near the top of this file.
 
 ### Migration 008 planner-reference reconciliation invariant

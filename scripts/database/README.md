@@ -195,3 +195,55 @@ For the migration-016 rollout window, a migration failure before transaction com
 034 requires ledger 001–033. 035 requires 001–034. Each requires a separate exact-commit preflight, fresh validated logical backup and verified restoration of that unchanged archive on an isolated compatible target. Follow the existing migration backup and assertion procedure for each path. The 033 function exception does not apply. Never carry evidence from 034 over to 035. Stop if recovery evidence is missing.
 
 For both archives check all cookbook tables, their data and owner isolation, ledger, application functions and journal identity generation. For the pre-035 archive also verify the three 034 RPCs, owner/operation uniqueness and source and feedback data. Account for Auth and Storage separately. Verify legacy journal writes alongside the new RPCs before enabling the candidate. Keep the prior app in service through both schema steps. If the app regresses, revert the app under separate authorization, preserve the schema and new data, then review a forward repair. A destructive restore requires a separate recovery decision and reconciliation of subsequent writes.
+
+### Cookbook checkpoint procedure
+
+Use only a clean, independently reviewed migration checkpoint where the selected
+file is the sole local tail. Use PowerShell Core in the repo root with the
+trusted matching PostgreSQL binaries first on PATH, the protected production
+variables above and the independent project link. Set $migration to the full
+repository relative migration path, $root to an approved protected destination
+outside every worktree and $backup to the exact successful directory reported
+by the backup. Use -AllowSessionPooler only for the approved session endpoint.
+Run each stage separately, stop on any failure and retain sanitized results.
+
+1. Read-only predecessor, after identity and hash checks
+
+       pwsh -NoProfile -File scripts/database/Backup-RecipeGenieProduction.ps1 -MigrationPath $migration -DestinationRoot $root -AllowSessionPooler -PreflightOnly
+
+2. With explicit backup approval during the write pause
+
+       pwsh -NoProfile -File scripts/database/Backup-RecipeGenieProduction.ps1 -MigrationPath $migration -DestinationRoot $root -AllowSessionPooler
+
+3. Inspect the unchanged archive listing. Use a fresh isolated native cluster
+   with a dedicated database named rg_rehearsal_034 or rg_rehearsal_035.
+   For archives that create public, prepare the disposable database without
+   public, private or supabase_migrations. Never clear a populated target.
+   Provision matching roles, extensions, managed dependencies and real required
+   Auth references under separate authorization. No synthetic substitute for
+   real recovery. Require loopback only, no forwarding, encrypted local storage,
+   restricted access, and an independently verified destination. Set
+   RECIPE_GENIE_DISPOSABLE_RESTORE_DATABASE_URL privately to a postgres URL
+   for postgres with password, literal 127.0.0.1, explicit nonprivileged port
+   and exact database name. With separate restore approval run once
+
+       pwsh -NoProfile -File scripts/database/Assert-RecipeGenieMigrationBackup.ps1 -MigrationPath $migration -BackupDirectory $backup -ExpectedProjectReference eyaoahwzixqetjgfghsh -RehearseCookbookRestore
+
+   This switch **writes only the disposable database and evidence**. It
+   restores in one transaction without clean or error suppression. It compares
+   predecessor SQL and the source digest over required table counts and rows,
+   journal sequence and columns, policies, grants, constraints, triggers and
+   functions. These archives retain privileges. Independently check external
+   Auth trigger, storage policies and objects, identity generation, real role
+   isolation and required managed functions. Preserve the unchanged disposable
+   state for the final comparison. Never edit flags to recover from failure.
+
+4. Recheck the live rehearsal, receipt and unchanged archive within 60 minutes
+
+       pwsh -NoProfile -File scripts/database/Assert-RecipeGenieMigrationBackup.ps1 -MigrationPath $migration -BackupDirectory $backup -ExpectedProjectReference eyaoahwzixqetjgfghsh
+
+   An offline Test result alone cannot authorize migration. Protect receipts
+   alongside independent SHA-256 records. A failed check, expired backup,
+   resumed writes or changed source requires stopping and re-establishing
+   evidence. Use the sole-pending guard and separately approved application
+   procedure above with the actual checkpoint number. Never combine steps.
