@@ -356,7 +356,7 @@ try {
         Must ($definition.RestoreFinalizationPath -ceq $restore017FinalizationPath)
     }
     Case 'cookbook and cook Undo require exact predecessors and verified restoration' {
-        foreach ($file in @('034_portable_cookbook.sql')) {
+        foreach ($file in @('034_portable_cookbook.sql', '035_cook_undo.sql')) {
             $definition = Get-RecipeGenieMigrationBackupDefinition "supabase/migrations/$file"
             $version = $file.Substring(0,3)
             Must ($definition.PendingMigrationVersion -ceq $version)
