@@ -1,4 +1,4 @@
-export const EXPECTED_LATEST_MIGRATION = "034_portable_cookbook"
+export const EXPECTED_LATEST_MIGRATION = "035_cook_undo"
 export const EXPECTED_SUPABASE_PROJECT_REF = "eyaoahwzixqetjgfghsh"
 
 export interface DeploymentManifest {

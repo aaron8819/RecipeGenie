@@ -2,7 +2,7 @@
 
 **HOLD RELEASE** · 23 December 2026
 
-Local branch `codex/stage5` starts at `codex/stage3` commit `05a64ca298255c485ed5a8112b1e7859c62eabca`. The local commit containing this report is the candidate. Bind verification receipts to its SHA. No independent approval, publication, merge, deployment or hosted write occurred.
+Use the pinned `codex/ship` commit for migration 035 and the app. Use `922b6aad75bf28782961547ebe7c8ee98c9305c4` only for migration 034. The final head retains the immutable cooking identities and live restore checks from `250888d` and the 035 deployment manifest and recovery CI selection from `5a1136d`. Neither earlier candidate should ship. Bind evidence to the exact final SHA and tree with PowerShell commands `git rev-parse HEAD` and `git rev-parse 'HEAD^{tree}'`.
 
 ## Findings
 
@@ -12,7 +12,7 @@ Local branch `codex/stage5` starts at `codex/stage3` commit `05a64ca298255c485ed
 | RG4-02 | An imported token 3 survived initialization at revision 1. After uncheck and recheck the old planner applied a stale reversal. Rebase acknowledgement and selection tokens to 1, preserving purchase basis, source timestamps and independent counters. | The corrected command returns Conflict. Tests cover wrong trip, null evidence, three purchased against demand two and five, and subsequent Undo. |
 | RG4-03 | 034 recreated an event after exact deletion erased the unique key. 035 retains owner-scoped deleted operation IDs and rejects replay with RG001. The client asks whether to retry or record a separate meal. Archive preview excludes retired operations. | The [SQL regression](../supabase/verification/cook_undo.sql) raised “undone event resurrected” on 034 and passed on 035. Parallel calls both returned ID 2. Delayed replay failed as intended, the second owner saw no receipts and legacy inserts worked. Hook tests cover lost responses, abandonment and terminal cleanup. |
 | RG4-04 | The v2 reader ignored top-level durations. Use bounded ISO hours/minutes when extension keys are absent. | Original reader lost times. The corrected reader passed output from baseline bb68231 and current fixtures, including explicit null, malformed duration rejection and structured sections. |
-| RG4-05 | The original backup dispatch threw unsupported migration for 034. Added separate guarded definitions and read-only preflights for 034 and 035. | Both preflights passed on synthetic predecessors. Focused PowerShell checks verified exact ledgers, mandatory restoration flags and rejection of missing journal archive markers. Complete live evidence and full backup harness remain outstanding. |
+| RG4-05 | The original backup dispatch threw unsupported migration for 034. Added separate guarded definitions and read-only preflights for 034 and 035. | Both preflights passed on synthetic predecessors. Focused PowerShell checks verified exact ledgers, mandatory restoration flags and rejection of missing journal archive markers. The controlled Windows harness passed 187 cases. Both live archive rehearsals remain outstanding. |
 | RG4-06 | **ACTION REQUIRED** | Mandatory hosted and release checks below remain open. |
 
 ## Local evidence
