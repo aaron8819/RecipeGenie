@@ -73,8 +73,8 @@ export type Database = {
         Row: {
           date_made: string
           feedback: string | null
-          operation_id: string | null
           id: number
+          operation_id: string | null
           recipe_id: string
           recipe_uuid: string | null
           user_id: string
@@ -82,8 +82,8 @@ export type Database = {
         Insert: {
           date_made?: string
           feedback?: string | null
-          operation_id?: string | null
           id?: never
+          operation_id?: string | null
           recipe_id?: string
           recipe_uuid?: string | null
           user_id: string
@@ -91,8 +91,8 @@ export type Database = {
         Update: {
           date_made?: string
           feedback?: string | null
-          operation_id?: string | null
           id?: never
+          operation_id?: string | null
           recipe_id?: string
           recipe_uuid?: string | null
           user_id?: string
@@ -329,10 +329,6 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      undone_cook_ids: { Args: never; Returns: string[] }
-      portable_cookbook: { Args: never; Returns: Json }
-      import_cookbook_rows: { Args: { p_rows: Json }; Returns: undefined }
-      record_cook: { Args: { p_recipe: string; p_operation: string; p_date: string }; Returns: number }
       accept_recipe_share: { Args: { p_share_id: string }; Returns: string }
       delete_recipe: { Args: { p_recipe_uuid: string }; Returns: string }
       delete_tag: { Args: { p_tag: string }; Returns: undefined }
@@ -345,6 +341,7 @@ export type Database = {
           favorite: boolean | null
           id: string
           image_url: string | null
+          import_source: Json | null
           ingredient_sections: Json
           instruction_sections: Json
           name: string
@@ -374,6 +371,7 @@ export type Database = {
         }[]
       }
       get_recipe_identity_compat_usage: { Args: never; Returns: number }
+      import_cookbook_rows: { Args: { p_rows: Json }; Returns: undefined }
       is_shopping_document_v2: { Args: { p_document: Json }; Returns: boolean }
       is_shopping_document_v3: { Args: { p_document: Json }; Returns: boolean }
       is_shopping_document_v4: { Args: { p_document: Json }; Returns: boolean }
@@ -396,6 +394,11 @@ export type Database = {
           pantry_was_inserted: boolean
           updated_at: string
         }[]
+      }
+      portable_cookbook: { Args: never; Returns: Json }
+      record_cook: {
+        Args: { p_date: string; p_operation: string; p_recipe: string }
+        Returns: number
       }
       rename_tag: {
         Args: { p_new_tag: string; p_old_tag: string }
@@ -489,6 +492,7 @@ export type Database = {
           week_date: string
         }[]
       }
+      undone_cook_ids: { Args: never; Returns: string[] }
     }
     Enums: {
       [_ in never]: never
