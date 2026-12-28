@@ -355,6 +355,30 @@ try {
         Must ($definition.RestorePreparationPath -ceq $restore017PreparationPath)
         Must ($definition.RestoreFinalizationPath -ceq $restore017FinalizationPath)
     }
+    Case 'cookbook and cook Undo require exact predecessors and verified restoration' {
+        foreach ($file in @('034_portable_cookbook.sql', '035_cook_undo.sql')) {
+            $definition = Get-RecipeGenieMigrationBackupDefinition "supabase/migrations/$file"
+            $version = $file.Substring(0,3)
+            Must ($definition.PendingMigrationVersion -ceq $version)
+            $expected = 1..([int]$version - 1) | ForEach-Object { '{0:d3}' -f $_ }
+            Must (($definition.ExpectedAppliedMigrationVersions -join ',') -ceq ($expected -join ','))
+            Must ($definition.RequireRestoreVerification -eq $true)
+            Must ($definition.RequiredArchiveTables -contains 'public.recipe_history')
+            Must ($definition.RequiredArchiveFunctions -contains 'public.handle_new_user')
+            $path = $definition.MigrationPath
+            $dir = Fixture "flag-only-$version" $path
+            Edit $dir { param($m)
+                $m.restoreVerified = $true
+                $m.archiveContents.requiredTablesFound = $false
+                $m.archiveContents.requiredFunctionsFound = $false
+            }
+            $result = Gate $dir @('-MigrationPath',$path)
+            Must ($result.ExitCode -ne 0 -and $result.Output -match 'Cookbook recovery scope')
+            Must ($definition.PreflightPath -ceq "scripts/database/preflight/$file")
+            $sql = [IO.File]::ReadAllText((Join-Path $root "preflight/$file"))
+            Must ($sql -match 'begin transaction read only;' -and $sql -match 'rollback;')
+        }
+    }
     Case 'migration 033 binds guarded function forward repair without archive prerequisite' {
         $definition=Get-RecipeGenieMigrationBackupDefinition 'supabase/migrations/033_fix_recipe_quantity_rational_comparison.sql'
         Must (($definition.ExpectedAppliedMigrationVersions -join ',') -ceq ((1..32 | ForEach-Object { '{0:d3}' -f $_ }) -join ','))

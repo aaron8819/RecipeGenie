@@ -17,21 +17,20 @@ function deferred<T>() {
   return { promise, resolve, reject }
 }
 
+const readRecipes = vi.fn()
 const addToPlanMutateAsync = vi.fn()
 
 let recipes: Recipe[] = []
 
 vi.mock("@/hooks/use-recipes", () => ({
-  useRecipes: () => ({
-    data: recipes,
-  }),
+  useRecipes: () => { readRecipes(); return { data: recipes } },
   useCategories: () => ({
     data: ["Dinner", "Lunch"],
   }),
 }))
 
 vi.mock("@/hooks/use-planner", () => ({
-  useWeeklyPlan: () => ({ data: {
+  useWeeklyPlan: () => ({ isSuccess: true, data: {
     recipe_ids: ['recipe-1'], day_assignments: { 'recipe-1': 5 },
   } }),
   useAddRecipeToPlan: () => ({
@@ -62,6 +61,41 @@ describe("AddRecipeToPlanModal", () => {
   beforeEach(() => {
     vi.clearAllMocks()
     recipes = [recipeFixture(), recipeFixture({ id: "recipe-2", name: "Second Recipe" })]
+  })
+
+  it("defers full cookbook reads until the dialog opens", () => {
+    const view = render(<AddRecipeToPlanModal open={false} onOpenChange={vi.fn()} weekDate="2026-03-09" />)
+    expect(readRecipes).not.toHaveBeenCalled()
+    view.rerender(<AddRecipeToPlanModal open onOpenChange={vi.fn()} weekDate="2026-03-09" />)
+    expect(readRecipes).toHaveBeenCalled()
+  })
+
+  it("reviews a single external proposal and adds only the explicitly accepted meal", async () => {
+    addToPlanMutateAsync.mockResolvedValueOnce(undefined)
+    recipes[1].favorite = true
+    recipes[1].notes = ["Private note"]
+    render(<AddRecipeToPlanModal open onOpenChange={vi.fn()} weekDate="2026-03-09" targetDayIndex={2} />)
+    fireEvent.click(screen.getByText("Ask ChatGPT or Codex for a meal"))
+    fireEvent.change(await screen.findByLabelText("Meal preferences and constraints"), { target: { value: "Use chickpeas" } })
+    const request = screen.getByLabelText<HTMLTextAreaElement>("Meal request").value
+    expect(request).toContain("Use chickpeas")
+    expect(request).toContain("recipe-2")
+    expect(request).not.toMatch(/Private note|user-1|recipe-1/)
+    const proposal = { week: "2026-03-09", dayIndex: 2, recipeId: "recipe-2", revision: null, reason: "A favorite" }
+    const paste = (value: object) => fireEvent.change(screen.getByLabelText("Meal recommendation JSON"),
+      { target: { value: JSON.stringify(value) } })
+    for (const invalid of [{ recipeId: "recipe-1" }, { recipeId: "unknown" }, { revision: "stale" },
+      { dayIndex: 4 }, { week: "2026-04-09" }, { batches: 2 }, { shopping: true }]) {
+      paste({ ...proposal, ...invalid })
+      expect(screen.getByRole("alert")).toBeVisible()
+      expect(screen.queryByText("Add Second Recipe to plan")).toBeNull()
+    }
+    paste(proposal)
+    expect(addToPlanMutateAsync).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByText("Add Second Recipe to plan"))
+    await waitFor(() => expect(addToPlanMutateAsync).toHaveBeenCalledExactlyOnceWith({
+      weekDate: "2026-03-09", recipeId: "recipe-2", dayOfWeek: 3,
+    }))
   })
 
   it('shows the selected calendar date and week-wide duplicates without restricting selection', () => {

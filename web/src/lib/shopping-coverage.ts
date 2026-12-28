@@ -20,6 +20,13 @@ export interface ShoppingCoverageBasis {
   parts: CoveragePart[]
 }
 
+export type InspectedCoverage = Record<string, {
+  version: number
+  basis: ShoppingCoverageBasis | null
+  /** Only supplied when undoing a bulk check that replaced purchase evidence. */
+  restoreBasis?: ShoppingCoverageBasis
+}>
+
 type Exact = { n: bigint; d: bigint }
 function exact(value: RationalV1): Exact | null {
   const normalized = normalizeRationalV1(value)

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { recipesToSchemaOrg } from '../recipe-export';
+import { parseRecipeExport, recipesToSchemaOrg } from '../recipe-export';
 import type { Recipe } from '@/types/database';
 import {
   canonicalizeRecipeFixture,
@@ -46,7 +46,41 @@ function makeRecipe(
   });
 }
 
+it('reads historical ISO durations when v2 minute fields are absent', () => {
+  const [entry] = recipesToSchemaOrg([makeRecipe({ prep_time_minutes: 10, cook_time_minutes: 60, total_time_minutes: 70 })]);
+  const historical = JSON.stringify(entry, (key, value) => key === 'tags' || key.endsWith('TimeMinutes') ? undefined : value);
+  const copy = parseRecipeExport(historical);
+  expect(copy.ingredientSections).toEqual(entry.recipeGenieData.ingredientSections);
+  expect(copy.instructionSections).toEqual(entry.recipeGenieData.instructionSections);
+  expect(copy.metadata).toMatchObject({
+    prepTimeMinutes: 10, cookTimeMinutes: 60, totalTimeMinutes: 70,
+  });
+});
+
+it('honors explicit null and rejects malformed historical durations', () => {
+  const [entry] = recipesToSchemaOrg([makeRecipe()]);
+  const value = { ...entry, prepTime: 'PT10M' };
+  expect(parseRecipeExport(JSON.stringify(value)).metadata?.prepTimeMinutes).toBeUndefined();
+  expect(() => parseRecipeExport(JSON.stringify({ ...value, prepTime: 'PT1D',
+    recipeGenieData: { ...entry.recipeGenieData, prepTimeMinutes: undefined } }))).toThrow(/duration/);
+});
+
 describe('recipesToSchemaOrg', () => {
+  it('round-trips a reviewed copy without importing identity or silently picking a collection entry', () => {
+    const recipe = makeRecipe({ tags: ['quick, easy'], total_time_minutes: 37, notes: ['private'] });
+    const exported = recipesToSchemaOrg([recipe]);
+    const copy = parseRecipeExport(JSON.stringify(exported));
+    expect(copy).toMatchObject({
+      tags: recipe.tags, metadata: { totalTimeMinutes: 37 },
+      ingredientSections: recipe.ingredientSections, instructionSections: recipe.instructionSections,
+    });
+    expect(copy).not.toHaveProperty('id');
+    expect(JSON.stringify(exported)).not.toContain('private');
+    expect(() => parseRecipeExport(JSON.stringify([...exported, ...exported]))).toThrow(/one recipe/);
+    exported[0].recipeGenieData.version = 99;
+    expect(() => parseRecipeExport(JSON.stringify(exported))).toThrow(/v2/);
+  });
+
   it('should produce valid Schema.org JSON-LD', () => {
     const result = recipesToSchemaOrg([makeRecipe()]);
     expect(result).toHaveLength(1);
@@ -183,6 +217,10 @@ describe('recipesToSchemaOrg', () => {
     expect(result.recipeIngredient).toEqual(['2 cups flour']);
     expect(result.recipeGenieData).toEqual({
       version: 2,
+      tags: ['quick', 'easy'],
+      prepTimeMinutes: null,
+      cookTimeMinutes: null,
+      totalTimeMinutes: null,
       servings: 4,
       yieldMetadata,
       ingredientSections: [{ label: null, ingredients: [ingredient] }],

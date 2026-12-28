@@ -567,7 +567,9 @@ for (const viewport of [
 
       await test.step('lost real execute response reuses admission and applies once', async () => {
         const trigger = await cardMenu(main, 'Add to shopping list');
+        stage = 'response loss: edit yield';
         await yieldControl().fill('6');
+        stage = 'response loss: read current list';
         const before = await readShopping();
         let lost = false;
         const operations = new Set<string>();
@@ -586,20 +588,29 @@ for (const viewport of [
           }
           return route.continue();
         });
+        stage = 'response loss: submit';
         await submit(2, 'Update');
+        stage = 'response loss: selector closed';
         await expect(shoppingDialog()).toHaveCount(0);
+        stage = 'response loss: focus returned';
         await expect(trigger).toBeFocused();
+        stage = 'response loss: verify one operation';
         await page.unroute('**/api/shopping');
         expect(lost).toBe(true);
         expect(operations.size).toBe(1);
+        stage = 'response loss: verify saved selection';
         const after = await readShopping();
         expect(after.contentRevision).toBe(before.contentRevision + 1);
         expect(after.document.recipeEntries[main.id].selectedServings).toBe(6);
         expect(after.document.recipeEntries[main.id].ingredients).toHaveLength(2);
         await cardMenu(main, 'Add to shopping list');
+        stage = 'response loss: restore yield';
         await yieldControl().fill('5');
+        stage = 'response loss: submit';
         await submit(2, 'Update');
+        stage = 'response loss: selector closed';
         await expect(shoppingDialog()).toHaveCount(0);
+        stage = 'response loss: focus returned';
         await expect(trigger).toBeFocused();
       });
       checks.push('shopping-response-loss-dedup');

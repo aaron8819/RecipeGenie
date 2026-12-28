@@ -1,7 +1,7 @@
 import { reconstructShoppingEntry } from './shopping-selection';
 import { applyOrganization, inspectOrganization, organizationVersion, purchaseOrganization } from './shopping-organization';
 import { shoppingRowCoverage } from './shopping-coverage-runtime';
-import { planShoppingAcknowledgement } from './shopping-coverage';
+import { compareShoppingCoverage, isShoppingCoverageBasis, planShoppingAcknowledgement } from './shopping-coverage';
 import { applyShoppingDocumentMutation, projectShoppingDocument, validateShoppingDocumentV3,
   includeReviewedShoppingIngredients, type ShoppingDocumentV3, type ShoppingManualItemV1 } from './shopping-document';
 import { appendDocumentPurchases, initializeShoppingDocument, legacyQuantity, readInitializedDocument,
@@ -23,6 +23,7 @@ export function planInitializedShoppingCommand(context: ShoppingCommandContext, 
   const before = { document, contentRevision: revision };
   const result = (outcome: string, next = document, pantryItem: string | null = null) => ({ outcome, document: next, before, pantryItem });
   const mutation = command.mutation;
+  if (mutation.type === 'importTrip') return result('Conflict');
   const sameRevision = command.observedRevision === revision;
   const isSetting = mutation.type === 'setExclusion' || mutation.type === 'setFamilySetting';
   if (mutation.type === 'initialize') {
@@ -213,7 +214,18 @@ export function planInitializedShoppingCommand(context: ShoppingCommandContext, 
         const inspected = command.inspectedCoverage?.[row.orderingKey];
         const current = document.acknowledgements?.[row.orderingKey];
         if (!inspected || inspected.version !== (current?.version ?? 0)) return result('Conflict');
-        if (mutation.checked) {
+        if (inspected.restoreBasis !== undefined) {
+          const prior = inspected.restoreBasis;
+          if (mutation.type !== 'setCheckedMany' || !isShoppingCoverageBasis(prior) ||
+              !prior.parts.length || prior.parts.some(part => part.purchaseKey !== row.orderingKey)) return result('InvalidInput');
+          const required = shoppingRowCoverage(row);
+          if (inspected.version !== command.observedRevision || row.checked === mutation.checked ||
+              canonicalShoppingPayload(required) !== canonicalShoppingPayload(inspected.basis) ||
+              compareShoppingCoverage(prior, required) !== (mutation.checked ? 'Covered' : 'RequirementChanged')) {
+            return result('Conflict');
+          }
+          next.acknowledgements = { ...next.acknowledgements, [row.orderingKey]: { version: revision + 1, basis: prior } };
+        } else if (mutation.checked) {
           if (!inspected.basis) return result('InvalidInput');
           const planned = planShoppingAcknowledgement({ expectedVersion: inspected.version, currentVersion: current?.version ?? 0,
             inspected: inspected.basis, current: shoppingRowCoverage(row), availability: 'available' });

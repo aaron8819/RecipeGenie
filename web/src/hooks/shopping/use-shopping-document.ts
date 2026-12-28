@@ -10,10 +10,12 @@ import { canUndoShoppingClear, shoppingContent, type ShoppingContent } from '@/l
 import { shoppingRecipeSelections } from '@/lib/shopping-sources'
 import { readShoppingCompatibility } from '@/lib/shopping-compatibility'
 
-import { shoppingDocumentToList, shoppingDocumentToConfig } from '@/lib/shopping-view'
+import { withPreviousCoverage, shoppingDocumentToList, shoppingDocumentToConfig } from '@/lib/shopping-view'
 export { shoppingDocumentToList, shoppingDocumentToConfig } from '@/lib/shopping-view'
 import type { QuickAddItem } from '@/lib/shopping-quick-add'
 import { manualShoppingQuantity, validateManualPurchaseIntent } from '@/lib/shopping-manual-rules'
+import { useEffect, useMemo } from 'react'
+import { readShoppingSnapshot, saveShoppingSnapshot } from '@/lib/shopping-snapshot'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   settingValue, validateSettingIntent, validateSettingsReplacement,
@@ -181,15 +183,24 @@ export function useShoppingList() {
   const { user } = useAuthContext()
   const documentQuery = useShoppingDocumentState()
   const pantryQuery = usePantryItems()
+  const owner = user?.id
+  const state = documentQuery.data
+  const list = useMemo(() => owner && state && pantryQuery.data !== undefined
+    ? shoppingDocumentToList(owner, state, pantryQuery.data) : undefined,
+    [owner, state, pantryQuery.data])
+  useEffect(() => {
+    if (owner && owner === getActivePrincipalId() && state && documentQuery.isSuccess) {
+      saveShoppingSnapshot(owner, state.tripId, state.contentRevision, pantryQuery.isSuccess ? list : undefined)
+    }
+  }, [owner, state, documentQuery.isSuccess, pantryQuery.isSuccess, list])
+  const interrupted = documentQuery.isPaused || pantryQuery.isPaused || documentQuery.isError || pantryQuery.isError
+  const saved = !list && interrupted && owner && owner === getActivePrincipalId() &&
+    !(documentQuery.error instanceof ShoppingDocumentReadError) ? readShoppingSnapshot(owner) : null
   return {
     ...documentQuery,
-    data: documentQuery.data && pantryQuery.data !== undefined
-      ? shoppingDocumentToList(
-          principalId(user?.id),
-          documentQuery.data,
-          pantryQuery.data
-        )
-      : undefined,
+    data: list,
+    offlineSnapshot: saved && (!state || (state.tripId === saved.trip && state.contentRevision === saved.revision))
+      ? saved : null,
     selections: documentQuery.data ? shoppingRecipeSelections(documentQuery.data.document.recipeEntries) : [],
     clearConfirmation: documentQuery.data ? {
       revision: documentQuery.data.contentRevision,
@@ -518,31 +529,43 @@ export function useCheckOffItem() {
       checked: intent.checked,
     },
     value: intent,
+    resolvedValue: (_before, after, outcome, revision) => {
+      if (outcome !== 'Applied' || revision !== after.contentRevision) return intent
+      const coverage = intent.inspectedCoverage
+      return {
+        ...intent,
+        inspectedRevision: revision,
+        inspectedCoverage: coverage && Object.fromEntries(Object.entries(coverage).map(([key, evidence]) =>
+          [key, after.document.acknowledgements?.[key]?.version === revision
+            ? { ...evidence, version: revision } : evidence]
+        )),
+      }
+    },
   }))
 }
 
 export function useBulkCheckOff() {
   const pantry = usePantryItems();
-  return useShoppingMutation((_state, items: ShoppingItem[]) => ({
+  return useShoppingMutation((_state, { items, checked }: { items: ShoppingItem[]; checked: boolean }) => ({
     inspectedCoverage: Object.assign({}, ...items.map(item => item.inspectedCoverage)),
     observedRevision: items[0]?.inspectedRevision,
     mutation: {
       type: 'setCheckedMany',
       rowRefs: items.map((item) => requireShoppingRowRef(item)),
-      checked: true,
+      checked,
     },
     value: { count: 0, undo: undefined as { rows: ShoppingItem[]; revision: number } | undefined },
     resolvedValue: (before, after, outcome, receiptRevision) => {
       if (outcome !== 'Applied' || after.contentRevision !== receiptRevision || !pantry.isSuccess) {
         return { count: 0, undo: undefined };
       }
-      const previouslyUnchecked = new Set(shoppingDocumentToList('', before, pantry.data).items
-        .filter(item => !item.checked).map(item => item.rowId));
+      const changedFrom = new Set(shoppingDocumentToList('', before, pantry.data).items
+        .filter(item => !!item.checked !== checked).map(item => item.rowId));
       const refs = new Set(items.map(item => item.rowId));
       const rows = shoppingDocumentToList('', after, pantry.data).items
-        .filter(item => item.checked && refs.has(item.rowId) && previouslyUnchecked.has(item.rowId));
+        .filter(item => !!item.checked === checked && refs.has(item.rowId) && changedFrom.has(item.rowId));
       return { count: rows.length, undo: after.document.schemaVersion === 4 && rows.length > 0
-        ? { rows, revision: after.contentRevision } : undefined };
+        ? { rows: rows.map(row => withPreviousCoverage(row, before)), revision: after.contentRevision } : undefined };
     },
   }))
 }

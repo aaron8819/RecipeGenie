@@ -404,7 +404,7 @@ export function RecipeImportSection({
         <h2 className="font-display text-2xl">Replace from text</h2>
         <p className="text-sm text-muted-foreground">
           Paste the updated recipe for <strong>{currentRecipeName || "this recipe"}</strong>.
-          Include an Ingredients heading. Omitted sections keep their existing content.
+          Include an Ingredients heading. Omitted sections keep their existing content. You can also paste recipe audit JSON.
         </p>
         <div className="flex items-center justify-between gap-3">
           <Label htmlFor="replace-text">Recipe text</Label>
@@ -537,7 +537,7 @@ export function RecipeImportSection({
             <p role="status" className="text-sm text-muted-foreground">
               {pastedLink
                 ? "Recipe link found. Choose Import from link to fetch the recipe."
-                : pasteHint || "Include the title, ingredients, instructions, and any notes."}
+                : pasteHint || "Include the title, ingredients, instructions, and any notes. You can also paste one Recipe Genie JSON-LD entry."}
             </p>
           </div>
         )}

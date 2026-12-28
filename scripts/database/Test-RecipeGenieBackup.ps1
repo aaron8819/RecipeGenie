@@ -30,6 +30,8 @@ try {
     $definition = Get-RecipeGenieMigrationBackupDefinition -MigrationPath ([string]$manifest.migration.path)
     if ($ExpectedProjectReference -cne $definition.ExpectedProjectReference) { throw 'Backup does not identify the approved Recipe Genie production project.' }
     $allowExternalEvidence = $definition.PSObject.Properties['AllowExternalEvidenceCommit'] -and $definition.AllowExternalEvidenceCommit -eq $true
+    $cookbook = $null -ne $definition.PSObject.Properties['CookbookRehearsal']
+    if ($cookbook) { . (Join-Path $PSScriptRoot 'CookbookRecovery.ps1') }
     $hasBoundRestoreEvidence = $null -ne $definition.PSObject.Properties['RestoreAssertionPath']
     $identity = $manifest.identityVerification
     if ($identity.verified -ne $true -or
@@ -168,6 +170,21 @@ try {
     if ($age.TotalMinutes -lt -5) { throw "Backup creation timestamp is unacceptably in the future." }
     if ($age.TotalMinutes -gt $MaximumAgeMinutes) { throw "Backup is older than the allowed maximum age." }
 
+    if ($cookbook) {
+        if ($manifest.restoreVerified -isnot [bool] -or $true -ne $manifest.gitWorktreeClean -or
+            $manifest.toolingCommitSha -cne $manifest.gitCommitSha -or
+            $manifest.archiveContents.requiredTablesFound -isnot [bool] -or !$manifest.archiveContents.requiredTablesFound -or
+            $manifest.archiveContents.requiredFunctionsFound -isnot [bool] -or !$manifest.archiveContents.requiredFunctionsFound -or
+            (Compare-Object @($definition.RequiredArchiveTables) @($manifest.backupScope.requiredTables)) -or
+            (Compare-Object @($definition.RequiredArchiveFunctions) @($manifest.backupScope.requiredFunctions)) -or
+            $manifest.commandResults.recoveryScopeQueryExitCode -isnot [long] -or
+            $manifest.commandResults.recoveryScopeQueryExitCode -ne 0 -or
+            $manifest.sourceSha256 -isnot [string] -or $manifest.sourceSha256 -cnotmatch '^[a-f0-9]{64}$') {
+            throw 'Cookbook recovery scope or archive results are invalid.'
+        }
+        if ($manifest.restoreVerified) { Assert-CookbookReceipt $manifest $definition $archivePath }
+        elseif ($null -ne $manifest.restoreVerification) { throw 'Inconsistent restore evidence.' }
+    }
     if ($hasBoundRestoreEvidence -and $manifest.restoreVerified -eq $true) {
         $restoreTimestamp = [DateTimeOffset]::MinValue
         $restore = $manifest.restoreVerification

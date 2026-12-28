@@ -17,6 +17,8 @@ import {
 } from "@/lib/recipe-instruction-quantities"
 import { readingAlternatives, readingModifier } from "@/lib/recipe-quantity"
 import { eggName, readingIngredient, readingQuantity } from "@/lib/recipe-reading-quantity"
+import { RecipeSource } from "./recipe-source"
+import { CookingFeedback } from "./cooking-feedback"
 import { RecipeCookingGuide } from "./recipe-cooking-guide"
 import Image from "next/image"
 import { useIsDesktop } from "@/hooks/use-is-desktop"
@@ -24,6 +26,7 @@ import { useRouter } from "next/navigation"
 import {
   ArrowLeft,
   CalendarPlus,
+  ChefHat,
   Check,
   ChevronDown,
   Heart,
@@ -106,6 +109,7 @@ import type { Recipe } from "@/types/database"
 import { AddToPlanDialog } from "./add-to-plan-dialog"
 import { ShoppingSelectionDialog } from "@/components/shopping/shopping-selection-dialog"
 import type { ShoppingRecipeSelection } from "@/lib/shopping-selection"
+import { RecipeAuditDialog } from "./recipe-audit-dialog"
 import { RecipeDialog } from "./recipe-dialog"
 import { ShareRecipeDialog } from "./share-recipe-dialog"
 
@@ -267,6 +271,14 @@ export function RecipeDetailContent({
 }: RecipeDetailContentProps) {
   const scalingBasis = getScalingBasis(recipe.yield_metadata, recipe.servings)
   const [servings, setServings] = useState(scalingBasis)
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
+  const [justCooked, setJustCooked] = useState(false)
+  async function recordMeal() {
+    const saved = await onMarkMade()
+    if (saved) setJustCooked(true)
+    return saved
+  }
+  const [auditOpen, setAuditOpen] = useState(false)
   const [copyStatus, setCopyStatus] = useState("")
   const [copyFallback, setCopyFallback] = useState<string | null>(null)
   const copyTextRef = useRef<HTMLTextAreaElement>(null)
@@ -669,6 +681,12 @@ export function RecipeDetailContent({
             <DropdownMenuItem onSelect={handleCopy} disabled={copyStatus === "Copying…"}>
               <Copy /> Copy recipe
             </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => openFromMenu(() => setFeedbackOpen(true))}>
+              <ChefHat /> Cooking feedback
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => openFromMenu(() => setAuditOpen(true))}>
+              <ListChecks /> Request recipe audit
+            </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => openFromMenu(onShare)}>
               <Share2 /> Share
             </DropdownMenuItem>
@@ -679,7 +697,7 @@ export function RecipeDetailContent({
             <DropdownMenuItem onSelect={() => setChecklist(value => !value)}>
               <ListChecks /> {checklist ? "Hide checklist" : "Show checklist"}
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => void onMarkMade()} disabled={isMarkingMade}>
+            <DropdownMenuItem onSelect={() => void recordMeal()} disabled={isMarkingMade}>
               {isMarkingMade ? <Loader2 className="animate-spin" /> : <Check />} Mark made
             </DropdownMenuItem>
             <DropdownMenuSeparator />
@@ -694,6 +712,10 @@ export function RecipeDetailContent({
         </DropdownMenu>
       </div>
 
+      {feedbackOpen && <CookingFeedback recipe={recipe} restoreFocus={restoreMenuFocus}
+        close={() => { setFeedbackOpen(false); setJustCooked(false) }} />}
+      {auditOpen && <RecipeAuditDialog key={recipe.id} recipe={recipe}
+        close={() => setAuditOpen(false)} restoreFocus={restoreMenuFocus} />}
       <Dialog open={detailsOpen} onOpenChange={setDetailsOpen}>
         <DialogContent className="max-h-[85dvh] overflow-y-auto" onCloseAutoFocus={restoreMenuFocus}>
           <DialogTitle>Recipe details</DialogTitle>
@@ -732,6 +754,7 @@ export function RecipeDetailContent({
               ].filter(Boolean).join(" · ")}
             </p>
             <h1 tabIndex={-1}>{recipe.name}</h1>
+            {justCooked && <Button variant="outline" onClick={() => setFeedbackOpen(true)}>Add cooking feedback</Button>}
             <RecipeCookingGuide
               photo={photo}
               selectedStep={currentStep}
@@ -740,12 +763,18 @@ export function RecipeDetailContent({
               yieldLabel={selectedYieldLabel}
               servings={servings}
               onRestoreYield={selectYield}
+              checklist={checklist}
+              checked={checked}
+              onRestoreChecklist={(enabled, items) => {
+                setChecklist(enabled)
+                setChecked(new Set(items))
+              }}
               steps={instructionGroups.flatMap(group => group.steps)}
               ingredients={ingredientList}
               renderIngredients={renderIngredients}
               onStepChange={setCurrentStep}
               pending={isMarkingMade}
-              onFinish={onMarkMade}
+              onFinish={recordMeal}
             />
           </div>
           {recipeImageUrl && failedImageUrl !== recipeImageUrl ? (
@@ -995,6 +1024,7 @@ export function RecipeDetailContent({
             <p className="detail-empty">No notes saved.</p>
           )}
         </details>
+        <RecipeSource key={recipe.id} recipe={recipe} />
         <section className="detail-tags" aria-labelledby="tags-heading">
           <h2 id="tags-heading">Tags</h2>
           {recipe.tags?.length ? (

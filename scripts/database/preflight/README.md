@@ -42,3 +42,7 @@ preparation/finalization procedure to the backup tooling commit.
 The existing guarded `PreflightOnly` path binds migration 033 to production project `eyaoahwzixqetjgfghsh`, the exact reviewed clean commit, and ledger 001 through 032. Its read-only SQL verifies predecessor function source/attributes, canonical metadata, current stored validity, and compatibility with exact endpoint comparison and strict binary64 legacy projections. It installs no candidate functions and emits only aggregate pass/fail evidence.
 
 This function-only repair requires successful guarded preflight and reviewed forward repair, with no full-backup or disposable-restore prerequisite. Optional backups need separate authorization. Before commit PostgreSQL rolls back failure; after commit a reviewed forward correction is preferred because reverting validators can reject newly saved fractions. Older migration recovery gates remain unchanged.
+
+## Migrations 034 and 035
+
+Both run in bounded read-only transactions through the existing guarded preflight. Each checks the exact predecessor ledger and RLS on cookbook tables. 034 checks for collisions and legacy journal compatibility. 035 checks the 034 RPCs, unique index, operation ownership and absence of the new receipt objects. Both require the [full backup and restore policy](../README.md#cookbook-and-undo-recovery).

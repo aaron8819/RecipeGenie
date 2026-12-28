@@ -74,3 +74,11 @@ test('sensitive or malformed diagnostic inputs cannot escape retained fields', (
     assert.equal(JSON.stringify(result).includes(secret), false);
   }
 });
+
+test('keeps response-loss evidence separate from the menu action', () => {
+  for (const step of ['Shopping menu: select action', 'response loss: submit',
+    'response loss: focus returned', 'response loss: verify saved selection',
+    'dashboard: unique Today meal menu', 'detail: Edit dialog visible']) {
+    assert.equal(boundedFailureDiagnostic(new Error('private'), step).step, step);
+  }
+});

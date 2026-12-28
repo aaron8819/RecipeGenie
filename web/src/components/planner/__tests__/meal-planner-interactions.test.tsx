@@ -505,7 +505,7 @@ describe("MealPlanner interactions", () => {
     expect(screen.getByRole('button', { name: 'Swap Planner Recipe' })).toBeDisabled()
     const shopping = screen.getByRole('button', { name: 'Add Planner Recipe ingredients to Shopping' })
     expect(shopping).toBeEnabled()
-    expect(screen.getByText('In shopping list')).toBeInTheDocument()
+    expect(screen.getByText('Review changes in Shopping')).toBeInTheDocument()
     fireEvent.click(shopping)
     expect(screen.getByRole('button', { name: 'Add selected ingredients' })).toBeInTheDocument()
     expect(addToShoppingListMutateAsync).not.toHaveBeenCalled()
@@ -725,9 +725,9 @@ describe("MealPlanner interactions", () => {
 
     render(<MealPlanner />)
 
-    expect(screen.getAllByText("In shopping list").length).toBeGreaterThan(0)
+    expect(screen.getAllByText("Review changes in Shopping").length).toBeGreaterThan(0)
     expect(
-      screen.getByText("All planned recipes are already in Shopping. Re-adding merges any ingredient changes.")
+      screen.getByText("Shopping has selections for every planned recipe. Review quantities and ingredient changes.")
     ).toBeInTheDocument()
     expect(
       screen.getByText("Shopping rows keep recipe source labels, so you can trace each item back to this plan.")

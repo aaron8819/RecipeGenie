@@ -24,6 +24,8 @@ if ([string]::IsNullOrWhiteSpace($projectReference)) { throw "Required environme
 if ([string]::IsNullOrWhiteSpace($accessToken)) { throw "Required environment variable $accessTokenVariable is missing." }
 $definition = Get-RecipeGenieMigrationBackupDefinition -MigrationPath $MigrationPath
 $allowExternalEvidence = $definition.PSObject.Properties['AllowExternalEvidenceCommit'] -and $definition.AllowExternalEvidenceCommit -eq $true
+$cookbook = $null -ne $definition.PSObject.Properties['CookbookRehearsal']
+if ($cookbook) { . (Join-Path $PSScriptRoot 'CookbookRecovery.ps1') }
 $hasBoundRestoreEvidence = $null -ne $definition.PSObject.Properties['RestoreAssertionPath']
 if ($projectReference -cne $definition.ExpectedProjectReference) {
     throw "Required environment variable $projectReferenceVariable must identify the approved Recipe Genie production project."
@@ -40,8 +42,8 @@ if (-not (Test-RecipeGenieRepositoryRoot -RepositoryRoot $repositoryRoot)) {
 $initialStatusResult = Invoke-GitCapture $gitExecutablePath @('-C', $repositoryRoot, 'status', '--porcelain')
 if ($initialStatusResult.ExitCode -ne 0) { throw 'Git worktree state could not be captured.' }
 $initialWorktreeClean = [string]::IsNullOrWhiteSpace($initialStatusResult.Output)
-if ($allowExternalEvidence -and -not $initialWorktreeClean) {
-    throw 'Migration 016 backup and preflight require a clean recovery-tooling worktree before remote access.'
+if (($allowExternalEvidence -or $cookbook) -and -not $initialWorktreeClean) {
+    throw 'Migration backup and preflight require a clean recovery-tooling worktree before remote access.'
 }
 $registeredWorktrees = Get-RegisteredGitWorktreePaths -RepositoryRoot $repositoryRoot -GitExecutablePath $gitExecutablePath
 Assert-ExternalDestination -DestinationRoot $DestinationRoot -RegisteredWorktreePaths $registeredWorktrees
@@ -330,8 +332,8 @@ select current_database(), current_user, current_setting('server_version_num'), 
     $statusResult = Invoke-GitCapture $gitExecutablePath @('-C', $repositoryRoot, 'status', '--porcelain')
     if ($statusResult.ExitCode -ne 0) { throw "Git worktree state could not be captured." }
     $manifest.gitWorktreeClean = [string]::IsNullOrWhiteSpace($statusResult.Output)
-    if ($allowExternalEvidence -and -not $manifest.gitWorktreeClean) {
-        throw 'Migration 016 backup requires a clean recovery-tooling worktree through archive creation.'
+    if (($allowExternalEvidence -or $cookbook) -and -not $manifest.gitWorktreeClean) {
+        throw 'Migration backup requires a clean recovery-tooling worktree through archive creation.'
     }
 
     if ($hasBoundRestoreEvidence) {
@@ -364,6 +366,17 @@ select current_database(), current_user, current_setting('server_version_num'), 
         '--file',
         $archivePath
     )
+    if ($cookbook) {
+        $dumpArguments = @($dumpArguments | Where-Object { $_ -ne '--no-privileges' })
+        $scopeOut = Join-Path $logsDirectory 'cookbook.stdout.log'
+        $scopeErr = Join-Path $logsDirectory 'cookbook.stderr.log'
+        $scopeArguments = @('-XqAt','-v','ON_ERROR_STOP=1','-c',(Get-CookbookDigestSql $definition))
+        $scope = Invoke-RecipeGenieNativeProcess -ExecutablePath $tools.psql -ArgumentList $scopeArguments -StdOutPath $scopeOut -StdErrPath $scopeErr -LiteralSecrets $literalSecrets
+        Assert-NativeExitCode $scope 'Cookbook recovery comparison'
+        $manifest.commandResults.recoveryScopeQueryExitCode = $scope.ExitCode
+        $manifest.sourceSha256 = [IO.File]::ReadAllText($scopeOut).Trim()
+        if ($manifest.sourceSha256 -cnotmatch '^[a-f0-9]{64}$') { throw 'Missing source digest.' }
+    }
     $dumpResult = Invoke-RecipeGenieNativeProcess -ExecutablePath $tools.pg_dump -ArgumentList $dumpArguments -StdOutPath $dumpOut -StdErrPath $dumpErr -LiteralSecrets $literalSecrets
     $manifest.commandResults.pgDumpExitCode = $dumpResult.ExitCode
     Assert-NativeExitCode $dumpResult 'pg_dump'

@@ -106,7 +106,7 @@ export function recipeUuidWrite(recipeUuid: string) {
 
 type WeeklyPlanRow = Database["public"]["Tables"]["weekly_plans"]["Row"]
 type PlanTemplateRow = Database["public"]["Tables"]["plan_templates"]["Row"]
-type RecipeHistoryRow = Database["public"]["Tables"]["recipe_history"]["Row"]
+type RecipeHistoryRow = Omit<Database["public"]["Tables"]["recipe_history"]["Row"], "operation_id" | "feedback">
 
 export function mapWeeklyPlanRow(row: WeeklyPlanRow): WeeklyPlan {
   return {

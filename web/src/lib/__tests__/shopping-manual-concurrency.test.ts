@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { requireShoppingRowRef } from '../shopping-row-reference';
+import { shoppingDocumentToList, withPreviousCoverage } from '../shopping-view';
 import { createEmptyShoppingDocument } from '../shopping-document';
 import { initializeShoppingDocument } from '../shopping-initialization';
 import { planShoppingCommand, type ShoppingCommandContext } from '../shopping-command-planner';
@@ -20,7 +22,78 @@ function harness() {
   return { command, run, get document() { return document; } };
 }
 
+it('rebases purchased evidence before the first restored write', () => {
+  const h = harness();
+  const item = shoppingDocumentToList('', { document: h.document, contentRevision: 2 }).items[0];
+  h.run({ ...h.command({ type: 'setCheckedMany', rowRefs: [requireShoppingRowRef(item)], checked: true }),
+    inspectedCoverage: item.inspectedCoverage });
+  const archive = structuredClone(h.document);
+  const key = item.orderingKey!;
+  expect(archive.acknowledgements![key].version).toBe(3);
+  const restored = planShoppingCommand({ status: 'Pending', row: null, dependencyRevision: '0',
+    pantry: [], recipes: [], inverse: null, inverseRevision: null },
+    { protocol: 1, observedRevision: 0, mutation: { type: 'importTrip', document: archive } });
+  expect(restored).toMatchObject({ outcome: 'Applied', document: { acknowledgements: {
+    [key]: { version: 1, basis: archive.acknowledgements![key].basis },
+  } } });
+  let document = restored.document, revision = 1;
+  const observe = (checked: boolean): ShoppingCommand => {
+    const row = shoppingDocumentToList('', { document, contentRevision: revision }).items[0];
+    return { protocol: 1, observedRevision: revision, tripId: 'new',
+      mutation: { type: 'setCheckedMany', rowRefs: [requireShoppingRowRef(row)], checked },
+      inspectedCoverage: row.inspectedCoverage };
+  };
+  const run = (command: ShoppingCommand) => {
+    const result = planShoppingCommand({ status: 'Pending', row: { document, content_revision: revision, trip_id: 'new' },
+      dependencyRevision: '0', pantry: [], recipes: [], inverse: null, inverseRevision: null }, command);
+    if (result.outcome === 'Applied') { document = result.document; revision++; }
+    return result.outcome;
+  };
+  const stale = observe(false);
+  expect(run({ ...stale, tripId: 'old' })).toBe('TripEnded');
+  expect(run(observe(false))).toBe('Applied');
+  const unchecked = planShoppingCommand({ status: 'Pending', row: null, dependencyRevision: '0',
+    pantry: [], recipes: [], inverse: null, inverseRevision: null },
+    { protocol: 1, observedRevision: 0, mutation: { type: 'importTrip', document } });
+  expect(unchecked.document.acknowledgements?.[key]).toEqual({ version: 1, basis: null });
+  expect(run(observe(true))).toBe('Applied');
+  expect(run(stale)).toBe('Conflict');
+  expect(document.acknowledgements![key].basis).toEqual(archive.acknowledgements![key].basis);
+});
+
 describe('manual independent-edit contract', () => {
+  it.each([5, 2])('restores the original three lemons after a bulk action with demand %i', amount => {
+    const h = harness();
+    const state = () => ({ document: h.document, contentRevision: h.command({ type: 'initialize' }).observedRevision });
+    const row = () => shoppingDocumentToList('', state()).items[0];
+    const bulk = (checked: boolean, item = row()) => ({
+      ...h.command({ type: 'setCheckedMany', rowRefs: [requireShoppingRowRef(item)], checked }),
+      inspectedCoverage: item.inspectedCoverage,
+    });
+    expect(h.run(bulk(true)).outcome).toBe('Applied');
+    const original = structuredClone(h.document.acknowledgements?.[row().orderingKey!]?.basis);
+    expect(original).toBeTruthy();
+    expect(h.run(h.command({ type: 'editManualItem', id: 'extra',
+      changes: { quantity: { amount, unit: 'count' } } })).outcome).toBe('Applied');
+    const restored = planShoppingCommand({ status: 'Pending', row: null, dependencyRevision: '0',
+      pantry: [], recipes: [], inverse: null, inverseRevision: null },
+      { protocol: 1, observedRevision: 0, mutation: { type: 'importTrip', document: h.document } });
+    expect(restored.outcome).toBe('Applied');
+    expect(restored.document.acknowledgements?.[row().orderingKey!]).toEqual({ version: 1, basis: original });
+    const imported = shoppingDocumentToList('', { document: restored.document, contentRevision: 1 }).items[0];
+    expect(imported.checked).toBe(amount < 3);
+    expect(imported.requirementChanged).toBe(amount > 3);
+    const before = state();
+    expect(row().checked).toBe(amount < 3);
+    expect(h.run(bulk(amount > 3)).outcome).toBe('Applied');
+    const undo = bulk(amount < 3, withPreviousCoverage(row(), before));
+    expect(h.run(undo).outcome).toBe('Applied');
+    expect(h.document.acknowledgements?.[row().orderingKey!]?.basis).toEqual(original);
+    expect(row().checked).toBe(amount < 3);
+    expect(row().requirementChanged).toBe(amount > 3);
+    expect(h.run(undo).outcome).toBe('Conflict');
+  });
+
   it.each([false, true])('disjoint edits commute, quantity first=%s', reverse => {
     const h = harness();
     const wording = h.command({ type: 'editManualItem', id: 'extra', changes: { displayName: 'lemons' } });
