@@ -1,20 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server"
 
 export function proxy(request: NextRequest) {
-  // Generate nonce once and attach to the request so layout headers() receives it
-  // (Next.js applies nonce to inline scripts from the request, not the response)
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
-  const requestHeaders = new Headers(request.headers);
-  requestHeaders.set('x-nonce', nonce);
-
-  const response = NextResponse.next({
-    request: {
-      headers: requestHeaders,
-    },
-  })
-
-  // Add security headers (nonce already on request for layout; set on response for CSP)
-  const headers = new Headers(response.headers);
   const isDev = process.env.NODE_ENV === 'development';
   // Normalized NextRequest headers cannot prove raw Host uniqueness. Only the
   // separate loopback verification ingress may add a local production origin.
@@ -38,12 +25,18 @@ export function proxy(request: NextRequest) {
     "upgrade-insecure-requests"
   ].join('; ');
 
+  // Next.js reads the request CSP to nonce its inline startup scripts.
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set('x-nonce', nonce);
+  requestHeaders.set('Content-Security-Policy', csp);
+  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  const headers = response.headers;
   headers.set('Content-Security-Policy', csp);
   if (process.env.RECIPE_GENIE_E2E_TARGET === 'local') {
     headers.set('Cache-Control', 'private, no-store');
     headers.append('Vary', 'Host, X-Forwarded-Host, Forwarded');
   }
-  headers.set('x-nonce', nonce); // Next.js reads this to apply nonce to inline scripts
+  headers.set('x-nonce', nonce);
   headers.set('X-Frame-Options', 'DENY');
   headers.set('X-Content-Type-Options', 'nosniff');
   headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -53,10 +46,6 @@ export function proxy(request: NextRequest) {
   if (request.nextUrl.protocol === 'https:') {
     headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   }
-
-  headers.forEach((value, key) => {
-    response.headers.set(key, value);
-  });
 
   return response;
 }

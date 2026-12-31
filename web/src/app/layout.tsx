@@ -5,7 +5,7 @@ import "./globals.css"
 import { Providers } from "@/components/providers"
 import { cn } from "@/lib/utils"
 
-const outfit = localFont({src: "./DM+Sans.woff2", weight: "400 800", variable: "--font-outfit"})
+const outfit = localFont({src: "./DM-Sans.woff2", weight: "400 800", variable: "--font-outfit"})
 const playfair = localFont({src: "./Fraunces.woff2", weight: "400 800", variable: "--font-playfair"})
 
 export const metadata: Metadata = {
@@ -46,12 +46,7 @@ export const viewport: Viewport = {
   themeColor: "#214D3A",
 }
 
-// PERF TRADEOFF: force-dynamic prevents edge/CDN caching of the page shell.
-// It is required because layout calls headers() to read the per-request x-nonce
-// set by the proxy. Next.js uses that value to stamp inline scripts with a
-// matching nonce, which is the mechanism that makes our nonce-based CSP effective.
-// Without it, headers() would not receive a per-request nonce and every page would
-// share the same nonce — defeating its entire security purpose.
+// Render each page with the fresh nonce in the proxy's request CSP.
 // DO NOT remove without replacing nonce-based CSP with a hash-based policy first.
 export const dynamic = "force-dynamic"
 
@@ -60,8 +55,6 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode
 }) {
-  // Call headers() to trigger automatic nonce detection.
-  // Next.js reads the 'x-nonce' header from the proxy and applies it to inline scripts.
   await headers()
 
   return (
